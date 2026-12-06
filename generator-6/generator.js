@@ -1209,12 +1209,39 @@ function renderFromTraits(picks, index, seed, opts) {
   // 1.2x crop into the 400x400 stage so the figure fills the frame
   const svg = `<svg width="${SIZE}" height="${SIZE}" viewBox="${CROP.x} ${CROP.y} ${CROP.size} ${CROP.size}" xmlns="http://www.w3.org/2000/svg">
 ${defs}${drawAtmosphere(bgHex, fxRng)}
-${body}
-${blinkAnim}
+${handDrawn(body + blinkAnim, seed, index)}
 ${sun}
 ${drawVignette()}
+${paperGrain(seed, index)}
 </svg>`;
   return svg.replace(/#[0-9a-fA-F]{6}\b/g, (h) => (UNGRADED.has(h.toLowerCase()) || isNeutral(h)) ? h : warmGrade(h));
+}
+
+// ---------- hand-drawn print finish (v2, same idea as Gen 1) ----------
+// The flat vector character gets a slight hand wobble on every line, halftone dot shading on the
+// side away from the moon/sun, and a faint second ink layer printed slightly out of register.
+// Paper grain sits over the whole piece. Its own seeded stream, so no trait or layout changes.
+function handDrawn(fig, seed, index) {
+  const r = mulberry32(((seed ?? 0) * 7919 + (index | 0) * 104729 + 61) >>> 0);
+  const u = 'hd' + (seed ?? 0) + '_' + index;
+  const INKS = ['#ff48b0', '#0078bf', '#00a95c', '#ff6c2f', '#765ba7', '#ffb511'];
+  const ink2 = INKS[Math.floor(r() * INKS.length)];
+  const mx = ((1.2 + r() * 1.8) * (r() < 0.5 ? -1 : 1)).toFixed(1), my = ((0.8 + r() * 1.6) * (r() < 0.5 ? -1 : 1)).toFixed(1);
+  const c = (i) => (parseInt(ink2.slice(i, i + 2), 16) / 255).toFixed(3);
+  return `<defs>
+<filter id="wb${u}" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="${(index % 89) + 3}" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="3.2" xChannelSelector="R" yChannelSelector="G"/></filter>
+<filter id="tn${u}"><feColorMatrix type="matrix" values="0 0 0 0 ${c(1)}  0 0 0 0 ${c(3)}  0 0 0 0 ${c(5)}  0 0 0 1 0"/></filter>
+<filter id="wt${u}"><feColorMatrix type="matrix" values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 1 0"/></filter>
+<pattern id="ht${u}" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(30)"><circle cx="2.5" cy="2.5" r="1.05" fill="#140c08"/></pattern>
+<linearGradient id="sg${u}" x1="0" y1="0" x2="1" y2="0.35"><stop offset="0.5" stop-color="#000"/><stop offset="0.85" stop-color="#000" stop-opacity="0"/></linearGradient>
+<mask id="hm${u}" maskUnits="userSpaceOnUse" x="0" y="0" width="400" height="400"><use href="#fg${u}" filter="url(#wt${u})"/><rect width="400" height="400" fill="url(#sg${u})"/></mask>
+</defs>
+<use href="#fg${u}" transform="translate(${mx} ${my})" filter="url(#tn${u})" opacity="0.4"/>
+<g filter="url(#wb${u})"><g id="fg${u}">${fig}</g><rect width="400" height="400" fill="url(#ht${u})" mask="url(#hm${u})" opacity="0.28"/></g>`;
+}
+function paperGrain(seed, index) {
+  const u = 'pg' + (seed ?? 0) + '_' + index;
+  return `<defs><filter id="${u}" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="3" seed="${(index % 97) + 1}"/><feColorMatrix type="matrix" values="0 0 0 0 0.08  0 0 0 0 0.06  0 0 0 0 0.05  0 0 0 -1.4 0.95"/></filter></defs><rect x="${CROP.x}" y="${CROP.y}" width="${CROP.size}" height="${CROP.size}" filter="url(#${u})" opacity="0.2"/>`;
 }
 
 // ---------- color grade ----------
