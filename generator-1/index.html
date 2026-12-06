@@ -1506,16 +1506,9 @@ function composeDrifter(p, seed, index) {
   const ink2 = INKS[Math.floor(r() * INKS.length)];
   const mis = [(1.5 + r() * 3) * (r() < 0.5 ? -1 : 1), (1 + r() * 2.5) * (r() < 0.5 ? -1 : 1)];
   const lightLeft = r() < 0.5;
-  // the neck used to be a flat #0a0a0a stub that vanished on dark scenes, leaving the white collar
-  // looking cut off; draw it as a shaded tone of the body colour so neck + collar read as one piece
-  const body = p.body.replace(/<rect x="284" y="315" width="32" height="35" fill="#0a0a0a"\/>(.*?fill="(#[0-9a-fA-F]{6})")/, (m, rest, hex) => {
-    const n = parseInt(hex.slice(1), 16), luma = (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255;
-    return `<rect x="286" y="300" width="28" height="48" fill="${shade(hex, luma < 0.25 ? 28 : -32)}"/>${rest}`;
-  });
   const face = `<g transform="translate(300 292) scale(${faceScale}) translate(-300 -292)">${p.eyes}<g transform="translate(0 -8)">${p.mouth}</g>${p.tears || ''}</g>`;
-  // head sits a little higher so a short, clean neck shows between chin and collar
-  const headGrp = `<g transform="translate(300 316) rotate(${tilt}) scale(${headScale}) translate(-300 -330)">${p.head}${face}</g>`;
-  const bodyGrp = `<g transform="translate(300 0) scale(${bodyScaleX} 1) translate(-300 0)">${body}</g>`;
+  const headGrp = `<g transform="translate(300 330) rotate(${tilt}) scale(${headScale}) translate(-300 -330)">${p.head}${face}</g>`;
+  const bodyGrp = `<g transform="translate(300 0) scale(${bodyScaleX} 1) translate(-300 0)">${p.body}</g>`;
   // the whole figure drifts together, so the neck always stays centred under the head
   const character = `<g id="ch${uid}"><g transform="translate(${slouch} 0)">${bodyGrp}${headGrp}</g></g>`;
   const defs = `<defs>
