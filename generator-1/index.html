@@ -783,9 +783,13 @@ function headMarkup(shapeId, colorHex, rng, bgFill) {
       // exactly that gap (the two halves cover everything else identically
       // to before) — reads as a genuine hole through to the background
       // instead of exposing the neck/body construction underneath.
-      const gap = 14;
-      const seamFill = bgFill;
-      return `<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="${seamFill}"/><path d="M ${cx} ${cy - ry} A ${rx} ${ry} 0 0 0 ${cx} ${cy + ry} Z" fill="${baseHex}"${strokeAttr} transform="translate(-${gap},0)"/><path d="M ${cx} ${cy - ry} A ${rx} ${ry} 0 0 1 ${cx} ${cy + ry} Z" fill="${baseHex}"${strokeAttr} transform="translate(${gap},0)"/>`;
+      const gap = 18; // 14 originally; +4 per side because the print outline now eats into the gap
+      // no plug here: composeDrifter clips the neck/body out of the gap instead, so nothing shows
+      // through and no outline bridges the split
+      // contrast stroke only on the outer curves, not down the straight inner edges (that read as a stray line in the neck)
+      const L = `M ${cx} ${cy - ry} A ${rx} ${ry} 0 0 0 ${cx} ${cy + ry}`, R = `M ${cx} ${cy - ry} A ${rx} ${ry} 0 0 1 ${cx} ${cy + ry}`;
+      const edge = strokeAttr ? `<path d="${L}" fill="none"${strokeAttr} transform="translate(-${gap},0)"/><path d="${R}" fill="none"${strokeAttr} transform="translate(${gap},0)"/>` : '';
+      return `<g data-split="1"><path d="${L} Z" fill="${baseHex}" transform="translate(-${gap},0)"/><path d="${R} Z" fill="${baseHex}" transform="translate(${gap},0)"/>${edge}</g>`;
     }
     case 'cracked': {
       const topY = cy - ry, stopY = cy - 60;
@@ -1509,9 +1513,12 @@ function composeDrifter(p, seed, index) {
   const face = `<g transform="translate(300 292) scale(${faceScale}) translate(-300 -292)">${p.eyes}<g transform="translate(0 -8)">${p.mouth}</g>${p.tears || ''}</g>`;
   const headGrp = `<g transform="translate(300 330) rotate(${tilt}) scale(${headScale}) translate(-300 -330)">${p.head}${face}</g>`;
   const bodyGrp = `<g transform="translate(300 0) scale(${bodyScaleX} 1) translate(-300 0)">${p.body}</g>`;
+  // split heads: keep the neck/collar out of the gap so the split reads as a clean opening
+  const split = /data-split="1"/.test(p.head);
+  const gapClip = split ? `<clipPath id="gc${uid}"><rect x="0" y="0" width="282" height="600"/><rect x="318" y="0" width="282" height="600"/><rect x="0" y="346" width="600" height="254"/></clipPath>` : '';
   // the whole figure drifts together, so the neck always stays centred under the head
-  const character = `<g id="ch${uid}"><g transform="translate(${slouch} 0)">${bodyGrp}${headGrp}</g></g>`;
-  const defs = `<defs>
+  const character = `<g id="ch${uid}"><g transform="translate(${slouch} 0)">${split ? `<g clip-path="url(#gc${uid})">${bodyGrp}</g>` : bodyGrp}${headGrp}</g></g>`;
+  const defs = `<defs>${gapClip}
 <filter id="wb${uid}" x="-10%" y="-10%" width="120%" height="120%"><feTurbulence type="fractalNoise" baseFrequency="0.03" numOctaves="2" seed="${(index % 89) + 3}" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="5" xChannelSelector="R" yChannelSelector="G"/></filter>
 <filter id="ol${uid}" x="-10%" y="-10%" width="120%" height="120%"><feMorphology in="SourceAlpha" operator="dilate" radius="4" result="d"/><feTurbulence type="fractalNoise" baseFrequency="0.05" numOctaves="1" seed="${(index % 53) + 7}" result="n"/><feDisplacementMap in="d" in2="n" scale="4" xChannelSelector="R" yChannelSelector="G" result="dw"/><feFlood flood-color="#17120f"/><feComposite in2="dw" operator="in" result="ink"/><feMerge><feMergeNode in="ink"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
 <filter id="sh${uid}" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur in="SourceAlpha" stdDeviation="7"/><feComponentTransfer><feFuncA type="linear" slope="0.32"/></feComponentTransfer></filter>
