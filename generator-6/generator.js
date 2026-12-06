@@ -563,8 +563,13 @@ function drawBrows(eyeStyle, jx, skinHex) {
   const { ink } = faceInk(skinHex);
   const xs = [EYE_LX + jx*EYE_JITTER, EYE_RX + jx*EYE_JITTER];
   const tilt = _cute ? (eyeStyle === 'sleepy' ? 0 : 4) : (eyeStyle === 'void' ? -2 : 9); // inner ends lower = more determined look
-  return line(`M${xs[0]-15} ${EYE_Y-22} L${xs[0]+12} ${EYE_Y-22+tilt}`, ink, 6) +
-    line(`M${xs[1]-12} ${EYE_Y-22+tilt} L${xs[1]+15} ${EYE_Y-22}`, ink, 6);
+  // brows used to sit at a fixed EYE_Y-22, so their low inner ends rested right on the bigger eyes
+  // (hollow / void sockets). Measure each style's real top (radius + rim) and keep a clear gap.
+  const TOP = { hollow: 17, void: 16, glowing: 14, wide: 14, button: 14.5, demon: 12.5, bleeding: 13.5, sparkle: 12, stitched: 12.5 };
+  const eyeTop = TOP[eyeStyle] || 11, GAP = 6, HALF = 3;          // HALF = half the 6px brow stroke
+  const inner = Math.min(-22 + tilt, -(eyeTop + GAP + HALF)), outer = Math.min(-22, inner - tilt);
+  return line(`M${xs[0]-15} ${EYE_Y+outer} L${xs[0]+12} ${EYE_Y+inner}`, ink, 6) +
+    line(`M${xs[1]-12} ${EYE_Y+inner} L${xs[1]+15} ${EYE_Y+outer}`, ink, 6);
 }
 
 // Horror mouths. A small seeded offset keeps them from sitting on exactly the
