@@ -98,6 +98,7 @@ upper-left light.
 | eyeColor · eyeStyle | 7 (white is 1/1-only) · 7 (starburst, hollow star, spiral, …) |
 | mouth · clothing · accessory | 6 · 16 (8 styles × modern/classic) · 10 (incl. 4 earring styles: hoop, stud, double hoop, cross) |
 | expression · inkStyle · tag | 6 · 5 (clean line → chaotic) · 2 |
+| build | 3 — soft (common), round (uncommon), boxy (rare) shoulders |
 
 1/1s get **signature combos** — exact named trait sets only 1/1s can have —
 plus curated eye/background/head-fill weights. White eyes auto-swap light
