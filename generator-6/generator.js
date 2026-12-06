@@ -559,7 +559,7 @@ function drawHead(skinHex) {
 }
 
 // Thick brows angled down hard toward the nose — a permanent glare.
-function drawBrows(eyeStyle, jx, skinHex) {
+function drawBrows(eyeStyle, jx, skinHex, covered) {
   const { ink } = faceInk(skinHex);
   const xs = [EYE_LX + jx*EYE_JITTER, EYE_RX + jx*EYE_JITTER];
   const tilt = _cute ? (eyeStyle === 'sleepy' ? 0 : 4) : (eyeStyle === 'void' ? -2 : 9); // inner ends lower = more determined look
@@ -567,7 +567,10 @@ function drawBrows(eyeStyle, jx, skinHex) {
   // (hollow / void sockets). Measure each style's real top (radius + rim) and keep a clear gap.
   const TOP = { hollow: 17, void: 16, glowing: 14, wide: 14, button: 14.5, demon: 12.5, bleeding: 13.5, sparkle: 12, stitched: 12.5 };
   const eyeTop = TOP[eyeStyle] || 11, GAP = 6, HALF = 3;          // HALF = half the 6px brow stroke
-  const inner = Math.min(-22 + tilt, -(eyeTop + GAP + HALF)), outer = Math.min(-22, inner - tilt);
+  let inner = Math.min(-22 + tilt, -(eyeTop + GAP + HALF)), outer = Math.min(-22, inner - tilt);
+  // under a cap brim / durag edge (y ~136 at the brow ends) there is less room: tuck the brows into the
+  // strip between the headwear and the eyes with a flatter angle, so they stay visible and off the eyes
+  if (covered) { inner = -(eyeTop + 3 + HALF); outer = Math.max(-28, inner - Math.min(tilt, 4)); if (inner < outer) inner = outer; }
   return line(`M${xs[0]-15} ${EYE_Y+outer} L${xs[0]+12} ${EYE_Y+inner}`, ink, 6) +
     line(`M${xs[1]-12} ${EYE_Y+inner} L${xs[1]+15} ${EYE_Y+outer}`, ink, 6);
 }
@@ -1176,9 +1179,12 @@ function renderFromTraits(picks, index, seed, opts) {
   body += drawMouth((mouth && mouth.id) || (_cute ? 'smile' : 'stitched'), skinTone.hex, jitterRng, !!facialHair && ['mustache', 'goatee', 'beard'].includes(facialHair.id) && facialHair.id);
   if (horned) body += hairStyle.id === 'afro' ? '<g transform="translate(0 -16)">' + drawAccessory(accId, 0, skinTone.hex) + '</g>' : drawAccessory(accId, 0, skinTone.hex);
   body += drawHairFront(hairStyle.id, hairColor, gradId, capped);
-  body += drawBrows(eyeStyle.id, jx, skinTone.hex);
+  const covered = capped || hairStyle.id === 'durag';
+  if (!capped) body += drawBrows(eyeStyle.id, jx, skinTone.hex, covered);
   body += drawScars(scars && scars.id, skinTone.hex, jx);
-  if (accId !== 'chain' && !horned) body += drawAccessory(accId, jx, skinTone.hex);
+  // the cap sits 6px higher so its brim edge leaves a visible strip for the brows above the eyes
+  if (accId !== 'chain' && !horned) body += capped ? '<g transform="translate(0 -6)">' + drawAccessory(accId, jx, skinTone.hex) + '</g>' : drawAccessory(accId, jx, skinTone.hex);
+  if (capped) body += drawBrows(eyeStyle.id, jx, skinTone.hex, covered); // over the brim edge, never hidden under it
 
   let blinkAnim = '';
   if (animate) {
