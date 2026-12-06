@@ -1027,11 +1027,11 @@ function renderFromTraits(picks, index, seed, opts) {
 
   let headRx=70, headRy=80;
   if(headShape.id==='oval')      { headRx=60; headRy=90; }
-  if(headShape.id==='square')    { headRx=72; headRy=72; }
+  if(headShape.id==='square')    { headRx=70; headRy=78; }  // was 72x72: read squat once the rough outline flattened it
   if(headShape.id==='angular')   { headRx=74; headRy=78; }
   if(headShape.id==='skull')     { headRx=66; headRy=82; }
   if(headShape.id==='elongated') { headRx=54; headRy=96; }
-  if(headShape.id==='wide')      { headRx=88; headRy=68; }
+  if(headShape.id==='wide')      { headRx=82; headRy=76; }  // was 88x68: looked squashed flat
   if(headShape.id==='sunken')    { headRx=64; headRy=76; }
   if(headShape.id==='abstract')  { headRx=76+rng()*16; headRy=84+rng()*16; }
 
