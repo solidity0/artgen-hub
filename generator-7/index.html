@@ -1,0 +1,1397 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TORQUE — Generator</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%20100%20100%27%3E%3Ctext%20y%3D%27.9em%27%20font-size%3D%2790%27%3E%E2%9A%99%EF%B8%8F%3C%2Ftext%3E%3C%2Fsvg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root { --bg:#080808; --panel:#141414; --border:#222; --dim:#555; --mid:#888; --white:#f0f0f0; --acid:#627eea; --acid-hover:#7a90ee; --orange:#ff6b1a; }
+* { margin:0; padding:0; box-sizing:border-box; }
+body { background:var(--bg); color:var(--white); font-family:'Space Grotesk',sans-serif; }
+header { padding:28px 24px 20px; border-bottom:1px solid var(--border); position:relative; }
+.hub-back { position:absolute; top:16px; right:24px; font-family:'Space Mono',monospace; font-size:11px; letter-spacing:.08em; text-transform:uppercase; color:var(--mid); text-decoration:none; padding:6px 12px; border:1px solid var(--border); transition:all .15s; }
+.hub-back:hover { color:var(--acid); border-color:var(--acid); }
+.brand { font-family:'Space Mono',monospace; font-size:16px; font-weight:700; }
+.brand span { color:var(--acid); }
+.eyebrow { font-family:'Space Mono',monospace; font-size:10px; letter-spacing:.2em; text-transform:uppercase; color:var(--orange); margin-top:14px; }
+.h1 { font-family:'Space Mono',monospace; font-size:clamp(28px,5vw,48px); font-weight:700; margin-top:8px; }
+.sub { font-size:13px; color:var(--mid); margin-top:8px; max-width:560px; line-height:1.6; }
+main { padding:24px; max-width:1280px; margin:0 auto; }
+.panel-section { margin-bottom:28px; }
+.panel-title { font-family:'Space Mono',monospace; font-size:11px; letter-spacing:.15em; text-transform:uppercase; color:var(--acid); margin-bottom:14px; }
+.controls-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(220px,1fr)); gap:10px; }
+.trait-group { background:var(--panel); border:1px solid var(--border); padding:12px; }
+.trait-label { font-family:'Space Mono',monospace; font-size:10px; letter-spacing:.12em; text-transform:uppercase; color:var(--mid); margin-bottom:8px; }
+.chip-row { display:flex; flex-wrap:wrap; gap:5px; }
+.chip { font-family:'Space Mono',monospace; font-size:10px; letter-spacing:.03em; padding:6px 10px; border:1px solid var(--border); background:var(--bg); color:var(--mid); cursor:pointer; transition:all .15s; display:flex; align-items:center; gap:5px; -webkit-tap-highlight-color:transparent; }
+.chip:hover { border-color:var(--acid); color:var(--white); }
+.chip.active { background:var(--acid); color:#000; border-color:var(--acid); font-weight:700; }
+.chip .dot { width:9px; height:9px; border-radius:50%; border:1px solid rgba(255,255,255,.3); flex-shrink:0; }
+.run-row { display:flex; align-items:center; gap:14px; flex-wrap:wrap; padding:16px; background:var(--panel); border:1px solid var(--border); margin-top:6px; }
+.field { display:flex; align-items:center; gap:8px; }
+.field label { font-family:'Space Mono',monospace; font-size:10px; letter-spacing:.1em; text-transform:uppercase; color:var(--mid); }
+.field input { width:80px; background:var(--bg); border:1px solid var(--border); color:var(--white); font-family:'Space Mono',monospace; font-size:12px; padding:8px; outline:none; }
+.field input:focus { border-color:var(--acid); }
+.trait-group input[type="text"], .trait-group textarea { width:100%; background:var(--bg); border:1px solid var(--border); color:var(--white); font-family:'Space Mono',monospace; font-size:13px; padding:8px; outline:none; }
+.trait-group textarea { font-family:'Space Grotesk',sans-serif; resize:vertical; }
+.trait-group input[type="text"]:focus,.trait-group textarea:focus { border-color:var(--acid); }
+.trait-group input[type="text"]::placeholder,.trait-group textarea::placeholder { color:var(--dim); }
+.btn { font-family:'Space Mono',monospace; font-size:11px; letter-spacing:.1em; text-transform:uppercase; font-weight:700; padding:10px 18px; cursor:pointer; border:none; -webkit-tap-highlight-color:transparent; transition:transform .1s; }
+.btn:active { transform:scale(0.97); }
+.btn-acid { background:var(--acid); color:#000; }
+.btn-acid:hover { background:var(--acid-hover); }
+.btn-ghost { background:transparent; color:var(--mid); border:1px solid var(--border); }
+.btn-ghost:hover { color:var(--white); border-color:var(--white); }
+.status-row { display:flex; align-items:center; justify-content:space-between; margin:18px 0 10px; flex-wrap:wrap; gap:8px; }
+.status-label { font-family:'Space Mono',monospace; font-size:11px; color:var(--mid); }
+.grid { position:relative; overflow-anchor:none; }
+.grid-viewport { position:relative; overflow-anchor:none; }
+.tile { position:absolute; top:0; left:0; background:var(--panel); border:1px solid var(--border); cursor:pointer; overflow:hidden; transition:border-color .15s; display:flex; flex-direction:column; }
+.tile .art { flex:1; min-height:0; background:#0e0e0e; }
+.tile:focus-visible { outline:2px solid var(--acid); outline-offset:1px; }
+.tile:hover { border-color:var(--acid); }
+.tile svg, .tile .art img { display:block; width:100%; height:100%; image-rendering:auto; }
+.tile-label { height:24px; line-height:24px; display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; padding:0 7px; font-family:'Space Mono',monospace; font-size:10px; color:var(--white); }
+.tile-label.is-1of1 { color:var(--acid); font-weight:700; }
+.lightbox { display:none; position:fixed; inset:0; z-index:300; background:rgba(0,0,0,.88); align-items:center; justify-content:center; padding:20px; }
+.lightbox.open { display:flex; }
+.lb-inner { background:var(--panel); border:1px solid var(--border); max-width:980px; width:100%; max-height:90vh; max-height:90dvh; position:relative; display:flex; flex-direction:column; }
+.lb-body { display:grid; grid-template-columns:minmax(0,1.1fr) minmax(0,1fr); align-items:start; overflow:auto; min-height:0; overscroll-behavior:contain; }
+.lb-preview { background:#000; }
+.lb-preview svg { display:block; width:100%; }
+.lb-meta { padding:20px; display:flex; flex-direction:column; gap:12px; }
+.lb-title { font-family:'Space Mono',monospace; font-size:14px; color:var(--white); letter-spacing:.05em; }
+.lb-title.is-1of1 { color:var(--acid); }
+.lb-traits { display:grid; grid-template-columns:1fr 1fr; gap:6px; }
+.lb-trait { background:var(--bg); border:1px solid var(--border); padding:8px 10px; }
+.lb-trait-k { font-size:9px; letter-spacing:.1em; text-transform:uppercase; color:var(--dim); margin-bottom:2px; }
+.lb-trait-v { font-size:12px; font-weight:600; }
+.lb-top { display:flex; justify-content:flex-end; padding:8px 8px 0; flex-shrink:0; }
+.lb-close { position:static; width:32px; height:32px; display:flex; align-items:center; justify-content:center; background:rgba(20,20,20,.9); border:1px solid var(--border); color:var(--white); font-size:14px; line-height:1; cursor:pointer; }
+.lb-close:hover, .lb-close:focus-visible { border-color:var(--acid); color:var(--acid); outline:none; }
+.lb-title { padding-right:36px; }
+.lb-actions { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+.lb-left { position:sticky; top:0; align-self:start; background:var(--panel); }
+/* the pinned art + buttons column must fit the box, or scrolling the traits pushes the art's top out of view */
+@media(min-width:601px) { .lb-preview svg { max-height:calc(90vh - 230px); max-height:calc(90dvh - 230px); } }
+.lb-left .lb-actions { padding:14px; }
+.lb-actions .btn { width:100%; text-align:center; padding:12px 8px; white-space:nowrap; }
+.toast { position:fixed; bottom:20px; right:20px; z-index:400; background:var(--panel); border:1px solid var(--border); border-left:3px solid var(--acid); padding:10px 16px; font-family:'Space Mono',monospace; font-size:11px; transform:translateY(60px); opacity:0; transition:all .3s; max-width:260px; }
+.toast.show { transform:translateY(0); opacity:1; }
+@media(max-width:600px) {
+  header { padding:22px 16px 16px; }
+  main { padding:16px; }
+  /* Trait groups stacking one-per-row was making the page ~2800px tall
+     before the gallery grid even started — far beyond the lazy-load
+     observer's margin, so tiles never got their real content until the
+     user scrolled almost the whole way down. Two columns cuts that height
+     roughly in half. */
+  .controls-grid { grid-template-columns:repeat(2,1fr); gap:8px; }
+  .trait-group { padding:8px; }
+  .chip { font-size:9px; padding:5px 7px; }
+  .run-row { padding:12px; gap:8px; }
+  .run-row .field input { width:64px; }
+}
+.lb-preview { position:relative; }
+.lb-preview svg { height:auto; }
+.copy-hint { position:absolute; left:8px; right:8px; bottom:8px; background:rgba(0,0,0,.78); color:#fff; font-family:'Space Mono',monospace; font-size:10px; letter-spacing:.04em; padding:7px 9px; border-left:3px solid var(--acid); pointer-events:none; }
+@media(max-width:600px) { .tile-label { height:20px; line-height:20px; font-size:9px; padding:0 5px; } }
+@media(max-width:600px) { .lightbox { padding:12px; } .lb-left { position:static; } .lb-inner { max-height:calc(100vh - 24px); max-height:calc(100dvh - 24px); } .lb-body { grid-template-columns:1fr; } .lb-close { width:38px; height:38px; font-size:16px; } .lb-actions .btn { font-size:10px; letter-spacing:.06em; } }
+/* iOS Safari zooms into any focused field under 16px; keep fields at 16px on touch screens */
+@media (hover:none) and (pointer:coarse) { input, textarea, select { font-size:16px !important; } .run-row { display:grid !important; grid-template-columns:1fr 1fr; gap:12px !important; align-items:end; } .run-row .field { display:flex; flex-direction:column; align-items:stretch; gap:6px; } .run-row .field input { width:100% !important; padding:7px 10px !important; line-height:1.2; } .run-row .btn, .run-row .chip { width:100%; min-height:40px; justify-content:center; text-align:center; } .run-row #download-batch-btn, .run-row #csv-btn { grid-column:1/-1; } }
+</style>
+<!-- day / dark theme: follows the device setting until the toggle picks one; a choice that matches the
+     device again drops the override, so the page goes back to following the device -->
+<style>
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) { --bg:#f3efe7; --panel:#ffffff; --border:#dcd5c7; --dim:#8c8579; --mid:#5d574d; --white:#16130f; color-scheme:light; }
+}
+:root[data-theme="light"] { --bg:#f3efe7; --panel:#ffffff; --border:#dcd5c7; --dim:#8c8579; --mid:#5d574d; --white:#16130f; color-scheme:light; }
+:root[data-theme="dark"] { color-scheme:dark; }
+.theme-toggle { position:fixed; right:16px; bottom:16px; z-index:900; width:40px; height:40px; border-radius:50%;
+  border:1px solid var(--border); background:var(--panel); color:var(--white); cursor:pointer; display:grid; place-items:center;
+  box-shadow:0 2px 10px rgba(0,0,0,.25); transition:border-color .15s; padding:0; }
+.theme-toggle:hover { border-color:var(--acid); }
+.theme-toggle svg { width:18px; height:18px; }
+</style>
+<script>
+(function () {
+  var KEY = 'artgen-theme', mq = window.matchMedia ? matchMedia('(prefers-color-scheme: light)') : null;
+  function stored() { try { return localStorage.getItem(KEY); } catch (e) { return null; } }
+  function device() { return mq && mq.matches ? 'light' : 'dark'; }
+  function current() { return stored() || device(); }
+  function apply() { var s = stored(); if (s) document.documentElement.setAttribute('data-theme', s); else document.documentElement.removeAttribute('data-theme'); paint(); }
+  var SUN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>';
+  var MOON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg>';
+  var btn;
+  function paint() { if (!btn) return; var light = current() === 'light'; btn.innerHTML = light ? MOON : SUN; btn.setAttribute('aria-label', light ? 'Switch to dark mode' : 'Switch to day mode'); btn.title = btn.getAttribute('aria-label'); }
+  apply();
+  if (mq) { var on = function () { if (!stored()) paint(); }; mq.addEventListener ? mq.addEventListener('change', on) : mq.addListener(on); }
+  document.addEventListener('DOMContentLoaded', function () {
+    btn = document.createElement('button'); btn.type = 'button'; btn.className = 'theme-toggle';
+    btn.addEventListener('click', function () {
+      var next = current() === 'light' ? 'dark' : 'light';
+      try { if (next === device()) localStorage.removeItem(KEY); else localStorage.setItem(KEY, next); } catch (e) {}
+      if (next === device()) document.documentElement.removeAttribute('data-theme'); else document.documentElement.setAttribute('data-theme', next);
+      paint();
+    });
+    document.body.appendChild(btn); paint();
+  });
+})();
+</script>
+</head>
+<body>
+<header>
+  <a href="../index.html" class="hub-back">&larr; Hub</a>
+  <div class="brand">Gen 7</div>
+  <div class="eyebrow">GENERATIVE ENGINE-PART ART</div>
+  <div class="h1" id="h1-text">TORQUE</div>
+  <div class="sub">Car engine parts as collectible art — pistons, spark plugs, turbos, gears, valves, cams and cranks in polished metal, blueprint linework or neon, worn factory-fresh to rusted. Lock specific traits or leave on random — nothing regenerates until you hit Generate.</div>
+</header>
+<main>
+  <div class="panel-section">
+    <div class="panel-title">Collection</div>
+    <div class="controls-grid">
+      <div class="trait-group"><div class="trait-label">Name</div><input type="text" id="collection-name-input" placeholder="Name your collection" value="TORQUE"></div>
+      <div class="trait-group"><div class="trait-label">Symbol (optional)</div><input type="text" id="collection-symbol-input" placeholder="e.g. TRQ" maxlength="8" style="text-transform:uppercase;"></div>
+      <div class="trait-group">
+        <div class="trait-label">Chain</div>
+        <div class="chip-row" id="chain-controls">
+          <button class="chip" data-chain="bitcoin">bitcoin</button>
+          <button class="chip active" data-chain="ethereum">ethereum</button>
+          <button class="chip" data-chain="robinhood">robinhood</button>
+        </div>
+      </div>
+      <div class="trait-group" style="grid-column:1/-1;"><div class="trait-label">Description (optional)</div><textarea id="collection-description-input" rows="2" placeholder="A short description for your collection metadata">TORQUE — generative car engine parts: pistons, plugs, turbos, gears, valves, cams and cranks, rendered in metal, blueprint or neon.</textarea></div>
+      <div class="trait-group" style="grid-column:1/-1;"><div class="trait-label">Launch settings (used in the batch zip)</div>
+        <input type="text" id="launch-base-uri" placeholder="Image base URI for ETH / Robinhood, e.g. ipfs://bafy.../ (optional)" style="margin-bottom:6px;">
+        <input type="text" id="launch-site-url" placeholder="Project website (optional)">
+        <div style="font-size:11px;color:var(--dim);margin-top:6px;">ETH / Robinhood: OpenSea-standard metadata + OpenSea Studio CSV. Bitcoin: Ordinals collection JSON. A README with launch steps is included.</div>
+      </div>
+    </div>
+  </div>
+  <div class="panel-section">
+    <div class="panel-title">Artifact type</div>
+    <div class="chip-row" id="tier-controls" style="margin-bottom:6px;">
+      <button class="chip active" data-tier="any">any</button>
+      <button class="chip" data-tier="common"><span class="dot" style="background:var(--dim)"></span>common</button>
+      <button class="chip" data-tier="uncommon"><span class="dot" style="background:var(--orange)"></span>uncommon</button>
+      <button class="chip" data-tier="rare"><span class="dot" style="background:var(--acid)"></span>rare</button>
+    </div>
+    <div style="font-size:11px;color:var(--dim);">Biases every unlocked trait toward that rarity tier.</div>
+  </div>
+  <div class="panel-section">
+    <div class="panel-title">Traits</div>
+    <div style="font-size:11px;color:var(--dim);margin-bottom:10px;">Lock specific values per category, or leave on random.</div>
+    <div class="controls-grid" id="controls"></div>
+  </div>
+  <div class="run-row">
+    <div class="field"><label>Seed</label><input type="text" inputmode="numeric" id="seed-input" value="7"></div>
+    <div class="field"><label>Supply</label><input type="text" inputmode="numeric" id="count-input" value="24"></div>
+    <div class="field"><label>1/1</label><input type="text" inputmode="numeric" id="oneofone-input" value="2"></div>
+    <button class="btn btn-acid" id="generate-btn">Generate</button>
+    <button class="btn btn-ghost" id="reroll-btn">Reroll seed</button>
+    <button class="btn btn-ghost" id="reset-btn">Reset traits</button>
+    <button class="btn btn-acid" id="download-batch-btn">Download batch (.zip)</button>
+    <button class="btn btn-ghost" id="csv-btn">Export trait sheet</button>
+  </div>
+  <div class="status-row"><span class="status-label" id="status-label"></span></div>
+  <div class="grid-viewport" id="grid-viewport">
+    <div class="grid" id="grid"></div>
+  </div>
+</main>
+<div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-labelledby="lb-title">
+  <div class="lb-inner">
+    <div class="lb-top"><button class="lb-close" id="lb-close-btn" aria-label="Close">✕</button></div>
+    <div class="lb-body">
+      <div class="lb-left">
+        <div class="lb-preview" id="lb-preview"></div>
+        <div class="lb-actions">
+          <button class="btn btn-acid" id="lb-download-png">Download PNG</button>
+          <button class="btn btn-ghost" id="lb-download">Download SVG</button>
+          <button class="btn btn-acid" id="lb-copy-img" title="Copy the image to your clipboard (shortcut: C)">Copy image</button>
+          <button class="btn btn-ghost" id="lb-copy">Copy markup</button>
+        </div>
+      </div>
+      <div class="lb-meta">
+        <div class="lb-title" id="lb-title"></div>
+        <div class="lb-traits" id="lb-traits"></div>
+      </div>
+    </div>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<!-- ENGINE:START -->
+<script>
+// ==== AUTO-GENERATED FROM generator.js — DO NOT EDIT HERE. Edit generator.js then run `node build.js`. ====
+// ============================================================
+// IKENGA — generative carved-figure art (Generator 7)
+//
+// Inspired by the Igbo Ikenga carving tradition: horned wooden figures that
+// are seated, standing, stacked as a column, or rising from a drum base,
+// often holding a blade or tusk. Every piece is a single carving shown like a
+// museum object: carved in one of six woods, with chevron / crosshatch / band
+// incisions, displayed on a stand against a gallery backdrop, and aged
+// (weathered, cracked, chipped) or intact.
+//
+// Usage:
+//   Node:    const G = require('./generator.js'); G.generatePiece(1, 7)
+//   Browser: inlined into index.html -> window.IkengaGen
+// ============================================================
+
+// ---------- seeded RNG ----------
+function mulberry32(seed) {
+  let a = seed >>> 0;
+  return function () {
+    a = (a + 0x6D2B79F5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+function weightedPick(rng, pool) {
+  const total = pool.reduce((s, o) => s + (o.weight || 0), 0);
+  let r = rng() * total;
+  for (const o of pool) { r -= (o.weight || 0); if (r <= 0 && o.weight) return o; }
+  return pool.filter((o) => o.weight)[0];
+}
+const TIER_FALLBACK = {
+  common: ['common', 'uncommon', 'rare'],
+  uncommon: ['uncommon', 'rare', 'common'],
+  rare: ['rare', 'uncommon', 'common']
+};
+function pickByRarity(rng, pool, tier) {
+  if (!tier || tier === 'any') return weightedPick(rng, pool);
+  for (const t of TIER_FALLBACK[tier] || ['common', 'uncommon', 'rare']) {
+    const sub = pool.filter((p) => p.rarity === t && p.weight);
+    if (sub.length) return weightedPick(rng, sub);
+  }
+  return weightedPick(rng, pool);
+}
+function shadeColor(hex, percent) {
+  const n = parseInt(hex.replace('#', ''), 16);
+  let r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
+  const t = percent < 0 ? 0 : 255, p = Math.abs(percent) / 100;
+  r = Math.round((t - r) * p) + r; g = Math.round((t - g) * p) + g; b = Math.round((t - b) * p) + b;
+  return '#' + [r, g, b].map((v) => v.toString(16).padStart(2, '0')).join('');
+}
+const CHAIN_THEMES = { bitcoin: '#f7931a', ethereum: '#627eea', robinhood: '#00c805' };
+// pieces are numbered artworks ("Ikenga #12"); kept for API parity with the other engines
+function characterName() { return ''; }
+
+// ---------- traits ----------
+const TRAITS = {
+  form: [
+    { id: 'seated',   weight: 28, rarity: 'common' },
+    { id: 'standing', weight: 24, rarity: 'common' },
+    { id: 'column',   weight: 20, rarity: 'uncommon' },
+    { id: 'drum',     weight: 16, rarity: 'uncommon' }
+  ],
+  horns: [
+    { id: 'twin_blades',  weight: 26, rarity: 'common' },
+    { id: 'ram_curls',    weight: 22, rarity: 'common' },
+    { id: 'curved_horns', weight: 18, rarity: 'uncommon' },
+    { id: 'spiked',       weight: 14, rarity: 'uncommon' },
+    { id: 'crown',        weight: 10, rarity: 'rare' }
+  ],
+  wood: [
+    { id: 'honey_iroko',    weight: 24, rarity: 'common' },
+    { id: 'pale_weathered', weight: 20, rarity: 'common' },
+    { id: 'dark_smoked',    weight: 18, rarity: 'common' },
+    { id: 'ash_grey',       weight: 12, rarity: 'uncommon' },
+    { id: 'red_camwood',    weight: 10, rarity: 'uncommon' },
+    { id: 'ebony',          weight: 7,  rarity: 'rare' }
+  ],
+  face: [
+    { id: 'calm',        weight: 28, rarity: 'common' },
+    { id: 'stern',       weight: 24, rarity: 'common' },
+    { id: 'open_mouth',  weight: 16, rarity: 'uncommon' },
+    { id: 'ichi_marked', weight: 16, rarity: 'uncommon' },
+    { id: 'abstract',    weight: 12, rarity: 'rare' }
+  ],
+  carving: [
+    { id: 'chevron',    weight: 24, rarity: 'common' },
+    { id: 'bands',      weight: 22, rarity: 'common' },
+    { id: 'plain',      weight: 20, rarity: 'common' },
+    { id: 'crosshatch', weight: 18, rarity: 'uncommon' },
+    { id: 'zigzag',     weight: 10, rarity: 'rare' }
+  ],
+  holds: [
+    { id: 'knife',       weight: 28, rarity: 'common' },
+    { id: 'tusk',        weight: 22, rarity: 'common' },
+    { id: 'empty',       weight: 18, rarity: 'common' },
+    { id: 'staff',       weight: 14, rarity: 'uncommon' },
+    { id: 'trophy_head', weight: 12, rarity: 'rare' },
+    { id: 'none',        weight: 0,  rarity: 'common' } // column / drum forms have no arms
+  ],
+  condition: [
+    { id: 'intact',    weight: 32, rarity: 'common' },
+    { id: 'weathered', weight: 26, rarity: 'common' },
+    { id: 'cracked',   weight: 22, rarity: 'uncommon' },
+    { id: 'chipped',   weight: 18, rarity: 'uncommon' }
+  ],
+  display: [
+    { id: 'metal_stand', weight: 42, rarity: 'common' },
+    { id: 'wood_block',  weight: 30, rarity: 'common' },
+    { id: 'floor',       weight: 28, rarity: 'uncommon' }
+  ],
+  background: [
+    { id: 'gallery_white', weight: 24, rarity: 'common' },
+    { id: 'warm_cream',    weight: 22, rarity: 'common' },
+    { id: 'stone',         weight: 18, rarity: 'common' },
+    { id: 'terracotta',    weight: 14, rarity: 'uncommon' },
+    { id: 'indigo',        weight: 12, rarity: 'uncommon' },
+    { id: 'charcoal',      weight: 10, rarity: 'rare' }
+  ],
+  lighting: [
+    { id: 'soft',      weight: 50, rarity: 'common' },
+    { id: 'raking',    weight: 30, rarity: 'uncommon' },
+    { id: 'spotlight', weight: 20, rarity: 'rare' }
+  ]
+};
+
+// wood palettes: light, mid, dark, groove (carved line), hi (cut highlight)
+const WOOD = {
+  honey_iroko:    { light: '#dcab6b', mid: '#b47b41', dark: '#6b411e', groove: '#3a2210', hi: '#f6d6a6' },
+  pale_weathered: { light: '#e4d2b3', mid: '#c2a983', dark: '#867053', groove: '#55462f', hi: '#f8eedb' },
+  dark_smoked:    { light: '#8c6c50', mid: '#5c4130', dark: '#2c1d13', groove: '#140c06', hi: '#b8987e' },
+  ash_grey:       { light: '#c2b8aa', mid: '#968b7d', dark: '#5a5147', groove: '#332d27', hi: '#e2dbd1' },
+  red_camwood:    { light: '#c8693f', mid: '#953f26', dark: '#4c180d', groove: '#280a05', hi: '#ef9e80' },
+  ebony:          { light: '#5a4d43', mid: '#2e2621', dark: '#120e0b', groove: '#000000', hi: '#8c7e72' }
+};
+const BACKDROP = {
+  gallery_white: { top: '#f8f7f4', bot: '#e8e5df', floor: '#dad5cc', dark: false },
+  warm_cream:    { top: '#f4e7d0', bot: '#e5d1ae', floor: '#d3bd96', dark: false },
+  stone:         { top: '#d8d6d1', bot: '#b9b6ae', floor: '#a6a298', dark: false },
+  terracotta:    { top: '#dc9068', bot: '#b2623d', floor: '#954f31', dark: false },
+  indigo:        { top: '#2e355e', bot: '#1a1e3b', floor: '#11142a', dark: true },
+  charcoal:      { top: '#2f2d2b', bot: '#1b1a19', floor: '#111010', dark: true }
+};
+
+// ---------- drawing kit ----------
+function makeKit(uid, woodId, lighting, rng) {
+  const W = WOOD[woodId] || WOOD.honey_iroko;
+  const id = (k) => k + uid;
+  const sil = [];            // silhouettes (for clip + cast shadow)
+  let defs = '';
+  const stops = lighting === 'raking'
+    ? [[0, W.dark], [0.2, W.light], [0.5, W.mid], [0.82, W.dark], [1, W.dark]]
+    : [[0, W.dark], [0.18, W.mid], [0.44, W.light], [0.72, W.mid], [1, W.dark]];
+  defs += `<linearGradient id="${id('wd')}" x1="0" y1="0" x2="1" y2="0">${stops.map(([o, c]) => `<stop offset="${o}" stop-color="${c}"/>`).join('')}</linearGradient>`;
+  // flat-on surfaces (tops of discs, seats): lighter, vertical falloff
+  defs += `<linearGradient id="${id('wt')}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${W.light}"/><stop offset="1" stop-color="${W.mid}"/></linearGradient>`;
+  // wood grain: wavy vertical fibres
+  let grain = '';
+  for (let x = 2; x < 40; x += 4 + Math.floor(rng() * 3)) {
+    const w = 0.8 + rng() * 1.6;
+    grain += `<path d="M${x} 0 Q${x + w} 20 ${x} 40 T${x} 80" fill="none" stroke="${W.dark}" stroke-width="${(0.5 + rng() * 0.7).toFixed(2)}" opacity="${(0.12 + rng() * 0.16).toFixed(2)}"/>`;
+  }
+  defs += `<pattern id="${id('gr')}" width="40" height="80" patternUnits="userSpaceOnUse">${grain}</pattern>`;
+  // incised carving patterns
+  const g = W.groove, h = W.hi;
+  const pat = {
+    chevron:    `<pattern id="${id('pc')}" width="16" height="12" patternUnits="userSpaceOnUse"><path d="M0 2 L8 9 L16 2" fill="none" stroke="${g}" stroke-width="1.7"/><path d="M0 3.4 L8 10.4 L16 3.4" fill="none" stroke="${h}" stroke-width="0.8" opacity="0.6"/></pattern>`,
+    crosshatch: `<pattern id="${id('pc')}" width="10" height="10" patternUnits="userSpaceOnUse"><path d="M0 0 L10 10 M10 0 L0 10" fill="none" stroke="${g}" stroke-width="1.2"/></pattern>`,
+    bands:      `<pattern id="${id('pc')}" width="10" height="9" patternUnits="userSpaceOnUse"><path d="M0 2 L10 2" stroke="${g}" stroke-width="1.8"/><path d="M0 3.3 L10 3.3" stroke="${h}" stroke-width="0.8" opacity="0.6"/></pattern>`,
+    zigzag:     `<pattern id="${id('pc')}" width="12" height="16" patternUnits="userSpaceOnUse"><path d="M0 0 L6 8 L0 16 M6 0 L12 8 L6 16" fill="none" stroke="${g}" stroke-width="1.5"/></pattern>`
+  };
+  const k = {
+    W, sil, id,
+    addDef: (d) => { defs += d; },
+    defs: () => defs,
+    setCarving: (c) => { if (pat[c]) defs += pat[c]; k.carving = pat[c] ? c : null; },
+    carving: null,
+    // a carved wooden volume: shaded fill + grain + outline (+ optional incised pattern)
+    wood: (d, opts) => {
+      const o = opts || {};
+      sil.push(d);
+      let s = `<path d="${d}" fill="url(#${id(o.top ? 'wt' : 'wd')})" stroke="${W.groove}" stroke-width="2" stroke-linejoin="round"/>`;
+      s += `<path d="${d}" fill="url(#${id('gr')})"/>`;
+      if (o.carve && k.carving) s += `<path d="${d}" fill="url(#${id('pc')})" opacity="0.6"/>`;
+      return s;
+    },
+    // a cut line: dark groove with a lighter lip just below it
+    groove: (d, w) => `<path d="${d}" fill="none" stroke="${W.groove}" stroke-width="${w || 2.2}" stroke-linecap="round" opacity="0.85"/>` +
+      `<path d="${d}" fill="none" stroke="${W.hi}" stroke-width="${((w || 2.2) * 0.45).toFixed(2)}" stroke-linecap="round" opacity="0.5" transform="translate(0.8 1)"/>`,
+    hole: (d) => `<path d="${d}" fill="${W.groove}" opacity="0.85"/>`
+  };
+  return k;
+}
+const R = (n) => n.toFixed(1);
+function rectD(x0, y0, x1, y1, r) {
+  r = Math.min(r || 0, (x1 - x0) / 2, (y1 - y0) / 2);
+  if (!r) return `M${R(x0)} ${R(y0)} L${R(x1)} ${R(y0)} L${R(x1)} ${R(y1)} L${R(x0)} ${R(y1)} Z`;
+  return `M${R(x0 + r)} ${R(y0)} L${R(x1 - r)} ${R(y0)} Q${R(x1)} ${R(y0)} ${R(x1)} ${R(y0 + r)} L${R(x1)} ${R(y1 - r)} Q${R(x1)} ${R(y1)} ${R(x1 - r)} ${R(y1)} L${R(x0 + r)} ${R(y1)} Q${R(x0)} ${R(y1)} ${R(x0)} ${R(y1 - r)} L${R(x0)} ${R(y0 + r)} Q${R(x0)} ${R(y0)} ${R(x0 + r)} ${R(y0)} Z`;
+}
+function ellD(cx, cy, rx, ry) {
+  return `M${R(cx - rx)} ${R(cy)} A${R(rx)} ${R(ry)} 0 1 0 ${R(cx + rx)} ${R(cy)} A${R(rx)} ${R(ry)} 0 1 0 ${R(cx - rx)} ${R(cy)} Z`;
+}
+
+// ---------- head + face ----------
+function head(k, hx, hy, rx, ry, style, brass) {
+  let s = k.wood(ellD(hx, hy, rx, ry));
+  const W = k.W, ey = hy - ry * 0.05, ex = rx * 0.42;
+  // brow ridge
+  s += k.groove(`M${R(hx - rx * 0.72)} ${R(hy - ry * 0.24)} Q${R(hx)} ${R(hy - ry * 0.46)} ${R(hx + rx * 0.72)} ${R(hy - ry * 0.24)}`, 2.4);
+  // eyes
+  for (const sd of [-1, 1]) {
+    const x = hx + sd * ex;
+    if (style === 'calm' || style === 'ichi_marked') {
+      s += k.groove(`M${R(x - rx * 0.24)} ${R(ey)} Q${R(x)} ${R(ey + ry * 0.12)} ${R(x + rx * 0.24)} ${R(ey)}`, 2.2);
+    } else if (style === 'stern') {
+      s += `<path d="M${R(x - rx * 0.26)} ${R(ey - sd * 0)} L${R(x + rx * 0.26)} ${R(ey + (sd > 0 ? -1 : 1) * -ry * 0.08)} L${R(x + rx * 0.2)} ${R(ey + ry * 0.07)} L${R(x - rx * 0.2)} ${R(ey + ry * 0.07)} Z" fill="${W.groove}" opacity="0.85"/>`;
+    } else if (style === 'open_mouth') {
+      s += `<ellipse cx="${R(x)}" cy="${R(ey)}" rx="${R(rx * 0.22)}" ry="${R(ry * 0.09)}" fill="${W.hi}" stroke="${W.groove}" stroke-width="1.6"/>`;
+      s += k.groove(`M${R(x - rx * 0.16)} ${R(ey)} L${R(x + rx * 0.16)} ${R(ey)}`, 1.6);
+    } else { // abstract: cut rectangles
+      s += `<rect x="${R(x - rx * 0.2)}" y="${R(ey - ry * 0.06)}" width="${R(rx * 0.4)}" height="${R(ry * 0.12)}" fill="${W.groove}" opacity="0.85"/>`;
+    }
+    if (brass) s += `<ellipse cx="${R(x)}" cy="${R(ey + 0.5)}" rx="${R(rx * 0.13)}" ry="${R(ry * 0.06)}" fill="#e0b040" stroke="#6b4a00" stroke-width="0.8"/><circle cx="${R(x - rx * 0.05)}" cy="${R(ey - 0.6)}" r="0.9" fill="#fff6c8"/>`;
+  }
+  // long carved nose
+  const nt = hy - ry * 0.18, nb = hy + ry * 0.32;
+  s += `<path d="M${R(hx - 3)} ${R(nt)} L${R(hx - rx * 0.17)} ${R(nb)} L${R(hx + rx * 0.17)} ${R(nb)} L${R(hx + 3)} ${R(nt)} Z" fill="${W.light}" stroke="${W.groove}" stroke-width="1.4" stroke-linejoin="round"/>`;
+  s += k.groove(`M${R(hx - rx * 0.13)} ${R(nb - 1)} L${R(hx + rx * 0.13)} ${R(nb - 1)}`, 1.4);
+  // mouth
+  const my = hy + ry * 0.55;
+  if (style === 'open_mouth') s += `<ellipse cx="${R(hx)}" cy="${R(my)}" rx="${R(rx * 0.24)}" ry="${R(ry * 0.11)}" fill="${W.groove}" opacity="0.9"/>`;
+  else if (style === 'abstract') s += `<rect x="${R(hx - rx * 0.28)}" y="${R(my - 2)}" width="${R(rx * 0.56)}" height="5" fill="${W.groove}" opacity="0.85"/>`;
+  else s += k.groove(`M${R(hx - rx * 0.28)} ${R(my)} Q${R(hx)} ${R(my + ry * 0.07)} ${R(hx + rx * 0.28)} ${R(my)}`, 2.2);
+  // ichi: the parallel forehead scarification lines
+  if (style === 'ichi_marked') {
+    for (let i = -2; i <= 2; i++) s += k.groove(`M${R(hx + i * rx * 0.16)} ${R(hy - ry * 0.82)} L${R(hx + i * rx * 0.16)} ${R(hy - ry * 0.5)}`, 1.6);
+  }
+  // cheek lines (always): two short vertical cuts under the eyes
+  for (const sd of [-1, 1]) s += k.groove(`M${R(hx + sd * rx * 0.62)} ${R(hy + ry * 0.12)} L${R(hx + sd * rx * 0.6)} ${R(hy + ry * 0.34)}`, 1.4);
+  return s;
+}
+
+// horns: returns { back, front } (front draws over the head, e.g. the crown's collar ribs)
+function horns(k, style, hx, hy, hw, H, rootY, rng) {
+  let back = '', front = '';
+  const root = rootY == null ? hy + 10 : rootY;
+  if (style === 'twin_blades') {
+    for (const sd of [-1, 1]) {
+      const x0 = hx + sd * hw * 0.62, tc = x0 + sd * (10 + rng() * 10), ty = hy - H, wb = 26, wt = 22;
+      back += k.wood(`M${R(x0 - wb / 2)} ${R(root)} C${R(x0 - wb / 2)} ${R(root - H * 0.5)} ${R(tc - wt / 2)} ${R(ty + H * 0.3)} ${R(tc - wt / 2)} ${R(ty + 12)} Q${R(tc)} ${R(ty - 6)} ${R(tc + wt / 2)} ${R(ty + 12)} C${R(tc + wt / 2)} ${R(ty + H * 0.3)} ${R(x0 + wb / 2)} ${R(root - H * 0.5)} ${R(x0 + wb / 2)} ${R(root)} Z`, { carve: true });
+    }
+  } else if (style === 'ram_curls') {
+    for (const sd of [-1, 1]) {
+      const cx = hx + sd * (hw + 16), cy = hy + 18, r = 30 + rng() * 6;
+      back += k.wood(`M${R(hx + sd * hw * 0.4)} ${R(hy + 6)} Q${R(cx)} ${R(hy - 18)} ${R(cx + sd * 6)} ${R(cy - r * 0.6)} L${R(cx)} ${R(cy)} L${R(hx + sd * hw * 0.5)} ${R(hy + 22)} Z`);
+      back += k.wood(`${ellD(cx, cy, r, r * 1.05)} ${ellD(cx, cy + 2, r * 0.42, r * 0.46)}`).replace(/<path d="([^"]*)" fill="url\(#wd/, '<path d="$1" fill-rule="evenodd" fill="url(#wd');
+      back += `<path d="${ellD(cx, cy + 2, r * 0.42, r * 0.46)}" fill="${k.W.groove}" opacity="0.55"/>`;
+      back += k.groove(`M${R(cx - sd * r * 0.7)} ${R(cy - r * 0.55)} Q${R(cx + sd * r * 0.2)} ${R(cy - r * 0.95)} ${R(cx + sd * r * 0.85)} ${R(cy - r * 0.2)}`, 1.6);
+    }
+  } else if (style === 'curved_horns') {
+    for (const sd of [-1, 1]) {
+      const tipX = hx + sd * (hw + 6), tipY = hy - H * 0.72;
+      back += k.wood(`M${R(hx + sd * hw * 0.2)} ${R(root)} Q${R(hx + sd * (hw + 44))} ${R(hy - 24)} ${R(tipX)} ${R(tipY)} Q${R(hx + sd * (hw + 26))} ${R(hy - 30)} ${R(hx + sd * hw * 0.78)} ${R(root + 4)} Z`, { carve: true });
+    }
+  } else if (style === 'spiked') {
+    const n = 3 + Math.floor(rng() * 3);
+    for (let i = 0; i < n; i++) {
+      const t = n === 1 ? 0.5 : i / (n - 1), a = -Math.PI * (0.82 - 0.64 * t);
+      const bx = hx + Math.cos(a) * hw * 0.9, by = hy + 10 + Math.sin(a) * hw * 0.9, len = H * (0.55 + 0.35 * (1 - Math.abs(t - 0.5) * 2)), w = 11;
+      const tx = bx + Math.cos(a) * len, ty = by + Math.sin(a) * len, px = -Math.sin(a) * w, py = Math.cos(a) * w;
+      back += k.wood(`M${R(bx + px)} ${R(by + py)} L${R(tx)} ${R(ty)} L${R(bx - px)} ${R(by - py)} Z`, { carve: true });
+    }
+  } else if (style === 'crown') {
+    // flat boxy horns with a notched top, plus a ribbed collar across the brow
+    for (const sd of [-1, 1]) {
+      const xi = hx + sd * hw * 0.15, xo = hx + sd * (hw + 20), ty = hy - H * 0.72;
+      const xa = Math.min(xi, xo), xb = Math.max(xi, xo);
+      back += k.wood(`M${R(xa)} ${R(root)} L${R(xa + (sd < 0 ? 0 : 4))} ${R(ty)} L${R((xa + xb) / 2)} ${R(ty + 10)} L${R(xb - (sd < 0 ? 4 : 0))} ${R(ty)} L${R(xb)} ${R(root)} Z`, { carve: true });
+    }
+    // ribbed crest across the crown of the head (kept above the brows)
+    for (let i = 0; i < 3; i++) {
+      const y = hy - 4 + i * 7;
+      front += k.wood(rectD(hx - hw - 16 + i * 3, y, hx + hw + 16 - i * 3, y + 5, 2.5));
+    }
+  }
+  return { back, front };
+}
+
+// held objects (seated / standing): left hand (viewer's left) and right hand positions
+function held(k, what, L, Rh, floorY) {
+  const W = k.W;
+  if (what === 'knife') {
+    return k.wood(`M${R(L[0] - 5)} ${R(L[1] - 6)} L${R(L[0] - 2)} ${R(L[1] - 92)} Q${R(L[0] + 3)} ${R(L[1] - 102)} ${R(L[0] + 6)} ${R(L[1] - 92)} L${R(L[0] + 6)} ${R(L[1] - 6)} Z`) +
+      k.groove(`M${R(L[0] + 1)} ${R(L[1] - 14)} L${R(L[0] + 2)} ${R(L[1] - 86)}`, 1.2) + k.wood(rectD(L[0] - 7, L[1] - 10, L[0] + 8, L[1] + 4, 3));
+  }
+  if (what === 'tusk') {
+    return k.wood(`M${R(Rh[0] - 6)} ${R(Rh[1] - 2)} Q${R(Rh[0] + 44)} ${R(Rh[1] - 40)} ${R(Rh[0] + 18)} ${R(Rh[1] - 104)} Q${R(Rh[0] + 28)} ${R(Rh[1] - 44)} ${R(Rh[0] + 8)} ${R(Rh[1] + 4)} Z`) +
+      `<path d="M${R(Rh[0] + 14)} ${R(Rh[1] - 92)} Q${R(Rh[0] + 30)} ${R(Rh[1] - 52)} ${R(Rh[0] + 12)} ${R(Rh[1] - 20)}" fill="none" stroke="${W.hi}" stroke-width="1.4" opacity="0.6"/>`;
+  }
+  if (what === 'staff') {
+    return k.wood(rectD(Rh[0] - 4, Rh[1] - 120, Rh[0] + 5, floorY - 4, 3)) + k.wood(ellD(Rh[0] + 0.5, Rh[1] - 124, 8, 7));
+  }
+  if (what === 'trophy_head') {
+    const hx = Rh[0] + 4, hy = Rh[1] - 20;
+    return k.wood(ellD(hx, hy, 13, 16)) + k.groove(`M${R(hx - 7)} ${R(hy - 2)} L${R(hx - 2)} ${R(hy - 2)} M${R(hx + 2)} ${R(hy - 2)} L${R(hx + 7)} ${R(hy - 2)}`, 1.6) +
+      k.groove(`M${R(hx - 4)} ${R(hy + 8)} L${R(hx + 4)} ${R(hy + 8)}`, 1.4);
+  }
+  return '';
+}
+
+// ---------- the four carving forms (local coords: x around 300, base at y = 0, up is negative) ----------
+function seated(k, p, rng) {
+  let s = '';
+  const hornsHeight = 110 + rng() * 40;
+  s += k.wood(rectD(228, -24, 372, 0, 5), { carve: true });                               // base slab
+  for (const x of [252, 332]) s += k.wood(rectD(x, -102, x + 16, -24, 3));                 // stool legs
+  s += k.wood(rectD(244, -120, 356, -100, 6), { top: true, carve: true });                // stool seat
+  for (const x of [272, 308]) s += k.wood(rectD(x, -104, x + 20, -30, 6));                // shins
+  s += k.wood(ellD(282, -28, 16, 8)) + k.wood(ellD(318, -28, 16, 8));                       // feet
+  s += k.wood(rectD(262, -128, 338, -102, 10));                                            // thighs
+  const torso = 'M258 -124 L252 -204 Q254 -238 300 -242 Q346 -238 348 -204 L342 -124 Z';
+  s += k.wood(torso);
+  s += k.groove('M286 -206 Q300 -198 314 -206', 1.6) + k.groove('M300 -172 L300 -160', 1.6);
+  // arms (bent, hands forward at chest height)
+  s += k.wood('M250 -234 L272 -226 L264 -166 L238 -172 Z') + k.wood('M350 -234 L328 -226 L336 -166 L362 -172 Z');
+  const L = [248, -160], Rh = [352, -160];
+  s += held(k, p.holds, L, Rh, 0);
+  s += k.wood(ellD(L[0], L[1], 13, 12)) + k.wood(ellD(Rh[0], Rh[1], 13, 12));              // hands
+  s += k.wood(rectD(286, -262, 314, -236, 4));                                             // neck
+  const hx = 300, hy = -300, rx = 36, ry = 44;
+  const hn = horns(k, p.horns, hx, hy - ry + 8, rx, hornsHeight, null, rng);
+  return hn.back + s + head(k, hx, hy, rx, ry, p.face, p.brass) + hn.front;
+}
+function standing(k, p, rng) {
+  let s = '';
+  const hornsHeight = 110 + rng() * 40;
+  s += k.wood(ellD(300, -8, 58, 10), { top: true, carve: true });                          // round base
+  s += k.wood('M266 -134 L294 -134 L291 -60 L296 -14 L264 -14 L269 -60 Z') + k.wood('M306 -134 L334 -134 L331 -60 L336 -14 L304 -14 L309 -60 Z');
+  s += k.wood(rectD(264, -156, 336, -128, 10));                                            // hips
+  s += k.wood('M258 -150 L252 -226 Q254 -258 300 -262 Q346 -258 348 -226 L342 -150 Z');    // torso
+  s += k.groove('M286 -228 Q300 -220 314 -228', 1.6) + k.groove('M300 -196 L300 -184', 1.6);
+  s += k.wood('M250 -254 L272 -246 L262 -182 L236 -188 Z') + k.wood('M350 -254 L328 -246 L338 -182 L364 -188 Z');
+  const L = [246, -176], Rh = [354, -176];
+  s += held(k, p.holds, L, Rh, -10);
+  s += k.wood(ellD(L[0], L[1], 13, 12)) + k.wood(ellD(Rh[0], Rh[1], 13, 12));
+  s += k.wood(rectD(286, -284, 314, -258, 4));
+  const hx = 300, hy = -322, rx = 36, ry = 44;
+  const hn = horns(k, p.horns, hx, hy - ry + 8, rx, hornsHeight, null, rng);
+  return hn.back + s + head(k, hx, hy, rx, ry, p.face, p.brass) + hn.front;
+}
+function column(k, p, rng) {
+  // a stack of flared, stepped tiers (like the slim abstract Ikenga), small head on top, tall horns
+  let s = '';
+  s += k.wood(rectD(274, -26, 326, 0, 4));                                                  // foot
+  let y = -26;
+  const n = 4 + Math.floor(rng() * 3);
+  for (let i = 0; i < n; i++) {
+    const h = 30 + rng() * 12, wb = 30 + rng() * 26 - i * 2, wt = wb * (0.6 + rng() * 0.3);
+    s += k.wood(`M${R(300 - wt)} ${R(y)} L${R(300 - wb)} ${R(y - h * 0.35)} L${R(300 - wt * 0.9)} ${R(y - h)} L${R(300 + wt * 0.9)} ${R(y - h)} L${R(300 + wb)} ${R(y - h * 0.35)} L${R(300 + wt)} ${R(y)} Z`, { carve: true });
+    y -= h;
+  }
+  s += k.wood(rectD(290, y - 22, 310, y + 2, 4));                                          // neck
+  const rx = 28, ry = 35, hy = y - 22 - ry + 4;
+  const hn = horns(k, p.horns, 300, hy - ry + 6, rx, 150 + rng() * 40, null, rng);
+  return hn.back + s + head(k, 300, hy, rx, ry, p.face, p.brass) + hn.front;
+}
+function drum(k, p, rng) {
+  // a carved drum with a disc on top; tall horns rise from the disc behind a small figure
+  let s = '';
+  s += k.wood('M232 0 L228 -104 L372 -104 L368 0 Z', { carve: true });
+  for (const x of [252, 276, 300, 324, 348]) s += k.groove(`M${x} -100 L${x + (x - 300) * 0.02} -4`, 1.3);
+  s += k.wood(ellD(300, -106, 84, 14), { top: true });
+  // tall blades / crown rise from the disc behind the figure; other horns grow from the head
+  const fromDisc = p.horns === 'twin_blades' || p.horns === 'crown';
+  const hn = horns(k, p.horns, 300, -264, fromDisc ? 44 : 28, fromDisc ? 220 : 120, fromDisc ? -112 : null, rng);
+  let fig = k.wood(rectD(282, -206, 318, -110, 6));                                         // ribbed figure column
+  for (let yy = -196; yy < -116; yy += 9) fig += k.groove(`M284 ${yy} L316 ${yy}`, 1.3);
+  const head2 = head(k, 300, -238, 28, 34, p.face, p.brass);
+  return s + hn.back + fig + head2 + hn.front;
+}
+const FORMS = { seated, standing, column, drum };
+
+// rough bounding box of a list of path strings (M/L/Q/C/T/A/Z with absolute coords)
+function pathsBBox(list) {
+  const b = [Infinity, Infinity, -Infinity, -Infinity];
+  const add = (x, y) => { b[0] = Math.min(b[0], x); b[1] = Math.min(b[1], y); b[2] = Math.max(b[2], x); b[3] = Math.max(b[3], y); };
+  for (const d of list) {
+    const t = d.match(/[MLQCTAZ]|-?\d*\.?\d+/g) || []; let c = '', i = 0;
+    while (i < t.length) {
+      if (/[A-Z]/.test(t[i])) { c = t[i++]; if (c === 'Z') continue; }
+      if (c === 'A') { const rx = +t[i], ry = +t[i + 1], x = +t[i + 5], y = +t[i + 6]; add(x - rx, y - ry); add(x + rx, y + ry); i += 7; }
+      else { add(+t[i], +t[i + 1]); i += 2; }
+    }
+  }
+  return b;
+}
+
+// ---------- render ----------
+function renderFromTraits(picks, index, seed, opts) {
+  const uid = (seed ?? 0) + '_' + index;
+  const rng = mulberry32(((seed ?? 0) * 100003 + index) ^ 0x2f6b1c3d); // art-detail stream
+  const bg = BACKDROP[picks.background.id] || BACKDROP.gallery_white;
+  const lighting = picks.lighting.id;
+  const k = makeKit(uid, picks.wood.id, lighting, rng);
+  k.setCarving(picks.carving.id);
+  const p = { horns: picks.horns.id, face: picks.face.id, holds: picks.holds.id, brass: !!(opts && opts.isOneOfOne) };
+  const floorY = 520;
+  const displayId = picks.display.id;
+  const baseY = displayId === 'metal_stand' ? floorY - 12 : displayId === 'wood_block' ? floorY - 34 : floorY;
+  const body = FORMS[picks.form.id](k, p, rng);
+  // scale the carving to fill the frame: as large as fits between the top margin and its base
+  const bb = pathsBBox(k.sil);
+  const sc = Math.min(1.5, (baseY - 44) / Math.max(1, -bb[1]), 380 / Math.max(1, bb[2] - bb[0]));
+  const fit = `translate(300 ${baseY}) scale(${sc.toFixed(3)}) translate(-300 0)`;
+
+  let s = `<svg id="piece${uid}" viewBox="0 0 600 600" width="600" height="600" xmlns="http://www.w3.org/2000/svg"><defs>`;
+  s += `<linearGradient id="bgw${uid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${bg.top}"/><stop offset="1" stop-color="${bg.bot}"/></linearGradient>`;
+  s += `<filter id="bl${uid}" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="9"/></filter>`;
+  s += k.defs();
+  s += `<clipPath id="ob${uid}">${k.sil.map((d) => `<path d="${d}"/>`).join('')}</clipPath>`;
+  s += '</defs>';
+  // gallery backdrop + floor
+  s += `<rect width="600" height="600" fill="url(#bgw${uid})"/>`;
+  if (lighting === 'spotlight') s += `<radialGradient id="sp${uid}" cx="0.5" cy="0.42" r="0.5"><stop offset="0" stop-color="#ffffff" stop-opacity="${bg.dark ? 0.22 : 0.55}"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/></radialGradient><rect width="600" height="600" fill="url(#sp${uid})"/>`;
+  s += `<rect y="${floorY}" width="600" height="${600 - floorY}" fill="${bg.floor}"/><path d="M0 ${floorY} L600 ${floorY}" stroke="${shadeColor(bg.floor, -18)}" stroke-width="1.5"/>`;
+  // contact shadow on the floor + soft cast shadow on the wall behind
+  s += `<ellipse cx="312" cy="${floorY + 6}" rx="150" ry="12" fill="#000" opacity="${bg.dark ? 0.5 : 0.22}"/>`;
+  s += `<g transform="translate(${lighting === 'raking' ? 30 : 16} 8) ${fit}" filter="url(#bl${uid})" opacity="${bg.dark ? 0.45 : 0.22}">${k.sil.map((d) => `<path d="${d}" fill="#000"/>`).join('')}</g>`;
+  // display
+  if (displayId === 'metal_stand') s += `<rect x="212" y="${floorY - 12}" width="176" height="12" fill="${bg.dark ? '#3a3a3e' : '#2a2a2c'}"/><rect x="212" y="${floorY - 12}" width="176" height="2" fill="#6a6a70"/>`;
+  else if (displayId === 'wood_block') s += `<rect x="218" y="${floorY - 34}" width="164" height="34" fill="#3b2a1d"/><rect x="218" y="${floorY - 34}" width="164" height="3" fill="#6a4c34"/><rect x="218" y="${floorY - 34}" width="10" height="34" fill="#2b1e14"/>`;
+  // the carving
+  s += `<g transform="${fit}">${body}`;
+  // condition, clipped to the carving
+  const cond = picks.condition.id;
+  let over = '';
+  if (cond === 'weathered') {
+    over += `<filter id="wn${uid}"><feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="2" seed="${(index % 97) + 1}"/><feColorMatrix values="0 0 0 0 1  0 0 0 0 0.97  0 0 0 0 0.92  0 0 0 -2.2 1.2"/></filter>`;
+    // a soft dry bloom on the surface (strong noise read as static on dark woods)
+    over += `<rect x="150" y="-460" width="300" height="470" filter="url(#wn${uid})" opacity="${/ebony|dark_smoked/.test(picks.wood.id) ? 0.12 : 0.22}"/>`;
+    for (let i = 0; i < 10; i++) over += `<ellipse cx="${R(220 + rng() * 160)}" cy="${R(-420 + rng() * 420)}" rx="${R(10 + rng() * 26)}" ry="${R(6 + rng() * 16)}" fill="${k.W.hi}" opacity="${(0.12 + rng() * 0.12).toFixed(2)}"/>`;
+  } else if (cond === 'cracked') {
+    const n = 1 + (rng() < 0.5 ? 1 : 0);
+    for (let c = 0; c < n; c++) {
+      let x = 270 + rng() * 60, y = -420 + rng() * 120, d = `M${R(x)} ${R(y)}`;
+      while (y < -10) { y += 18 + rng() * 26; x += (rng() - 0.5) * 16; d += ` L${R(x)} ${R(y)}`; }
+      over += `<path d="${d}" fill="none" stroke="${k.W.groove}" stroke-width="2.4" stroke-linejoin="round"/><path d="${d}" fill="none" stroke="${k.W.hi}" stroke-width="0.9" opacity="0.6" transform="translate(1.4 0)"/>`;
+    }
+  } else if (cond === 'chipped') {
+    for (let i = 0; i < 9; i++) {
+      const x = 220 + rng() * 160, y = -400 + rng() * 400, r = 4 + rng() * 7;
+      over += `<path d="M${R(x)} ${R(y - r)} L${R(x + r)} ${R(y - r * 0.2)} L${R(x + r * 0.4)} ${R(y + r)} L${R(x - r)} ${R(y + r * 0.3)} Z" fill="${k.W.hi}" opacity="0.75"/>`;
+    }
+  } else {
+    over += `<rect x="150" y="-460" width="300" height="470" fill="url(#gl${uid})"/>`;
+    s += `<linearGradient id="gl${uid}" x1="0" y1="0" x2="1" y2="0"><stop offset="0.3" stop-color="#fff" stop-opacity="0"/><stop offset="0.42" stop-color="#fff" stop-opacity="0.12"/><stop offset="0.52" stop-color="#fff" stop-opacity="0"/></linearGradient>`;
+  }
+  if (lighting === 'raking') {
+    s += `<linearGradient id="rk${uid}" x1="0" y1="0" x2="1" y2="0"><stop offset="0.45" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity="0.38"/></linearGradient>`;
+    over += `<rect x="150" y="-460" width="300" height="470" fill="url(#rk${uid})"/>`;
+  } else if (lighting === 'spotlight') {
+    s += `<linearGradient id="tp${uid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="0.16"/><stop offset="0.5" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity="0.2"/></linearGradient>`;
+    over += `<rect x="150" y="-460" width="300" height="470" fill="url(#tp${uid})"/>`;
+  }
+  s += `<g clip-path="url(#ob${uid})">${over}</g></g>`;
+  if (opts && opts.isOneOfOne) s += `<rect x="8" y="8" width="584" height="584" fill="none" stroke="#c9a24a" stroke-width="3" opacity="0.85"/>`;
+  return s + '</svg>';
+}
+
+function generatePiece(index, seed, tier, opts) {
+  const rng = mulberry32((seed ?? 0) * 100003 + index);
+  const t = tier || 'any';
+  const isOneOfOne = !!(opts && opts.isOneOfOne);
+  const locks = (opts && opts.locks) || {};
+  const pick = (cat) => {
+    const sel = locks[cat];
+    if (sel && sel.length) { const sub = TRAITS[cat].filter((p) => sel.includes(p.id)); if (sub.length) return sub.length === 1 ? sub[0] : weightedPick(rng, sub.map((o) => (o.weight ? o : Object.assign({}, o, { weight: 1 })))); }
+    // 1/1s lean rare: rare woods, horns, faces and lighting come up far more often
+    return pickByRarity(rng, TRAITS[cat], isOneOfOne && rng() < 0.6 ? 'rare' : t);
+  };
+  const picks = {};
+  for (const cat of Object.keys(TRAITS)) picks[cat] = pick(cat);
+  // column and drum carvings have no arms, so they hold nothing; figures always get a real hold
+  const armless = picks.form.id === 'column' || picks.form.id === 'drum';
+  if (armless) picks.holds = TRAITS.holds.find((h) => h.id === 'none');
+  else if (picks.holds.id === 'none') picks.holds = TRAITS.holds[0];
+  // dark woods on dark backdrops lose their silhouette: move them to a light gallery wall (unless locked)
+  if (/ebony|dark_smoked/.test(picks.wood.id) && BACKDROP[picks.background.id].dark && !(locks.background && locks.background.length)) picks.background = TRAITS.background.find((b) => b.id === 'stone');
+  const svg = opts && opts.render === false ? null : renderFromTraits(picks, index, seed, { isOneOfOne });
+  const traits = {}, rarity = {};
+  for (const cat of Object.keys(TRAITS)) { traits[cat] = picks[cat].id; rarity[cat] = picks[cat].rarity; }
+  return { index, svg, tier: t, isOneOfOne, traits, rarity, picks, renderIndex: index, seed };
+}
+function renderPiece(p) { return renderFromTraits(p.picks, p.renderIndex, p.seed, { isOneOfOne: p.isOneOfOne }); }
+function generateBatch(count, seed, tier, opts) {
+  const out = [];
+  for (let i = 1; i <= count; i++) out.push(generatePiece(i, seed, tier, opts));
+  return out;
+}
+
+const api = { characterName, TRAITS, TIER_FALLBACK, CHAIN_THEMES, WOOD, BACKDROP,
+  mulberry32, weightedPick, pickByRarity, shadeColor, renderFromTraits, renderPiece, generatePiece, generateBatch };
+const hasRealDOM = typeof document !== 'undefined' && typeof document.createElement === 'function';
+if (hasRealDOM && typeof window !== 'undefined') {
+  window.IkengaGen = api;
+} else if (typeof module !== 'undefined' && module.exports) {
+  module.exports = api;
+}
+</script>
+<!-- ENGINE:END -->
+<script>
+const G = window.TorqueGen;
+if (!G) {
+  document.body.innerHTML = '<div style="padding:40px;font-family:monospace;color:#e63e3e;background:#0a0a0a;min-height:100vh;">' +
+    '<h2>Engine failed to load (window.TorqueGen is undefined)</h2>' +
+    '<p style="color:#888;margin-top:12px;">The generator.js engine script did not attach to window. ' +
+    'This usually means the inlined script errored before reaching its export line, or ran in an ' +
+    'environment where a stray global `module` variable diverted the export away from the browser. ' +
+    'Try opening this file directly in a browser tab (not a sandboxed preview) rather than downloading again.</p>' +
+    '</div>';
+  throw new Error('window.TorqueGen is undefined — engine did not attach. See on-page diagnostic.');
+}
+const GTRAITS = G.TRAITS;
+const gMulberry32 = G.mulberry32;
+const gWeightedPick = G.weightedPick;
+const gTierFallback = G.TIER_FALLBACK;
+const gPickByRarity = G.pickByRarity;
+const gShadeColor = G.shadeColor;
+const gChainThemes = G.CHAIN_THEMES;
+
+const CATEGORY_META = {
+  part:'Part', finish:'Finish', condition:'Condition', background:'Background', render:'Render', pose:'Pose', fx:'Effect', frame:'Frame'
+};
+
+const locks = {};
+Object.keys(GTRAITS).forEach(k => locks[k] = []);
+let currentPieces = [], currentTier = 'any', currentChain = 'ethereum';
+
+function getDisplayName() { return document.getElementById('collection-name-input').value.trim() || 'TORQUE'; }
+// Every piece gets its own name, unique within the collection (seeded by the batch seed).
+let batchSeed = 0;
+function charName(i) { return G.characterName(i, batchSeed); }
+// a piece is named by its own name plus its number (e.g. "Redline LS-427 #1"), no collection prefix
+function pieceName(i) { return charName(i) + ' #' + i; }
+function getFileSafeName() { return (document.getElementById('collection-name-input').value.trim().toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/(^-|-$)/g,'')) || 'collection'; }
+function getSymbol() { return document.getElementById('collection-symbol-input').value.trim().toUpperCase(); }
+function getDescription() { return document.getElementById('collection-description-input').value.trim(); }
+
+function formatWithCommas(n) { return Number.isFinite(+n) ? (+n).toLocaleString('en-US') : ''; }
+function parseFormattedInt(s) { return parseInt(String(s).replace(/,/g,''),10); }
+function attachComma(inp) {
+  inp.addEventListener('input',()=>{
+    const raw=inp.value, c=inp.selectionStart||raw.length;
+    const digs=raw.slice(0,c).replace(/\D/g,'').length;
+    const only=raw.replace(/\D/g,'');
+    const fmt=only===''?'':formatWithCommas(only);
+    inp.value=fmt;
+    let seen=0,pos=fmt.length;
+    for(let i=0;i<fmt.length;i++){if(/\d/.test(fmt[i]))seen++;if(seen>=digs){pos=i+1;break;}}
+    inp.setSelectionRange(pos,pos);
+  });
+}
+
+function applyChainTheme(chain) {
+  const c=gChainThemes[chain]||gChainThemes.ethereum;
+  document.documentElement.style.setProperty('--acid',c);
+  document.documentElement.style.setProperty('--acid-hover',gShadeColor(c,18));
+}
+
+function rarityColor(r){ return r==='rare' ? 'var(--acid)' : r==='uncommon' ? 'var(--orange)' : 'var(--dim)'; }
+
+function buildControls() {
+  const wrap = document.getElementById('controls');
+  wrap.innerHTML = '';
+  for (const key of Object.keys(GTRAITS)) {
+    const group = document.createElement('div'); group.className = 'trait-group';
+    const label = document.createElement('div'); label.className = 'trait-label'; label.textContent = CATEGORY_META[key] || key;
+    group.appendChild(label);
+    const row = document.createElement('div'); row.className = 'chip-row';
+    const any = document.createElement('button'); any.className = 'chip active'; any.dataset.key = key; any.dataset.id = ''; any.textContent = 'any';
+    row.appendChild(any);
+    for (const opt of GTRAITS[key]) {
+      const chip = document.createElement('button');
+      chip.className = 'chip'; chip.dataset.key = key; chip.dataset.id = opt.id;
+      chip.innerHTML = '<span class="dot" style="background:' + rarityColor(opt.rarity).replace('var(--dim)', '#555').replace('var(--orange)', '#ff6b1a').replace('var(--acid)', 'var(--acid)') + '"></span>' + opt.id;
+      row.appendChild(chip);
+    }
+    group.appendChild(row);
+    wrap.appendChild(group);
+  }
+}
+
+let _renderRun = 0;
+function render() {
+  const myRun = ++_renderRun;
+  const seed = parseFormattedInt(document.getElementById('seed-input').value) || 0; batchSeed = seed;
+  // no supply cap: pieces are traits-only (tiny) until they are shown or exported
+  const count = Math.max(1, parseFormattedInt(document.getElementById('count-input').value) || 24);
+  const oneOfOneCount = Math.max(0, Math.min(count, parseFormattedInt(document.getElementById('oneofone-input').value) || 0));
+  document.getElementById('count-input').value = formatWithCommas(count);
+  document.getElementById('oneofone-input').value = formatWithCommas(oneOfOneCount);
+  const status = document.getElementById('status-label');
+  const genBtn = document.getElementById('generate-btn');
+  _svgCache.clear();
+  const pieces = [];
+  // 1/1s: re-roll (deterministically, via an index offset) so no two share a finish while
+  // finishes remain, then no two share finish + background — keeps a 1/1 set visually varied
+  const usedBody = new Set(), usedPair = new Set(), usedCombos = new Set(), usedVals = {};
+  const VARY_KEY = ['part', 'render', 'condition'];
+  const opts = { locks, render: false };
+  let i = 1;
+  genBtn.disabled = count > 5000;
+  function chunk() {
+    if (myRun !== _renderRun) return; // a newer Generate click took over
+    const end = Math.min(count, i + 2000);
+    for (; i <= end; i++) {
+      const isOneOfOne = i <= oneOfOneCount;
+      if (!isOneOfOne) { pieces.push(G.generatePiece(i, seed, currentTier, { ...opts, isOneOfOne })); continue; }
+      // body colour first (unused colour, then unused colour+background pair);
+      // within that, 1/1 variety (same as Generators 3 and 6) prefers the
+      // candidate whose other traits earlier 1/1s have used least
+      let best = null, bestScore = -1, first = null;
+      for (let k = 0; k < 40; k++) {
+        const p = G.generatePiece(i + k * 10000000, seed, currentTier, { ...opts, isOneOfOne });
+        if (!first) first = p;
+        const ck = JSON.stringify(p.traits);
+        if (usedCombos.has(ck)) continue;
+        const pair = p.traits.finish + '|' + p.traits.background;
+        const tier = !usedBody.has(p.traits.finish) ? 2 : !usedPair.has(pair) ? 1 : 0;
+        let v = 0, max = 0;
+        for (const key of Object.keys(p.traits)) {
+          if (key === 'finish') continue;
+          const w = VARY_KEY.includes(key) ? 2 : 1; max += w;
+          if (!(usedVals[key] && usedVals[key].has(p.traits[key]))) v += w;
+        }
+        const score = tier * 1000 + v;
+        if (score > bestScore) { best = p; bestScore = score; }
+        if (tier === 2 && v === max) break;
+      }
+      const p = best || first;
+      usedBody.add(p.traits.finish); usedPair.add(p.traits.finish + '|' + p.traits.background);
+      usedCombos.add(JSON.stringify(p.traits));
+      for (const key of Object.keys(p.traits)) (usedVals[key] = usedVals[key] || new Set()).add(p.traits[key]);
+      p.index = i;
+      pieces.push(p);
+    }
+    if (i <= count) {
+      status.textContent = 'Generating ' + formatWithCommas(i - 1) + ' / ' + formatWithCommas(count) + '…';
+      setTimeout(chunk, 0);
+    } else {
+      genBtn.disabled = false;
+      currentPieces = pieces;
+      renderGrid();
+    }
+  }
+  status.textContent = 'Generating ' + formatWithCommas(count) + ' pieces…';
+  setTimeout(chunk, 10);
+}
+
+function renderGrid() {
+  const oneOfOnes = currentPieces.filter(p => p.isOneOfOne).length;
+  document.getElementById('status-label').textContent = formatWithCommas(currentPieces.length) + ' pieces generated' + (oneOfOnes ? ' (' + formatWithCommas(oneOfOnes) + ' marked 1/1)' : '');
+  VG.reset(currentPieces.length);
+}
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('show');
+  clearTimeout(t._timer);
+  t._timer = setTimeout(() => t.classList.remove('show'), 2400);
+}
+
+// Art is drawn on demand and kept in a bounded cache, so any supply size stays light on memory.
+const _svgCache = new Map(), SVG_CACHE_LIMIT = 600;
+function ensureSVG(p) {
+  let s = _svgCache.get(p);
+  if (!s) {
+    s = p.svg || G.renderPiece(p);
+    _svgCache.set(p, s);
+    if (_svgCache.size > SVG_CACHE_LIMIT) _svgCache.delete(_svgCache.keys().next().value);
+  }
+  return s;
+}
+function getDisplaySVG(p) { return ensureSVG(p); }
+function downloadSVG(p) {
+  const blob = new Blob([getDisplaySVG(p)], { type: 'image/svg+xml' });
+  const u = URL.createObjectURL(blob);
+  const a = document.createElement('a'); a.href = u; a.download = getFileSafeName() + '-' + p.index + '.svg';
+  document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(u);
+  showToast('SVG downloaded');
+}
+function svgToPngBlob(svgString, size) {
+  return new Promise((res, rej) => {
+    try {
+      const b = new Blob([svgString], { type: 'image/svg+xml' });
+      const u = URL.createObjectURL(b);
+      const img = new Image();
+      img.onload = () => {
+        const c = document.createElement('canvas'); c.width = size; c.height = size;
+        const ctx = c.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
+        ctx.drawImage(img, 0, 0, c.width, c.height);
+        URL.revokeObjectURL(u);
+        c.toBlob(blob => blob ? res(blob) : rej(new Error('toBlob')), 'image/png');
+      };
+      img.onerror = (e) => { URL.revokeObjectURL(u); rej(e); };
+      img.src = u;
+    } catch (e) { rej(e); }
+  });
+}
+async function downloadPNG(p) {
+  try {
+    const b = await svgToPngBlob(ensureSVG(p), 1200);
+    const u = URL.createObjectURL(b);
+    const a = document.createElement('a'); a.href = u; a.download = getFileSafeName() + '-' + p.index + '.png';
+    document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(u);
+    showToast('PNG downloaded');
+  } catch (e) { showToast('PNG render failed — try SVG'); }
+}
+function copySVG(p) {
+  const svg = getDisplaySVG(p);
+  navigator.clipboard.writeText(svg).then(() => showToast('SVG copied')).catch(() => showToast('Copy failed'));
+}
+function traitTypeLabel(k) { return (CATEGORY_META[k] || k).toString(); }
+function exportCSV() {
+  if (!currentPieces.length) return;
+  const keys = Object.keys(currentPieces[0].traits);
+  const header = ['index', ...keys, ...keys.map(k => k + '_rarity'), 'isOneOfOne'].join(',');
+  const rows = currentPieces.map(p => [p.index, ...keys.map(k => p.traits[k]), ...keys.map(k => p.rarity[k]), p.isOneOfOne ? 'true' : 'false'].join(','));
+  const b = new Blob([[header, ...rows].join('\n')], { type: 'text/csv' });
+  const u = URL.createObjectURL(b);
+  const a = document.createElement('a'); a.href = u; a.download = getFileSafeName() + '-traits.csv';
+  document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(u);
+  showToast('Trait sheet exported');
+}
+async function downloadBatchZipOne(_zp) {
+  if (!_zp.length) return;
+  if (typeof JSZip === 'undefined') { showToast('JSZip not loaded'); return; }
+  showToast('Rendering ' + _zp.length + ' PNGs…');
+  const zip = new JSZip(), images = zip.folder('images'), vectors = zip.folder('vectors'), metadata = zip.folder('metadata'); const launchItems = [];
+  const BATCH = 12;
+  for (let start = 0; start < _zp.length; start += BATCH) {
+    const batch = _zp.slice(start, Math.min(start + BATCH, _zp.length));
+    const results = _zipMetaOnly ? batch.map(p => ({ p, b: null, blob: null })) : await Promise.all(batch.map(p => svgToPngBlob(ensureSVG(p), 1200).then(b => ({ p, b })).catch(() => ({ p, b: null }))));
+    for (const { p, b } of results) {
+      if (b) images.file(p.index + '.png', b, { compression: 'STORE' });
+      if (!_zipMetaOnly) vectors.file(p.index + '.svg', getDisplaySVG(p));
+      const attrs = Object.keys(p.traits).map(k => ({ trait_type: traitTypeLabel(k), value: p.traits[k], rarity: p.rarity[k] }));
+      if (p.isOneOfOne) attrs.push({ trait_type: 'Tier', value: '1/1' });
+      const meta = { name: pieceName(p.index), description: getDescription() || 'Generative engine part from ' + getDisplayName() + '.', image: 'images/' + p.index + '.png', vector: 'vectors/' + p.index + '.svg', chain: currentChain, isOneOfOne: !!p.isOneOfOne, attributes: attrs };
+      const sym = getSymbol(); if (sym) meta.symbol = sym; if (currentChain !== 'bitcoin') meta.external_url = '';
+      launchItems.push({ index: p.index, attrs: attrs });
+    }
+    if (_zp.length > 40) showToast('Rendered ' + (start + BATCH) + '/' + _zp.length + '…');
+  }
+  if (!_zipImagesOnly) writeLaunchFiles(zip, launchItems);
+  try {
+    showToast('Zipping…');
+    const b = await zip.generateAsync({ type: 'blob' });
+    const u = URL.createObjectURL(b);
+    const a = document.createElement('a'); a.href = u; a.download = getFileSafeName() + (_zipSuffix || '-batch') + '.zip';
+    document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(u);
+    showToast('Batch downloaded');
+  } catch (e) { showToast('Zip failed'); }
+}
+// Large batches are split so the browser never holds every PNG in memory at once:
+// one metadata zip (complete collection metadata + launch files) and image zips of ZIP_PART pieces each.
+const ZIP_PART = 1000;
+let _zipMetaOnly = false, _zipImagesOnly = false, _zipSuffix = '';
+async function downloadBatchZip() {
+  if (!currentPieces.length) return;
+  if (currentPieces.length <= ZIP_PART) return downloadBatchZipOne(currentPieces);
+  const all = currentPieces.slice(), parts = Math.ceil(all.length / ZIP_PART);
+  if (!confirm('This batch has ' + formatWithCommas(all.length) + ' pieces. It will download as 1 metadata zip + ' + parts + ' image zips of up to ' + formatWithCommas(ZIP_PART) + ' pieces each (your browser may ask to allow multiple downloads). Continue?')) return;
+  try {
+    _zipMetaOnly = true; _zipSuffix = '-metadata';
+    await downloadBatchZipOne(all);
+    _zipMetaOnly = false; _zipImagesOnly = true;
+    for (let k = 0; k < parts; k++) {
+      _zipSuffix = '-images-part-' + (k + 1) + '-of-' + parts;
+      showToast('Image zip ' + (k + 1) + ' / ' + parts + '…');
+      await downloadBatchZipOne(all.slice(k * ZIP_PART, (k + 1) * ZIP_PART));
+    }
+    showToast('All ' + (parts + 1) + ' zips downloaded');
+  } finally { _zipMetaOnly = false; _zipImagesOnly = false; _zipSuffix = ''; }
+}
+
+
+function openLightbox(idx) {
+  lbIdx = idx;
+  const p = currentPieces[idx];
+  document.getElementById('lb-preview').innerHTML = getDisplaySVG(p);
+  const lt = document.getElementById('lb-title'); lt.textContent = pieceName(p.index) + (p.isOneOfOne ? ' · 1/1' : ''); lt.classList.toggle('is-1of1', !!p.isOneOfOne);
+  document.getElementById('lb-traits').innerHTML = Object.entries(p.traits).map(([k, v]) => '<div class="lb-trait"><div class="lb-trait-k">' + traitTypeLabel(k) + '</div><div class="lb-trait-v">' + String(v).replace(/_/g, ' ') + ' <span style="font-size:9px;color:' + rarityColor(p.rarity[k]) + ';text-transform:uppercase;">' + p.rarity[k] + '</span></div></div>').join('');
+  document.getElementById('lb-download-png').onclick = () => downloadPNG(p);
+  document.getElementById('lb-download').onclick = () => downloadSVG(p);
+  document.getElementById('lb-copy').onclick = () => copySVG(p);
+  document.getElementById('lb-copy-img').onclick = () => copyImage(p);
+  document.getElementById('lightbox').classList.add('open');
+  document.getElementById('lb-close-btn').focus();
+}
+function closeLightbox() { document.getElementById('lightbox').classList.remove('open'); document.getElementById('lb-preview').innerHTML = ''; lbIdx = -1; }
+
+// gallery hooks for the shared virtual grid / lightbox below
+const GALLERY_ASPECT = 1; // art height / width (square 572x572 canvas)
+function galleryThumb(p) { return ensureSVG(p); }
+function galleryPng(p) { return svgToPngBlob(ensureSVG(p), 1200); }
+
+/* ---------- virtual grid (shared gallery view, same as Generator 5) ----------
+   Absolutely-positioned tiles against the page scroll; only tiles entering/leaving the
+   window are added/removed (existing tiles are never re-parsed), and new tiles fill
+   their SVG a few per animation frame after an instant sized placeholder. */
+// Tiles show the art as an <img> of the SVG (rasterised once by the browser) instead of live inline
+// SVG, so scrolling a big gallery doesn't repaint thousands of vector nodes every frame.
+// Each tile's SVG is rasterised ONCE into a small PNG at the tile's real pixel size and cached
+// (LRU), so scrolling back past a tile reuses a cheap bitmap instead of re-rasterising all its
+// vector nodes. Only a few rasterisations run at a time so a fast scroll can't flood a frame.
+const THUMB_CACHE_LIMIT = 600, MAX_RASTER_IN_FLIGHT = 3;
+const _thumbCache = new Map(); // grid index -> { url, px }
+let _thumbGen = 0, _rasterInFlight = 0;
+// rasterise at the art box's exact device-pixel size, so the bitmap is shown 1:1 (any resampling
+// on screen softens thin lines)
+function thumbPx(el) {
+  const box = el.firstChild && el.firstChild.getBoundingClientRect ? el.firstChild.getBoundingClientRect().width : 0;
+  return Math.round((box || parseFloat(el.style.width) || 200) * Math.min(3, window.devicePixelRatio || 1));
+}
+function showThumb(el, url) {
+  el.firstChild.innerHTML = '<img src="' + url + '" alt="" decoding="async" draggable="false">';
+  el.dataset.ready = '1';
+}
+function cachePut(i, entry) {
+  _thumbCache.set(i, entry);
+  if (_thumbCache.size > THUMB_CACHE_LIMIT) { const [k, v] = _thumbCache.entries().next().value; URL.revokeObjectURL(v.url); _thumbCache.delete(k); }
+}
+function clearThumbCache() { for (const v of _thumbCache.values()) URL.revokeObjectURL(v.url); _thumbCache.clear(); _thumbGen++; }
+// returns true if the tile was filled (or started filling), false if it must wait for a free slot
+function setThumb(el, i) {
+  const px = thumbPx(el), hit = _thumbCache.get(i);
+  if (hit && hit.px === px) { _thumbCache.delete(i); _thumbCache.set(i, hit); showThumb(el, hit.url); return true; }
+  if (_rasterInFlight >= MAX_RASTER_IN_FLIGHT) return false;
+  _rasterInFlight++;
+  el.dataset.ready = 'pending';
+  const gen = _thumbGen;
+  let svg = galleryThumb(currentPieces[i]);
+  svg = svg.replace(/^(<svg\b[^>]*?)\swidth="[\d.]+"\s+height="[\d.]+"/, '$1').replace(/^<svg\b/, '<svg width="' + px + '" height="' + px + '" preserveAspectRatio="xMidYMid meet"');
+  const svgUrl = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
+  const img = new Image();
+  const done = () => { URL.revokeObjectURL(svgUrl); _rasterInFlight--; VG.kick(); };
+  img.onload = () => {
+    if (gen !== _thumbGen) { done(); return; }
+    const c = document.createElement('canvas'); c.width = px; c.height = px;
+    c.getContext('2d').drawImage(img, 0, 0, px, px);
+    c.toBlob((blob) => {
+      if (blob && gen === _thumbGen) {
+        const url = URL.createObjectURL(blob);
+        cachePut(i, { url, px });
+        if (el.isConnected && el.dataset.idx == i) showThumb(el, url);
+      } else if (el.isConnected) delete el.dataset.ready;
+      done();
+    }, 'image/png');
+  };
+  img.onerror = () => { delete el.dataset.ready; done(); };
+  img.src = svgUrl;
+  return true;
+}
+function dropThumb(el) { /* cached bitmaps are owned by the LRU cache, nothing to free per tile */ }
+/* ---------- launch-ready export (shared by all generators) ----------
+   EVM (ethereum / robinhood): OpenSea metadata standard, per-token JSON (with and without .json),
+   an OpenSea Studio drop CSV and contract-level collection.json.
+   Bitcoin: Ordinals collection JSON (inscription ids filled in after inscribing) + inscribe order.
+   Every zip gets a README with the steps for the selected chain. */
+function launchBaseURI() {
+  let v = (document.getElementById('launch-base-uri') || {}).value || '';
+  v = v.trim();
+  if (v && !/\/$/.test(v)) v += '/';
+  return v;
+}
+function launchSite() { return ((document.getElementById('launch-site-url') || {}).value || '').trim(); }
+function cleanAttrs(attrs) { return attrs.map(a => ({ trait_type: String(a.trait_type), value: String(a.value).replace(/_/g, ' ') })); }
+function csvCell(v) { v = v == null ? '' : String(v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }
+function writeLaunchFiles(zip, items) {
+  items.sort((a, b) => a.index - b.index);
+  const name = getDisplayName(), symbol = getSymbol(), site = launchSite();
+  const desc = getDescription() || (name + ' — a generative collection.');
+  const evm = currentChain !== 'bitcoin';
+  const base = launchBaseURI() || 'ipfs://YOUR_IMAGES_CID/';
+  const seed = parseFormattedInt(document.getElementById('seed-input').value) || 0;
+  const md = zip.folder('metadata');
+  if (evm) {
+    const noExt = zip.folder('metadata-no-extension');
+    const traitTypes = [];
+    for (const it of items) for (const a of cleanAttrs(it.attrs)) if (!traitTypes.includes(a.trait_type)) traitTypes.push(a.trait_type);
+    let csv = ['tokenID', 'name', 'description', 'file_name', 'external_url'].concat(traitTypes.map(t => 'attributes[' + t + ']')).map(csvCell).join(',') + '\n';
+    for (const it of items) {
+      const attrs = cleanAttrs(it.attrs);
+      const meta = { name: pieceName(it.index), description: desc, image: base + it.index + '.png', attributes: attrs };
+      if (site) meta.external_url = site;
+      const j = JSON.stringify(meta, null, 2);
+      md.file(it.index + '.json', j);
+      noExt.file(String(it.index), j);
+      const byType = {}; for (const a of attrs) byType[a.trait_type] = a.value;
+      csv += [it.index, meta.name, desc, it.index + '.png', site].concat(traitTypes.map(t => byType[t] || '')).map(csvCell).join(',') + '\n';
+    }
+    zip.file('opensea-studio-metadata.csv', csv);
+    const coll = { name, description: desc, image: base + '1.png', external_link: site || undefined, symbol: symbol || undefined, chain: currentChain, supply: items.length, seed, generatedAt: new Date().toISOString() };
+    zip.file('collection.json', JSON.stringify(coll, null, 2));
+    zip.file('README.txt', [
+      name + ' — ' + items.length + ' pieces — ' + (currentChain === 'robinhood' ? 'Robinhood Chain (EVM)' : 'Ethereum') + ' launch pack', '',
+      'images/                 1200x1200 PNGs (what marketplaces display)',
+      'vectors/                original SVGs',
+      'metadata/               token metadata, OpenSea standard (1.json, 2.json, ...)',
+      'metadata-no-extension/  same files without .json, for contracts whose tokenURI is baseURI + tokenId',
+      'opensea-studio-metadata.csv  metadata sheet for an OpenSea Studio drop upload',
+      'collection.json         collection-level details', '',
+      'OPTION A — OpenSea Studio drop (no code):',
+      '  1. Create the drop in OpenSea Studio on ' + (currentChain === 'robinhood' ? 'the chain you deploy on' : 'Ethereum') + '.',
+      '  2. Upload the images/ folder as the media and opensea-studio-metadata.csv as the metadata.', '',
+      'OPTION B — your own contract:',
+      '  1. Upload images/ to IPFS (e.g. Pinata, NFT.Storage) and copy the folder CID.',
+      '  2. Put ipfs://<that CID>/ in "Image base URI" in the generator and download again',
+      '     (currently: ' + base + ').',
+      '  3. Upload metadata/ (or metadata-no-extension/) to IPFS and set your contract baseURI to ipfs://<metadata CID>/.',
+      '  Token N uses images/N.png and metadata/N.json.'
+    ].join('\n'));
+  } else {
+    const coll = [], order = ['index,png,svg'];
+    for (const it of items) {
+      const attrs = cleanAttrs(it.attrs);
+      md.file(it.index + '.json', JSON.stringify({ name: pieceName(it.index), attributes: attrs }, null, 2));
+      coll.push({ id: 'REPLACE_WITH_INSCRIPTION_ID_' + it.index, meta: { name: pieceName(it.index), attributes: attrs } });
+      order.push(it.index + ',images/' + it.index + '.png,vectors/' + it.index + '.svg');
+    }
+    zip.file('ordinals-collection.json', JSON.stringify(coll, null, 2));
+    zip.file('inscribe-order.csv', order.join('\n'));
+    zip.file('collection.json', JSON.stringify({ name, symbol: symbol || undefined, description: desc, website: site || undefined, chain: 'bitcoin', supply: items.length, seed, generatedAt: new Date().toISOString() }, null, 2));
+    zip.file('README.txt', [
+      name + ' — ' + items.length + ' pieces — Bitcoin Ordinals launch pack', '',
+      'vectors/                 SVGs — smallest files, cheapest to inscribe, sharp at any size',
+      'images/                  1200x1200 PNGs (use these if your launchpad requires raster images)',
+      'metadata/                per-piece name + traits',
+      'inscribe-order.csv       which file is piece #N',
+      'ordinals-collection.json collection metadata in the common Ordinals format', '',
+      'Steps:',
+      '  1. Inscribe the files in inscribe-order.csv order (SVG or PNG) with your launchpad or inscription tool.',
+      '  2. Replace each REPLACE_WITH_INSCRIPTION_ID_N in ordinals-collection.json with piece N\'s inscription id.',
+      '  3. Submit ordinals-collection.json (plus collection.json details) to the marketplace / launchpad.'
+    ].join('\n'));
+  }
+}
+const VG = (function(){
+  const grid = document.getElementById('grid');
+  const tileEls = new Map(), queue = [];
+  let count = 0, cols = 4, tile = 160, artH = 160, gap = 6, labelH = 24, rowH = 190, raf = 0, sched = 0, lastW = window.innerWidth;
+
+  function measure(){
+    const w = grid.clientWidth;
+    const mobile = window.innerWidth <= 600;
+    labelH = mobile ? 20 : 24;
+    cols = mobile ? 3 : Math.max(2, Math.floor((w + gap) / (160 + gap)));
+    tile = (w - gap * (cols - 1)) / cols;
+    artH = tile * GALLERY_ASPECT;
+    rowH = artH + labelH + gap;
+    grid.style.height = count ? (Math.ceil(count / cols) * rowH - gap) + 'px' : '0px';
+  }
+  function place(el, i){
+    el.style.transform = `translate(${(i % cols) * (tile + gap)}px,${Math.floor(i / cols) * rowH}px)`;
+    el.style.width = tile + 'px';
+    el.style.height = (artH + labelH) + 'px';
+  }
+  function makeTile(i){
+    const p = currentPieces[i];
+    const el = document.createElement('div');
+    el.className = 'tile'; el.dataset.idx = i; el.tabIndex = 0;
+    el.setAttribute('role', 'button'); el.setAttribute('aria-label', 'Open #' + p.index);
+    el.innerHTML = `<div class="art"></div><div class="${p.isOneOfOne ? 'tile-label is-1of1' : 'tile-label'}">${pieceName(p.index)}${p.isOneOfOne ? ' · 1/1' : ''}</div>`;
+    place(el, i);
+    return el;
+  }
+  // fill queued tiles while this frame has time to spare (~6ms), then yield
+  function pump(){
+    raf = 0;
+    const t0 = performance.now();
+    while (queue.length && performance.now() - t0 < 6) {
+      const i = queue[0], el = tileEls.get(i);
+      if (!el || el.dataset.ready) { queue.shift(); continue; }
+      if (!setThumb(el, i)) break; // rasteriser busy: resume when a slot frees up
+      queue.shift();
+    }
+    if (queue.length && !raf && _rasterInFlight < MAX_RASTER_IN_FLIGHT) raf = requestAnimationFrame(pump);
+  }
+  function renderVisible(){
+    sched = 0;
+    if (!count) return;
+    const rect = grid.getBoundingClientRect(), winH = window.innerHeight || 800;
+    const into = -rect.top;
+    const r0 = Math.max(0, Math.floor(into / rowH) - 3);
+    const r1 = Math.max(0, Math.ceil((into + winH) / rowH) + 3);
+    const i0 = r0 * cols, i1 = Math.min(count, r1 * cols);
+    for (const [i, el] of tileEls) if (i < i0 || i >= i1) { dropThumb(el); el.remove(); tileEls.delete(i); }
+    const frag = document.createDocumentFragment();
+    for (let i = i0; i < i1; i++) {
+      if (tileEls.has(i)) continue;
+      const el = makeTile(i); tileEls.set(i, el); frag.appendChild(el);
+      queue.push(i);
+    }
+    grid.appendChild(frag);
+    for (let k = queue.length - 1; k >= 0; k--) if (!tileEls.has(queue[k])) queue.splice(k, 1);
+    if (queue.length && !raf) raf = requestAnimationFrame(pump);
+  }
+  const schedule = () => { if (!sched) sched = requestAnimationFrame(renderVisible); };
+  window.addEventListener('scroll', schedule, { passive: true });
+  // mobile address-bar collapse fires height-only resizes: only re-layout on width change
+  window.addEventListener('resize', () => {
+    if (window.innerWidth !== lastW) { lastW = window.innerWidth; measure(); for (const [i, el] of tileEls) place(el, i); }
+    schedule();
+  });
+  return {
+    kick(){ if (queue.length && !raf) raf = requestAnimationFrame(pump); },
+    reset(n){ count = n; clearThumbCache(); for (const el of tileEls.values()) dropThumb(el); tileEls.clear(); queue.length = 0; grid.innerHTML = ''; measure(); renderVisible(); },
+    // pieces generated so far (chunked generation grows the grid as it goes)
+    grow(n){ count = n; measure(); schedule(); }
+  };
+})();
+
+/* ---------- lightbox extras (same as Generator 5): copy image, keyboard nav ---------- */
+let lbIdx = -1;
+function blobToDataUrl(b){ return new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(b); }); }
+// Copy the piece as a real PNG image (pastes into X, Discord, Telegram, Photoshop…).
+// The blob promise goes straight into ClipboardItem so Safari keeps the click's user-gesture.
+async function copyImage(p){
+  const pngPromise = galleryPng(p);
+  pngPromise.catch(() => {});
+  try {
+    if (!navigator.clipboard || typeof ClipboardItem === 'undefined') throw new Error('no clipboard');
+    await navigator.clipboard.write([new ClipboardItem({ 'image/png': pngPromise })]);
+    showToast('Image copied — paste it anywhere');
+    return;
+  } catch (e) {}
+  // Fallback 1: native share sheet (mobile) → Copy / Save image / send to an app
+  try {
+    const blob = await pngPromise;
+    const file = new File([blob], getFileSafeName() + '-' + p.index + '.png', { type: 'image/png' });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file] }); return; }
+  } catch (e) { if (e && e.name === 'AbortError') return; }
+  // Fallback 2: clipboard is blocked here (e.g. an embedded preview). Swap the preview for a real PNG
+  // so the browser's own right-click / long-press "Copy image" works on it.
+  try {
+    const src = await blobToDataUrl(await pngPromise);
+    const prev = document.getElementById('lb-preview');
+    prev.innerHTML = '';
+    const img = new Image(); img.src = src; img.alt = pieceName(p.index);
+    img.style.cssText = 'display:block;width:100%;height:auto;';
+    prev.appendChild(img);
+    const hint = document.createElement('div');
+    hint.className = 'copy-hint';
+    hint.textContent = 'Right-click (or long-press) the image → Copy image';
+    prev.appendChild(hint);
+    showToast('Clipboard blocked here — right-click or long-press the image → Copy image', 5000);
+  } catch (e) { showToast('Could not render this piece to PNG'); }
+}
+document.addEventListener('keydown', e => {
+  if (lbIdx < 0) return;
+  const n = currentPieces.length;
+  if (e.key === 'Escape') closeLightbox();
+  else if (e.key === 'ArrowRight') { const j = (lbIdx + 1) % n; if (currentPieces[j]) openLightbox(j); }
+  else if (e.key === 'ArrowLeft') { const j = (lbIdx - 1 + n) % n; if (currentPieces[j]) openLightbox(j); }
+  else if ((e.key === 'c' || e.key === 'C') && !e.metaKey && !e.ctrlKey) copyImage(currentPieces[lbIdx]);
+});
+document.getElementById('grid').addEventListener('keydown', e => { if (e.key !== 'Enter' && e.key !== ' ') return; const t = e.target.closest('.tile'); if (!t) return; e.preventDefault(); openLightbox(parseInt(t.dataset.idx, 10)); });
+
+document.getElementById('chain-controls').addEventListener('click', e => { const b = e.target.closest('.chip'); if (!b) return; currentChain = b.dataset.chain; document.querySelectorAll('#chain-controls .chip').forEach(c => c.classList.remove('active')); b.classList.add('active'); applyChainTheme(currentChain); });
+document.getElementById('collection-name-input').addEventListener('input', () => { const v = document.getElementById('collection-name-input').value.trim(); document.getElementById('h1-text').textContent = v || 'TORQUE'; document.title = (v || 'TORQUE') + ' — Generator'; });
+document.getElementById('tier-controls').addEventListener('click', e => { const b = e.target.closest('.chip'); if (!b) return; currentTier = b.dataset.tier; document.querySelectorAll('#tier-controls .chip').forEach(c => c.classList.remove('active')); b.classList.add('active'); });
+document.getElementById('controls').addEventListener('click', e => {
+  const b = e.target.closest('.chip'); if (!b) return;
+  const key = b.dataset.key, id = b.dataset.id, row = b.parentElement;
+  if (id === '') { locks[key] = []; row.querySelectorAll('.chip').forEach(c => c.classList.remove('active')); b.classList.add('active'); return; }
+  const i = locks[key].indexOf(id);
+  if (i === -1) { locks[key].push(id); b.classList.add('active'); } else { locks[key].splice(i, 1); b.classList.remove('active'); }
+  const rc = row.querySelector('.chip[data-id=""]');
+  if (locks[key].length === 0) { if (rc) rc.classList.add('active'); } else { if (rc) rc.classList.remove('active'); }
+});
+document.getElementById('grid').addEventListener('click', e => { const t = e.target.closest('.tile'); if (!t) return; openLightbox(parseInt(t.dataset.idx, 10)); });
+document.getElementById('generate-btn').addEventListener('click', render);
+document.getElementById('reroll-btn').addEventListener('click', () => { document.getElementById('seed-input').value = formatWithCommas(Math.floor(Math.random() * 100000)); render(); });
+document.getElementById('reset-btn').addEventListener('click', () => {
+  Object.keys(locks).forEach(k => locks[k] = []);
+  currentTier = 'any';
+  document.querySelectorAll('#tier-controls .chip').forEach(c => c.classList.remove('active'));
+  document.querySelector('#tier-controls .chip[data-tier="any"]').classList.add('active');
+  document.querySelectorAll('#controls .chip-row').forEach(row => { row.querySelectorAll('.chip').forEach(c => c.classList.remove('active')); const d = row.querySelector('.chip[data-id=""]'); if (d) d.classList.add('active'); });
+  render();
+});
+document.getElementById('csv-btn').addEventListener('click', exportCSV);
+document.getElementById('download-batch-btn').addEventListener('click', downloadBatchZip);
+document.getElementById('lb-close-btn').addEventListener('click', closeLightbox);
+document.getElementById('lightbox').addEventListener('click', e => { if (e.target.id === 'lightbox') closeLightbox(); });
+attachComma(document.getElementById('seed-input'));
+attachComma(document.getElementById('count-input'));
+attachComma(document.getElementById('oneofone-input'));
+let oneOfOneManuallyEdited = false;
+document.getElementById('oneofone-input').addEventListener('input', () => { oneOfOneManuallyEdited = true; });
+document.getElementById('count-input').addEventListener('input', () => { if (oneOfOneManuallyEdited) return; const s = parseFormattedInt(document.getElementById('count-input').value) || 0; document.getElementById('oneofone-input').value = formatWithCommas(Math.floor(s * 0.10)); });
+applyChainTheme(currentChain);
+buildControls();
+document.getElementById('seed-input').value = formatWithCommas(Math.floor(Math.random() * 100000));
+render();
+</script>
+<!-- collapsible settings panels: Collection / type / Traits fold into click-to-open bars so the
+     run controls and gallery stay close to the top, even with thousands of pieces generated -->
+<style>
+.panel-section.fold > .panel-title { cursor:pointer; user-select:none; display:flex; align-items:center; gap:10px; margin-bottom:0; }
+.panel-section.fold > .panel-title::before { content:'▸'; display:inline-block; transition:transform .15s; color:var(--acid); }
+.panel-section.fold.open > .panel-title::before { transform:rotate(90deg); }
+.panel-section.fold > .panel-title .fold-sum { color:var(--dim); letter-spacing:.05em; text-transform:none; font-size:11px; }
+.panel-section.fold > .panel-title:hover { opacity:.85; }
+.panel-section.fold > .panel-body { display:none; margin-top:14px; }
+.panel-section.fold.open > .panel-body { display:block; }
+</style>
+<script>
+(function () {
+  const KEY = 'fold:' + location.pathname;
+  let saved = {};
+  try { saved = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { saved = {}; }
+  const sections = Array.from(document.querySelectorAll('main .panel-section'));
+  function summary(sec) {
+    if (sec.querySelector('#controls')) {
+      const n = sec.querySelectorAll('#controls .chip.active:not([data-id=""])').length;
+      return n ? n + ' trait' + (n > 1 ? 's' : '') + ' locked' : 'all random';
+    }
+    const tier = sec.querySelector('[data-tier].active');
+    if (tier) return tier.textContent.trim();
+    const name = sec.querySelector('#collection-name-input'), chain = sec.querySelector('[data-chain].active');
+    if (name || chain) return [(name && name.value.trim()) || '', chain ? chain.textContent.trim() : ''].filter(Boolean).join(' · ');
+    return '';
+  }
+  sections.forEach((sec, i) => {
+    const title = sec.querySelector(':scope > .panel-title');
+    if (!title) return;
+    const body = document.createElement('div');
+    body.className = 'panel-body';
+    while (title.nextSibling) body.appendChild(title.nextSibling);
+    sec.appendChild(body);
+    sec.classList.add('fold');
+    const key = title.textContent.trim() || String(i);
+    const sum = document.createElement('span');
+    sum.className = 'fold-sum';
+    title.appendChild(sum);
+    title.setAttribute('role', 'button');
+    title.setAttribute('tabindex', '0');
+    const set = (open) => {
+      sec.classList.toggle('open', open); title.setAttribute('aria-expanded', String(open)); saved[key] = open;
+      try { localStorage.setItem(KEY, JSON.stringify(saved)); } catch (e) {}
+    };
+    set(!!saved[key]); // collapsed by default; remembers what you left open
+    const refresh = () => { sum.textContent = summary(sec); };
+    refresh();
+    title.addEventListener('click', () => set(!sec.classList.contains('open')));
+    title.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); set(!sec.classList.contains('open')); } });
+    sec.addEventListener('click', () => setTimeout(refresh, 0));
+    sec.addEventListener('input', refresh);
+    document.addEventListener('click', (e) => { if (e.target.closest && e.target.closest('#reset-btn')) setTimeout(refresh, 0); });
+  });
+})();
+</script>
+</body>
+</html>
