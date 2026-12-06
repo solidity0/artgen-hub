@@ -788,5 +788,62 @@ buildControls();
 document.getElementById('seed-input').value = formatWithCommas(Math.floor(Math.random() * 100000));
 render();
 </script>
+<!-- collapsible settings panels: Collection / type / Traits fold into click-to-open bars so the
+     run controls and gallery stay close to the top, even with thousands of pieces generated -->
+<style>
+.panel-section.fold > .panel-title { cursor:pointer; user-select:none; display:flex; align-items:center; gap:10px; margin-bottom:0; }
+.panel-section.fold > .panel-title::before { content:'▸'; display:inline-block; transition:transform .15s; color:var(--acid); }
+.panel-section.fold.open > .panel-title::before { transform:rotate(90deg); }
+.panel-section.fold > .panel-title .fold-sum { color:var(--dim); letter-spacing:.05em; text-transform:none; font-size:11px; }
+.panel-section.fold > .panel-title:hover { opacity:.85; }
+.panel-section.fold > .panel-body { display:none; margin-top:14px; }
+.panel-section.fold.open > .panel-body { display:block; }
+</style>
+<script>
+(function () {
+  const KEY = 'fold:' + location.pathname;
+  let saved = {};
+  try { saved = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { saved = {}; }
+  const sections = Array.from(document.querySelectorAll('main .panel-section'));
+  function summary(sec) {
+    if (sec.querySelector('#controls')) {
+      const n = sec.querySelectorAll('#controls .chip.active:not([data-id=""])').length;
+      return n ? n + ' trait' + (n > 1 ? 's' : '') + ' locked' : 'all random';
+    }
+    const tier = sec.querySelector('[data-tier].active');
+    if (tier) return tier.textContent.trim();
+    const name = sec.querySelector('#collection-name-input'), chain = sec.querySelector('[data-chain].active');
+    if (name || chain) return [(name && name.value.trim()) || '', chain ? chain.textContent.trim() : ''].filter(Boolean).join(' · ');
+    return '';
+  }
+  sections.forEach((sec, i) => {
+    const title = sec.querySelector(':scope > .panel-title');
+    if (!title) return;
+    const body = document.createElement('div');
+    body.className = 'panel-body';
+    while (title.nextSibling) body.appendChild(title.nextSibling);
+    sec.appendChild(body);
+    sec.classList.add('fold');
+    const key = title.textContent.trim() || String(i);
+    const sum = document.createElement('span');
+    sum.className = 'fold-sum';
+    title.appendChild(sum);
+    title.setAttribute('role', 'button');
+    title.setAttribute('tabindex', '0');
+    const set = (open) => {
+      sec.classList.toggle('open', open); title.setAttribute('aria-expanded', String(open)); saved[key] = open;
+      try { localStorage.setItem(KEY, JSON.stringify(saved)); } catch (e) {}
+    };
+    set(!!saved[key]); // collapsed by default; remembers what you left open
+    const refresh = () => { sum.textContent = summary(sec); };
+    refresh();
+    title.addEventListener('click', () => set(!sec.classList.contains('open')));
+    title.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); set(!sec.classList.contains('open')); } });
+    sec.addEventListener('click', () => setTimeout(refresh, 0));
+    sec.addEventListener('input', refresh);
+    document.addEventListener('click', (e) => { if (e.target.closest && e.target.closest('#reset-btn')) setTimeout(refresh, 0); });
+  });
+})();
+</script>
 </body>
 </html>
