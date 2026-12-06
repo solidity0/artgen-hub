@@ -1253,19 +1253,20 @@ function accessoryMarkup(rng, accId, eyeCtx) {
 function composeDrifter(p, seed, index) {
   const r = mulberry32(((seed ?? 0) * 7919 + (index | 0) * 104729 + 77) >>> 0);
   const uid = 'd' + (seed ?? 0) + '_' + index;
-  const tilt = ((r() - 0.5) * 13).toFixed(2);              // head cocked left / right
+  const tilt = ((r() - 0.5) * 9).toFixed(2);              // head cocked left / right
   const headScale = (0.94 + r() * 0.14).toFixed(3);          // small-headed to big-headed
   const bodyScaleX = (0.86 + r() * 0.26).toFixed(3);         // lanky to stocky
   const slouch = ((r() - 0.5) * 18).toFixed(1);              // body drifts off-centre a little
-  const faceScale = 1.1;                                    // eyes + mouth drawn bigger and bolder
+  const faceScale = 1.1;                                    // eyes + mouth drawn bigger; anchored at the mouth line so the mouth never slides toward the chin
   const INKS = ['#ff48b0', '#0078bf', '#00a95c', '#ff6c2f', '#765ba7', '#ffb511'];
   const ink2 = INKS[Math.floor(r() * INKS.length)];
   const mis = [(1.5 + r() * 3) * (r() < 0.5 ? -1 : 1), (1 + r() * 2.5) * (r() < 0.5 ? -1 : 1)];
   const lightLeft = r() < 0.5;
-  const face = `<g transform="translate(300 228) scale(${faceScale}) translate(-300 -228)">${p.eyes}${p.mouth}${p.tears || ''}</g>`;
+  const face = `<g transform="translate(300 292) scale(${faceScale}) translate(-300 -292)">${p.eyes}<g transform="translate(0 -8)">${p.mouth}</g>${p.tears || ''}</g>`;
   const headGrp = `<g transform="translate(300 330) rotate(${tilt}) scale(${headScale}) translate(-300 -330)">${p.head}${face}</g>`;
-  const bodyGrp = `<g transform="translate(${300 + +slouch} 0) scale(${bodyScaleX} 1) translate(-300 0)">${p.body}</g>`;
-  const character = `<g id="ch${uid}">${bodyGrp}${headGrp}</g>`;
+  const bodyGrp = `<g transform="translate(300 0) scale(${bodyScaleX} 1) translate(-300 0)">${p.body}</g>`;
+  // the whole figure drifts together, so the neck always stays centred under the head
+  const character = `<g id="ch${uid}"><g transform="translate(${slouch} 0)">${bodyGrp}${headGrp}</g></g>`;
   const defs = `<defs>
 <filter id="wb${uid}" x="-10%" y="-10%" width="120%" height="120%"><feTurbulence type="fractalNoise" baseFrequency="0.03" numOctaves="2" seed="${(index % 89) + 3}" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="5" xChannelSelector="R" yChannelSelector="G"/></filter>
 <filter id="ol${uid}" x="-10%" y="-10%" width="120%" height="120%"><feMorphology in="SourceAlpha" operator="dilate" radius="4" result="d"/><feTurbulence type="fractalNoise" baseFrequency="0.05" numOctaves="1" seed="${(index % 53) + 7}" result="n"/><feDisplacementMap in="d" in2="n" scale="4" xChannelSelector="R" yChannelSelector="G" result="dw"/><feFlood flood-color="#17120f"/><feComposite in2="dw" operator="in" result="ink"/><feMerge><feMergeNode in="ink"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
