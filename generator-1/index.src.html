@@ -416,15 +416,11 @@ function generateOne(index, seed, opts) {
       { animate: true, rng: animRng, headColor: headColor.hex, noMouth });
   }
 
-  const wrap = eyesPart => `<svg width="600" height="600" viewBox="0 0 600 600" xmlns="http://www.w3.org/2000/svg">
-<rect width="600" height="600" fill="${background.fill}"/>
-${bgOverlay}
-${bodyPart}
-${headPart}
-${eyesPart}
-${mouthPart}
-${accessoryPart}
-</svg>`;
+  // v9 riso-print composition (shared with generator.js): tilt / build variety, ink outline,
+  // halftone, mis-registered second ink, cast shadow and paper grain
+  const tearsAcc = accessory.id === 'tears';
+  const wrap = eyesPart => composeDrifter({ bgFill: background.fill, bgOverlay, body: bodyPart, head: headPart, eyes: eyesPart,
+    mouth: mouthPart, tears: tearsAcc ? accessoryPart : '', overlay: tearsAcc ? '' : accessoryPart }, seed | 0, index);
 
   // svgStatic: ALWAYS motion-free — used for grid thumbnails. Running hundreds
   // of live SMIL animations in a scrolling grid at once is what was causing

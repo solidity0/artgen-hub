@@ -1244,6 +1244,51 @@ function accessoryMarkup(rng, accId, eyeCtx) {
 // opts (optional): { animate: boolean } — when true, eyes get inscription-safe
 // SMIL animation. Animation timing uses a SEPARATE seeded stream so toggling it
 // never changes which traits are picked (the art stays identical, only motion is added).
+
+// ---------- v9 "riso print" finish ----------
+// Turns the flat vector parts into a hand-printed character: each piece gets its own head tilt,
+// head size, body build and a bigger face (separate seeded stream, so traits never change),
+// then a wobbly ink outline, halftone shading, a slightly mis-registered second ink layer,
+// a soft cast shadow and paper grain over the whole print.
+function composeDrifter(p, seed, index) {
+  const r = mulberry32(((seed ?? 0) * 7919 + (index | 0) * 104729 + 77) >>> 0);
+  const uid = 'd' + (seed ?? 0) + '_' + index;
+  const tilt = ((r() - 0.5) * 13).toFixed(2);              // head cocked left / right
+  const headScale = (0.94 + r() * 0.14).toFixed(3);          // small-headed to big-headed
+  const bodyScaleX = (0.86 + r() * 0.26).toFixed(3);         // lanky to stocky
+  const slouch = ((r() - 0.5) * 18).toFixed(1);              // body drifts off-centre a little
+  const faceScale = 1.1;                                    // eyes + mouth drawn bigger and bolder
+  const INKS = ['#ff48b0', '#0078bf', '#00a95c', '#ff6c2f', '#765ba7', '#ffb511'];
+  const ink2 = INKS[Math.floor(r() * INKS.length)];
+  const mis = [(1.5 + r() * 3) * (r() < 0.5 ? -1 : 1), (1 + r() * 2.5) * (r() < 0.5 ? -1 : 1)];
+  const lightLeft = r() < 0.5;
+  const face = `<g transform="translate(300 228) scale(${faceScale}) translate(-300 -228)">${p.eyes}${p.mouth}${p.tears || ''}</g>`;
+  const headGrp = `<g transform="translate(300 330) rotate(${tilt}) scale(${headScale}) translate(-300 -330)">${p.head}${face}</g>`;
+  const bodyGrp = `<g transform="translate(${300 + +slouch} 0) scale(${bodyScaleX} 1) translate(-300 0)">${p.body}</g>`;
+  const character = `<g id="ch${uid}">${bodyGrp}${headGrp}</g>`;
+  const defs = `<defs>
+<filter id="wb${uid}" x="-10%" y="-10%" width="120%" height="120%"><feTurbulence type="fractalNoise" baseFrequency="0.03" numOctaves="2" seed="${(index % 89) + 3}" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="5" xChannelSelector="R" yChannelSelector="G"/></filter>
+<filter id="ol${uid}" x="-10%" y="-10%" width="120%" height="120%"><feMorphology in="SourceAlpha" operator="dilate" radius="4" result="d"/><feTurbulence type="fractalNoise" baseFrequency="0.05" numOctaves="1" seed="${(index % 53) + 7}" result="n"/><feDisplacementMap in="d" in2="n" scale="4" xChannelSelector="R" yChannelSelector="G" result="dw"/><feFlood flood-color="#17120f"/><feComposite in2="dw" operator="in" result="ink"/><feMerge><feMergeNode in="ink"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+<filter id="sh${uid}" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur in="SourceAlpha" stdDeviation="7"/><feComponentTransfer><feFuncA type="linear" slope="0.32"/></feComponentTransfer></filter>
+<filter id="wt${uid}"><feColorMatrix type="matrix" values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 1 0"/></filter>
+<filter id="tn${uid}"><feColorMatrix type="matrix" values="0 0 0 0 ${parseInt(ink2.slice(1, 3), 16) / 255}  0 0 0 0 ${parseInt(ink2.slice(3, 5), 16) / 255}  0 0 0 0 ${parseInt(ink2.slice(5, 7), 16) / 255}  0 0 0 1 0"/></filter>
+<filter id="gr${uid}" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="3" seed="${(index % 97) + 1}"/><feColorMatrix type="matrix" values="0 0 0 0 0.09  0 0 0 0 0.07  0 0 0 0 0.06  0 0 0 -1.4 0.95"/></filter>
+<pattern id="ht${uid}" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(28)"><circle cx="3.5" cy="3.5" r="1.55" fill="#17120f"/></pattern>
+<linearGradient id="sg${uid}" x1="${lightLeft ? 0 : 1}" y1="0" x2="${lightLeft ? 1 : 0}" y2="0.25"><stop offset="0.38" stop-color="#000"/><stop offset="0.75" stop-color="#000" stop-opacity="0"/></linearGradient>
+<mask id="hm${uid}" maskUnits="userSpaceOnUse" x="0" y="0" width="600" height="600"><use href="#ch${uid}" filter="url(#wt${uid})"/><rect width="600" height="600" fill="url(#sg${uid})"/></mask>
+</defs>`;
+  return `<svg width="600" height="600" viewBox="0 0 600 600" xmlns="http://www.w3.org/2000/svg">${defs}
+<rect width="600" height="600" fill="${p.bgFill}"/>
+${p.bgOverlay}
+<g transform="translate(${lightLeft ? 16 : -16} 10)" filter="url(#sh${uid})">${character.replace(/id="ch[^"]*"/, '')}</g>
+<g transform="translate(${mis[0].toFixed(1)} ${mis[1].toFixed(1)})" filter="url(#tn${uid})" opacity="0.38">${character.replace(/id="ch[^"]*"/, '')}</g>
+<g filter="url(#wb${uid})"><g filter="url(#ol${uid})">${character}</g><rect width="600" height="600" fill="url(#ht${uid})" mask="url(#hm${uid})" opacity="0.42"/></g>
+${p.overlay || ''}
+<rect width="600" height="600" filter="url(#gr${uid})" opacity="0.32"/>
+<rect width="600" height="600" fill="#f2e6cf" opacity="0.06"/>
+</svg>`;
+}
+
 function generatePiece(index, seed, tier, opts) {
   const rng = mulberry32((seed ?? 0) * 100003 + index);
   const t = tier || 'any';
@@ -1286,15 +1331,15 @@ function generatePiece(index, seed, tier, opts) {
   const eyeOpts = { noMouth: mouth.id === 'none' };
   if (animate) { eyeOpts.animate = true; eyeOpts.rng = animRng; eyeOpts.headColor = headColor.hex; }
 
-  const svg = `<svg width="600" height="600" viewBox="0 0 600 600" xmlns="http://www.w3.org/2000/svg">
-<rect width="600" height="600" fill="${background.fill}"/>
-${backgroundOverlay(rng, background.pattern)}
-${bodyMarkup(body.id, bodyColor.hex, background.fill)}
-${headMarkup(headShape.id, headColor.hex, rng, background.fill)}
-${eyesMarkup(eyeShape.id, eyeColor.hex, size.eyeR, size.glowR, eyeOpts)}
-${mouthMarkup(mouth.id, headShape.id)}
-${accessoryMarkup(rng, accessory.id, { eyeShape: eyeShape.id, eyeR: size.eyeR, noMouth: eyeOpts.noMouth })}
-</svg>`;
+  // same rng draw order as before (background overlay, head, accessory) so every trait and scene is seed-stable
+  const bgOverlay = backgroundOverlay(rng, background.pattern);
+  const bodyPart = bodyMarkup(body.id, bodyColor.hex, background.fill);
+  const headPart = headMarkup(headShape.id, headColor.hex, rng, background.fill);
+  const accessoryPart = accessoryMarkup(rng, accessory.id, { eyeShape: eyeShape.id, eyeR: size.eyeR, noMouth: eyeOpts.noMouth });
+  const tears = accessory.id === 'tears';
+  const svg = composeDrifter({ bgFill: background.fill, bgOverlay, body: bodyPart, head: headPart,
+    eyes: eyesMarkup(eyeShape.id, eyeColor.hex, size.eyeR, size.glowR, eyeOpts), mouth: mouthMarkup(mouth.id, headShape.id),
+    tears: tears ? accessoryPart : '', overlay: tears ? '' : accessoryPart }, seed, index);
 
   return {
     index,
@@ -1360,7 +1405,7 @@ function characterName(index, seed) {
 const api = { characterName,
   generatePiece, generateBatch, TRAITS, TIER_FALLBACK,
   mulberry32, weightedPick, pickByRarity, shade,
-  bodyMarkup, headMarkup, eyesMarkup, mouthMarkup, backgroundOverlay, accessoryMarkup,
+  bodyMarkup, headMarkup, eyesMarkup, mouthMarkup, backgroundOverlay, accessoryMarkup, composeDrifter,
   BLACK_HEAD_COLORS, BLACK_BODY_COLORS, DARK_BACKGROUNDS_FOR_BLACK_COMBO
 };
 if (typeof module !== 'undefined' && module.exports) {
