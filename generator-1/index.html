@@ -784,8 +784,9 @@ function headMarkup(shapeId, colorHex, rng, bgFill) {
       // to before) — reads as a genuine hole through to the background
       // instead of exposing the neck/body construction underneath.
       const gap = 14;
-      const seamFill = bgFill;
-      return `<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="${seamFill}"/><path d="M ${cx} ${cy - ry} A ${rx} ${ry} 0 0 0 ${cx} ${cy + ry} Z" fill="${baseHex}"${strokeAttr} transform="translate(-${gap},0)"/><path d="M ${cx} ${cy - ry} A ${rx} ${ry} 0 0 1 ${cx} ${cy + ry} Z" fill="${baseHex}"${strokeAttr} transform="translate(${gap},0)"/>`;
+      // no plug in the gap: the print outline turned any plug into a bridge across the split; the
+      // neck simply shows through the bottom of the gap
+      return `<path d="M ${cx} ${cy - ry} A ${rx} ${ry} 0 0 0 ${cx} ${cy + ry} Z" fill="${baseHex}"${strokeAttr} transform="translate(-${gap},0)"/><path d="M ${cx} ${cy - ry} A ${rx} ${ry} 0 0 1 ${cx} ${cy + ry} Z" fill="${baseHex}"${strokeAttr} transform="translate(${gap},0)"/>`;
     }
     case 'cracked': {
       const topY = cy - ry, stopY = cy - 60;
