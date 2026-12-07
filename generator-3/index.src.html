@@ -1030,9 +1030,10 @@ render();
 </script>
 <style>
 .tile .art { position: relative; }
-.tile .art img.live { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity .25s; }
-.tile .art img.live.on { opacity: 1; }
-body.grid-scrolling .tile .art img.live { display: none; }
+.tile .art .live { position: absolute; inset: 0; opacity: 0; transition: opacity .25s; }
+.tile .art .live.on { opacity: 1; }
+.tile .art .live svg { display: block; width: 100%; height: 100%; }
+body.grid-scrolling .tile .art .live { display: none; }
 </style>
 <script>
 const ANIM_SRC = p => getDisplaySVG(p);
@@ -1044,39 +1045,66 @@ const ANIM_SRC = p => getDisplaySVG(p);
   if (typeof setThumb !== 'function' || typeof VG === 'undefined') return;
   const MAX_LIVE = 30, urls = new Map();
   let scrolling = false, scrollTimer = 0, refreshTimer = 0;
-  async function urlFor(i) {
+  async function svgFor(i) {
     let u = urls.get(i);
     if (!u) {
       const raw = await (typeof ANIM_TILE === 'function' ? ANIM_TILE : ANIM_SRC)(currentPieces[i]);
       if (urls.get(i)) return urls.get(i);
-      const svg = raw.replace(/^(<svg\b[^>]*?)\swidth="[\d.]+"\s+height="[\d.]+"/, '$1')
+      u = raw.replace(/^(<svg\b[^>]*?)\swidth="[\d.]+"\s+height="[\d.]+"/, '$1')
         .replace(/^<svg\b/, '<svg width="100%" height="100%" preserveAspectRatio="xMidYMid meet"');
-      u = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
       urls.set(i, u);
-      if (urls.size > 200) { const [k, v] = urls.entries().next().value; URL.revokeObjectURL(v); urls.delete(k); }
+      if (urls.size > 200) urls.delete(urls.keys().next().value);
     }
     return u;
   }
-  function clearLive() { for (const u of urls.values()) URL.revokeObjectURL(u); urls.clear(); }
+  // every live tile is an inline SVG with its clock paused; one shared ticker steps them all at
+  // TICK_FPS, so the motion stays smooth but leaves most of each second free for scrolling
+  const TICK_FPS = 15, ticking = new Set();
+  setInterval(() => {
+    if (scrolling || !ticking.size || document.hidden) return;
+    const t = performance.now() / 1000;
+    for (const s of ticking) { if (!s.isConnected) { ticking.delete(s); continue; } try { s.setCurrentTime(t); } catch (e) {} }
+  }, 1000 / TICK_FPS);
+  function clearLive() { urls.clear(); ticking.clear(); }
   function refresh() {
     refreshTimer = 0;
     const tiles = document.querySelectorAll('#grid .tile');
-    if (!currentAnimate) { tiles.forEach(t => { const l = t.querySelector('img.live'); if (l) l.remove(); }); return; }
+    if (!currentAnimate) { tiles.forEach(t => { const l = t.querySelector('.live'); if (l) l.remove(); }); return; }
     if (scrolling) return;
     const vh = window.innerHeight; let live = 0;
     tiles.forEach(t => {
       const art = t.firstChild, r = t.getBoundingClientRect(), seen = r.bottom > 0 && r.top < vh;
-      let l = art && art.querySelector('img.live');
+      let l = art && art.querySelector('.live');
       if (!seen || live >= MAX_LIVE || !art || t.dataset.ready !== '1') { if (l) l.remove(); return; }
       live++;
       const i = +t.dataset.idx;
       if (l && l.dataset.idx == i) return;
       if (l) l.remove();
-      l = new Image(); l.className = 'live'; l.alt = ''; l.draggable = false; l.dataset.idx = i;
-      l.onload = () => l.classList.add('on');
+      l = document.createElement('div'); l.className = 'live'; l.dataset.idx = i;
       art.appendChild(l);
-      urlFor(i).then(u => { if (l.isConnected && l.dataset.idx == i) l.src = u; }).catch(() => l.remove());
+      // build at most a few new live tiles per tick so a scroll stop never freezes the page
+      pendingLive.push([l, i]); pumpLive();
     });
+  }
+  const pendingLive = []; let pumping = false;
+  function pumpLive() {
+    if (pumping) return; pumping = true;
+    const step = async () => {
+      for (let k = 0; k < 3 && pendingLive.length; k++) {
+        const [l, i] = pendingLive.shift();
+        if (!l.isConnected || scrolling) continue;
+        try {
+          const svg = await svgFor(i);
+          if (!l.isConnected || l.dataset.idx != i) continue;
+          l.innerHTML = svg;
+          const s = l.firstElementChild;
+          if (s && s.pauseAnimations) { s.pauseAnimations(); s.setCurrentTime(performance.now() / 1000); ticking.add(s); }
+          requestAnimationFrame(() => l.classList.add('on'));
+        } catch (e) { l.remove(); }
+      }
+      if (pendingLive.length) setTimeout(step, 60); else pumping = false;
+    };
+    step();
   }
   const later = (ms) => { if (!refreshTimer) refreshTimer = setTimeout(refresh, ms); };
   window.addEventListener('scroll', () => {
