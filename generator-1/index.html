@@ -1655,6 +1655,34 @@ function ambientBg(x, y, w, h, uid, seed, index) {
   return s;
 }
 
+// v9.6 scene motion (animate on): every Gen 1 background gets its own movement on top of liveBg's
+// twinkles and drifts. Own seeded stream; the still art is unchanged.
+function sceneMotion(pattern, overlay, seed, index) {
+  const r = mulberry32((((seed ?? 0) * 6151) + (index | 0) * 97 + 41) >>> 0), t = (v) => v.toFixed(2);
+  const sway = (m, amt, dur) => `<g transform="translate(0 580)"><g><animateTransform attributeName="transform" type="skewX" values="0;${amt};0;${-amt};0" dur="${t(dur)}s" repeatCount="indefinite"/><g transform="translate(0 -580)">${m}</g></g></g>`;
+  const fog = (n, y0, col, op) => { let f = ''; for (let i = 0; i < n; i++) { const cx = r() * 600, cy = y0 + r() * 40, rx = 90 + r() * 80; f += `<ellipse cx="${t(cx)}" cy="${t(cy)}" rx="${t(rx)}" ry="${t(12 + r() * 10)}" fill="${col}" opacity="${op}"><animateTransform attributeName="transform" type="translate" values="-60 0;60 0;-60 0" dur="${t(14 + r() * 10)}s" begin="-${t(r() * 10)}s" repeatCount="indefinite"/></ellipse>`; } return f; };
+  const rise = (n, col, y0, y1, rmax) => { let f = ''; for (let i = 0; i < n; i++) { const x = r() * 600, d = 4 + r() * 5, b = r() * 8; f += `<circle cx="${t(x)}" cy="${t(y0)}" r="${t(1.5 + r() * rmax)}" fill="none" stroke="${col}" stroke-width="1.5" opacity="0"><animate attributeName="opacity" values="0;0.7;0" dur="${t(d)}s" begin="-${t(b)}s" repeatCount="indefinite"/><animateTransform attributeName="transform" type="translate" values="0 0;${t((r() - 0.5) * 20)} ${t(y1 - y0)}" dur="${t(d)}s" begin="-${t(b)}s" repeatCount="indefinite"/></circle>`; } return f; };
+  switch (pattern) {
+    case 'lightning': {
+      // the bolt stays faintly visible and strikes hard every few seconds, lighting up the whole sky
+      const d = t(3.5 + r() * 2.5);
+      const kt = 'keyTimes="0;0.55;0.57;0.6;0.63;0.72;1"';
+      return `<rect width="600" height="600" fill="#e8e4ff" opacity="0"><animate attributeName="opacity" values="0;0;0.28;0.05;0.22;0;0" ${kt} dur="${d}s" repeatCount="indefinite"/></rect>`
+        + `<g opacity="0.45"><animate attributeName="opacity" values="0.45;0.45;1;0.4;1;0.45;0.45" ${kt} dur="${d}s" repeatCount="indefinite"/>${overlay}</g>`;
+    }
+    case 'forest': return sway(overlay, 2.2, 4 + r() * 2) + fog(3, 540, '#b8c8b8', 0.12);
+    case 'swamp': return sway(overlay, 1.6, 5 + r() * 2) + rise(7, '#9fbf7a', 560, 470, 3) + fog(3, 530, '#7f9a6a', 0.14);
+    case 'desert': return sway(overlay, 1.4, 5 + r() * 2) + `<g opacity="0.18"><animateTransform attributeName="transform" type="translate" values="0 0;0 -2;0 0" dur="1.6s" repeatCount="indefinite"/><rect y="470" width="600" height="6" fill="#fff6d8"/><rect y="500" width="600" height="4" fill="#fff6d8"/></g>`;
+    case 'cemetery': return overlay + fog(4, 535, '#d8e0dc', 0.16) + rise(4, '#e8f0ec', 520, 380, 4);
+    case 'abandoned_city': case 'houses': return overlay + fog(3, 545, '#d0c8c0', 0.1);
+    case 'cave': { let drips = ''; for (let i = 0; i < 6; i++) { const x = 40 + r() * 520, d = 2.5 + r() * 2.5, b = r() * 4; drips += `<ellipse cx="${t(x)}" cy="40" rx="2" ry="3.2" fill="#9ec4d8" opacity="0"><animate attributeName="opacity" values="0;0.85;0.85;0" keyTimes="0;0.1;0.9;1" dur="${t(d)}s" begin="-${t(b)}s" repeatCount="indefinite"/><animateTransform attributeName="transform" type="translate" values="0 0;0 520" calcMode="spline" keySplines="0.5 0 1 1" dur="${t(d)}s" begin="-${t(b)}s" repeatCount="indefinite"/></ellipse>`; } return overlay + drips; }
+    case 'deep_ocean': return overlay + rise(10, '#8fd0ff', 600, 80, 4);
+    case 'static': return `<g><animateTransform attributeName="transform" type="translate" values="0 0;3 -2;-2 1;1 3;-3 -1;0 0" dur="0.6s" calcMode="discrete" repeatCount="indefinite"/>${overlay}</g>`;
+    case 'beach': return overlay;
+    default: return overlay;
+  }
+}
+
 function composeDrifter(p, seed, index) {
   const r = mulberry32(((seed ?? 0) * 7919 + (index | 0) * 104729 + 77) >>> 0);
   const uid = 'd' + (seed ?? 0) + '_' + index;
@@ -1698,7 +1726,7 @@ function composeDrifter(p, seed, index) {
 <linearGradient id="sg${uid}" x1="${lightLeft ? 0 : 1}" y1="0" x2="${lightLeft ? 1 : 0}" y2="0.25"><stop offset="0.38" stop-color="#000"/><stop offset="0.75" stop-color="#000" stop-opacity="0"/></linearGradient>
 <mask id="hm${uid}" maskUnits="userSpaceOnUse" x="0" y="0" width="600" height="600"><use href="#ch${uid}" filter="url(#wt${uid})"/><rect width="600" height="600" fill="url(#sg${uid})"/></mask>
 </defs>`;
-  const bgHints = { fall: p.bgPattern === 'snow', flash: p.bgPattern === 'lightning' };
+  const bgHints = { fall: p.bgPattern === 'snow' };
   const eyesLayer = `<g filter="url(#vv${uid})"><g transform="translate(${slouch} 0)"><g transform="${headT}"><g transform="${faceT}">${eyes}</g></g></g></g>`;
   if (p.live === 'parts') {
     // gallery tiles: the character (with its print texture) is rasterised once on a transparent
@@ -1713,11 +1741,11 @@ ${p.overlay || ''}
 <rect width="600" height="600" filter="url(#gr${uid})" opacity="0.22"/>
 </svg>`;
     const vv = (/<filter id="vv[^]*?<\/filter>/.exec(defs) || [''])[0];
-    const scene = `<rect width="600" height="600" fill="${p.bgFill}"/>${liveBg(p.bgOverlay, seed, index, bgHints)}${ambientBg(0, 0, 600, 600, uid, seed, index)}`;
+    const scene = `<rect width="600" height="600" fill="${p.bgFill}"/>${sceneMotion(p.bgPattern, liveBg(p.bgOverlay, seed, index, bgHints), seed, index)}${ambientBg(0, 0, 600, 600, uid, seed, index)}`;
     return { char, scene, eyes: `<defs>${vv}</defs>${eyesLayer}` };
   }
   return `<svg width="600" height="600" viewBox="0 0 600 600" xmlns="http://www.w3.org/2000/svg">${defs}
-${p.live ? `<g filter="url(#vv${uid})"><rect width="600" height="600" fill="${p.bgFill}"/></g>${liveBg(p.bgOverlay, seed, index, bgHints)}${ambientBg(0, 0, 600, 600, uid, seed, index)}<g filter="url(#vv${uid})">`
+${p.live ? `<g filter="url(#vv${uid})"><rect width="600" height="600" fill="${p.bgFill}"/></g>${sceneMotion(p.bgPattern, liveBg(p.bgOverlay, seed, index, bgHints), seed, index)}${ambientBg(0, 0, 600, 600, uid, seed, index)}<g filter="url(#vv${uid})">`
   : `<g filter="url(#vv${uid})"><rect width="600" height="600" fill="${p.bgFill}"/>
 ${p.bgOverlay}`}
 <g transform="translate(${lightLeft ? 16 : -16} 10)" filter="url(#sh${uid})">${character.replace(/id="ch[^"]*"/, '')}</g>
@@ -1780,7 +1808,7 @@ function generatePiece(index, seed, tier, opts) {
   const accessoryPart = accessoryMarkup(rng, accessory.id, { eyeShape: eyeShape.id, eyeR: size.eyeR, noMouth: eyeOpts.noMouth });
   const tears = accessory.id === 'tears';
   const build = pickBuild(seed, index);
-  const svg = composeDrifter({ bgPattern: background.pattern, oneEye: eyeShape.id === 'cyclops', wide: build.id === 'wide', bgFill: background.fill, bgOverlay, body: bodyPart, head: headPart,
+  const svg = composeDrifter({ live: animate, bgPattern: background.pattern, oneEye: eyeShape.id === 'cyclops', wide: build.id === 'wide', bgFill: background.fill, bgOverlay, body: bodyPart, head: headPart,
     eyes: eyesMarkup(eyeShape.id, eyeColor.hex, size.eyeR, size.glowR, eyeOpts), mouth: mouthMarkup(mouth.id, headShape.id),
     tears: tears ? accessoryPart : '', overlay: tears ? '' : accessoryPart }, seed, index);
 
