@@ -131,6 +131,11 @@ main { padding:24px; max-width:1280px; margin:0 auto; }
 </script>
 <style>/* iOS zooms into any field under 16px when it is focused; keep phone/tablet fields at 16px */
 @media (max-width:900px) { input, textarea, select { font-size:16px !important; } }</style>
+<style>/* phone order: 1/1 + Generate, then animate + Reroll seed (Reroll sits under Generate) */
+@media (hover:none) and (pointer:coarse) {
+  .run-row #generate-btn { order: 1; } .run-row #animate-toggle { order: 2; } .run-row #reroll-btn { order: 3; }
+  .run-row #reset-btn, .run-row #download-batch-btn, .run-row #csv-btn { order: 4; }
+}</style>
 </head>
 <body>
 <header>
