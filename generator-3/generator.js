@@ -156,7 +156,9 @@ const TRAITS = {
     { id: 'stitched',   weight: 12, rarity: 'uncommon' },
     { id: 'snarl',      weight: 10, rarity: 'uncommon' },
     { id: 'fangs',      weight: 6,  rarity: 'rare' },
-    { id: 'none',       weight: 4,  rarity: 'rare' }
+    // retired v3.3: mouthless faces read unfinished. The roll slot stays (so no other trait moves);
+    // a 'none' roll is swapped for a real mouth by fixMouth()
+    { id: 'none',       weight: 4,  rarity: 'rare', retired: true }
   ],
   clothing: [
     { id: 'none',        weight: 16, rarity: 'common' },
@@ -570,8 +572,22 @@ function hairMarkup(style,cx,cy,headRx,headRy,ink,rng) {
       out+=`<path d="M${lx.toFixed(1)},${ly.toFixed(1)} L${tx.toFixed(1)},${ty.toFixed(1)} L${rx2.toFixed(1)},${ry2.toFixed(1)}" fill="${ink}" stroke="${ink}" stroke-width="0.8" stroke-linejoin="round"/>`;
     }
   } else if(style==='mohawk'){
-    const w=14+rng()*8;
-    out+=`<path d="M${(cx-w/2+(rng()-0.5)*2).toFixed(1)},${(cy-headRy+4).toFixed(1)} L${(cx+(rng()-0.5)*4).toFixed(1)},${(cy-headRy-40-rng()*20).toFixed(1)} L${(cx+w/2+(rng()-0.5)*2).toFixed(1)},${(cy-headRy+4).toFixed(1)}" fill="${ink}" stroke="${ink}" stroke-width="1"/>`;
+    // v3.3: a real mohawk — a fan of 5-7 spikes rising from a strip along the crown (tallest in the
+    // middle), with a few inked strands inside, instead of one lonely triangle
+    const n=5+Math.floor(rng()*3), half=headRx*0.3, base=cy-headRy+6, tall=42+rng()*16;
+    let d=`M${(cx-half-4).toFixed(1)},${(base+6).toFixed(1)}`;
+    for(let i=0;i<n;i++){
+      const t=n===1?0:(i/(n-1))*2-1;                       // -1 .. 1 across the crown
+      const bx=cx+t*half, fan=t*0.5;                        // spikes lean outward a little
+      const h=tall*(1-0.45*t*t)*(0.85+rng()*0.3);
+      const tx=bx+Math.sin(fan)*h, ty=base-Math.cos(fan)*h;
+      const bw=half/(n-1)*0.95;
+      d+=` L${(bx-bw).toFixed(1)},${(base+1).toFixed(1)} L${tx.toFixed(1)},${ty.toFixed(1)} L${(bx+bw).toFixed(1)},${(base+1).toFixed(1)}`;
+    }
+    d+=` L${(cx+half+4).toFixed(1)},${(base+6).toFixed(1)} Z`;
+    out+=`<path d="${d}" fill="${ink}" stroke="${ink}" stroke-width="1.5" stroke-linejoin="round"/>`;
+    const st=shadeColor(ink, ink==='#e8e8e8' ? -45 : 45);
+    for(let i=0;i<n-1;i++){ const x=cx+((i+0.5)/(n-1)*2-1)*half*0.8; out+=`<path d="M${x.toFixed(1)},${(base-2).toFixed(1)} L${(x+(x-cx)*0.25).toFixed(1)},${(base-tall*0.45).toFixed(1)}" stroke="${st}" stroke-width="1.2" opacity="0.7"/>`; }
   } else if(style==='short_messy'){
     for(let i=0;i<16;i++){
       const a=-Math.PI+(i/15)*Math.PI;
@@ -1137,6 +1153,10 @@ function renderFromTraits(picks, index, seed, opts) {
        + `<rect x="${(cx-nw-4).toFixed(1)}" y="${(neckY-8).toFixed(1)}" width="${(nw*2+8).toFixed(1)}" height="${(sy-neckY+14).toFixed(1)}" fill="${shade}" opacity="${lightBg?0.12:0.3}"/></g>`;
     svg+=`<path d="${roughPath(!sl ? [[cx-Wb,bot],[cx-Wb,sy+r],[cx-Wb+r*0.3,sy+r*0.3],[cx-Wb+r,sy],[cx+Wb-r,sy],[cx+Wb-r*0.3,sy+r*0.3],[cx+Wb,sy+r],[cx+Wb,bot]] : [[cx-Wb,bot],[cx-Wb,sy+sl+r],[cx-Wb+r*0.3,sy+sl+r*0.25],[cx-Wb+r,sy+sl*0.75],[cx-ti,sy],[cx+ti,sy],[cx+Wb-r,sy+sl*0.75],[cx+Wb-r*0.3,sy+sl+r*0.25],[cx+Wb,sy+sl+r],[cx+Wb,bot]],mulberry32((seed??0)*100003+index+55),jit*0.6)}" fill="none" stroke="${ink}" stroke-width="${sw}" stroke-linejoin="round" opacity="0.9"/>`;
   }
+  // loose ink hatching on the body's shadow side (every outfit), so clothed bodies aren't flat blanks
+  { const g = mulberry32((seed??0)*100003+index+171), bx0 = cx + 30, by0 = cy + bodyRy + 70;
+    let hd = ''; for (let i = 0; i < 8; i++) { const x = bx0 + i * 6 + (g()-0.5)*4, y = by0 + i * 4 + (g()-0.5)*4; hd += `M${x.toFixed(1)},${y.toFixed(1)} l${(-10+(g()-0.5)*3).toFixed(1)},${(30+(g()-0.5)*8).toFixed(1)} `; }
+    svg += `<path d="${hd}" stroke="${ink}" stroke-width="1" fill="none" opacity="0.28" clip-path="url(#cl${sid})"/>`; }
   // clothing linework was drawn for the old, wider shoulders: narrow it by the same ratio so it stays on the body
   { const k = buildDims(picks.build ? picks.build.id : 'soft', headRx).Wb / Math.max(88, headRx * 1.38);
     svg+=`<g clip-path="url(#cl${sid})"><g transform="translate(${cx} 0) scale(${k.toFixed(3)} 1) translate(${-cx} 0)">`+clothingMarkup(clothing.id, cx, cy, bodyRy, ink, eyeColor.hex, mulberry32((seed??0)*100003+index+5), background.bg)+'</g></g>'; }
@@ -1154,10 +1174,13 @@ function renderFromTraits(picks, index, seed, opts) {
   // an ink-black head on a light scene hides dark-ink features: draw them in a light "chalk" ink on
   // the head (hair is redrawn in that ink, clipped to the head, so strands outside stay dark)
   const faceInk = headFill.id==='ink_black' && !isDark ? '#e6e0d2' : ink;
+  // hair strands (dreads, long hair...) are masked off around the mouth so they never cover it
+  svg+=`<mask id="hm${sid}" maskUnits="userSpaceOnUse" x="${-OX}" y="0" width="${SW}" height="${H}"><rect x="${-OX}" width="${SW}" height="${H}" fill="#fff"/><ellipse cx="${cx}" cy="${cy+48}" rx="36" ry="21" fill="#000"/></mask><g mask="url(#hm${sid})">`;
   svg+=hairMarkup(hair.id, cx, cy, headRx, headRy, ink, mulberry32((seed??0)*100003+index+7));
   if(faceInk!==ink) svg+=`<g clip-path="url(#hw${sid})">`+hairMarkup(hair.id, cx, cy, headRx, headRy, faceInk, mulberry32((seed??0)*100003+index+7))+'</g>';
+  svg+='</g>';
   // brows sit clear above the eye's glow ring (they used to cut into the eye); 'dead' lids stay on the eyes
-const browLift = expression.id === 'dead' ? 0 : eyeR - 1;
+const browLift = expression.id === 'dead' ? 0 : eyeR - 1 + (eyeStyle.id === 'hollow_socket' ? 9 : 0); // hollow sockets reach ~9px higher
 svg+=`<g transform="translate(0 ${-browLift})">` + expressionMod(expression.id, cx, cy, eyeY, faceInk, mulberry32((seed??0)*100003+index+8)) + '</g>';
   const rngN=mulberry32((seed??0)*100003+index+9);
   const noseType=Math.floor(rngN()*3);
@@ -1243,6 +1266,10 @@ function pickTag(seed, index, accessoryId, lockIds) {
   return weightedPick(mulberry32((seed ?? 0) * 100003 + index + 97), pool.length ? pool : TRAITS.tag);
 }
 
+function fixMouth(mouth, seed, index) {
+  if (!mouth || !mouth.retired) return mouth;
+  return weightedPick(mulberry32((seed ?? 0) * 100003 + index + 313), TRAITS.mouth.filter(m => !m.retired));
+}
 function pickBuild(seed, index, lockIds) {
   const pool = lockIds && lockIds.length ? TRAITS.build.filter(t => lockIds.includes(t.id)) : TRAITS.build;
   return weightedPick(mulberry32((seed ?? 0) * 100003 + index + 131), pool.length ? pool : TRAITS.build);
@@ -1284,6 +1311,7 @@ function generatePiece(index, seed, tier, opts) {
   if (!isOneOfOne) picks = breakSignatureMatch(picks, rng, false);
   picks.tag = pickTag(seed, index, picks.accessory.id);
   picks.build = pickBuild(seed, index);
+  picks.mouth = fixMouth(picks.mouth, seed, index);
 
   const svg = renderFromTraits(picks, index, seed, { isOneOfOne });
 
@@ -1510,7 +1538,7 @@ const api = { characterName, generatePiece, generateBatch, TRAITS, TIER_FALLBACK
   renderFromTraits,
   mulberry32, weightedPick, pickByRarity, shadeColor,
   smoothPath, roughPath, roughLine, roughEllipse, roughRect, hatchLines, formHatch,
-  ONE_OF_ONE_EXCLUDED, CHAIN_THEMES, pickTag, pickBuild,
+  ONE_OF_ONE_EXCLUDED, CHAIN_THEMES, pickTag, pickBuild, fixMouth,
   ONE_OF_ONE_EYE_WEIGHTS, pickOneOfOneEyeColor,
   ONE_OF_ONE_BACKGROUND_WEIGHTS, pickOneOfOneBackground,
   ONE_OF_ONE_HEADFILL_WEIGHTS, pickOneOfOneHeadFill,

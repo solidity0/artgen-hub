@@ -359,7 +359,7 @@ function generateOne(index,seed,opts) {
   let expression=sigOverride?sigOverride.expression:pickTrait(rng,'expression',tierOverride);
   const inkStyle=sigOverride?sigOverride.inkStyle:pickTrait(rng,'inkStyle',tierOverride);
 
-  let picks={background,headShape,headFill,hair,eyeColor,eyeStyle,mouth,clothing,accessory,expression,inkStyle};
+  let picks={background,headShape,headFill,hair,eyeColor,eyeStyle,mouth:G.fixMouth(mouth,seed,index),clothing,accessory,expression,inkStyle};
   // Regular pieces can never exactly reproduce a signature combo — break the
   // match (via expression) if the natural picks happened to land on one.
   if(!isOneOfOne && !sigOverride){
@@ -420,7 +420,7 @@ function rarityColor(r){return r==='rare'?'var(--acid)':r==='uncommon'?'var(--or
 function buildControls(){
   document.getElementById('controls').innerHTML=CATEGORY_META.map(m=>{
     const pool=GTRAITS[m.key];
-    const chips=pool.map(t=>{
+    const chips=pool.filter(t=>!t.retired).map(t=>{
       const dot=m.swatch?`<span class="dot" style="background:${t[m.swatch]}"></span>`:'';
       const rdot=`<span class="dot" style="background:${rarityColor(t.rarity)}" title="${t.rarity}"></span>`;
       return `<button class="chip" data-key="${m.key}" data-id="${t.id}">${dot}${rdot}${t.id.replace(/_/g,' ')}</button>`;
