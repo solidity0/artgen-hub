@@ -412,6 +412,11 @@ function formHatch(x,y,w,h,rng,step,angle,ink,lightX,lightY,maxDist,baseOp,swBas
 // independently. Returns `inner` unchanged when animation is off.
 function wrapEyeAnim(inner, style, cx, cy, animOpts) {
   if (!animOpts || !animOpts.animate) return inner;
+  // every eye style also blinks now and then (round eyes already do), so every character feels alive
+  if (style !== 'round') {
+    const { blinkDur, blinkPhase } = animOpts;
+    inner = `<g transform="translate(${cx},${cy})"><animateTransform attributeName="transform" type="scale" additive="sum" values="1,1;1,1;1,0.1;1,1;1,1" keyTimes="0;0.9;0.94;0.98;1" dur="${blinkDur}s" begin="-${blinkPhase}s" repeatCount="indefinite"/><g transform="translate(${-cx},${-cy})">${inner}</g></g>`;
+  }
   const { blinkDur, blinkPhase, pulseDur, pulsePhase, spinDur, spinDir } = animOpts;
   if (style === 'spiral') {
     return `<g><animateTransform attributeName="transform" type="rotate" from="0 ${cx} ${cy}" to="${(spinDir*360).toFixed(0)} ${cx} ${cy}" dur="${spinDur}s" repeatCount="indefinite"/>${inner}</g>`;
@@ -1059,6 +1064,45 @@ function inkParams(style,rng) {
 }
 
 // ---------- render from explicit trait objects (used by UI lock system) ----------
+
+// ---------- living background (animate on) ----------
+// Added only to the animated variant, so the still art is byte-identical. Small dots / stars twinkle,
+// soft clouds and haze drift, and an ambient layer (a slow drifting light and a few rising motes)
+// sits behind the character. Timing comes from its own seeded stream, so no trait ever moves.
+function liveBg(m, seed, index) {
+  const r = mulberry32((((seed ?? 0) * 7717) + (index | 0) * 313 + 9) >>> 0);
+  let tw = 0, dr = 0;
+  const op = (attrs) => { const o = /\bopacity="([\d.]+)"/.exec(attrs); return o ? +o[1] : 1; };
+  m = m.replace(/<circle\b([^>]*?)\/>/g, (all, attrs) => {
+    const rad = /\br="([\d.]+)"/.exec(attrs);
+    if (!rad || +rad[1] > 4.5 || tw >= 70) return all;
+    tw++;
+    const o = op(attrs), d = (1.8 + r() * 3).toFixed(2), b = (r() * 4).toFixed(2);
+    return `<circle${attrs}><animate attributeName="opacity" values="${o};${(o * 0.2).toFixed(2)};${o}" dur="${d}s" begin="-${b}s" repeatCount="indefinite"/></circle>`;
+  });
+  m = m.replace(/<ellipse\b([^>]*?)\/>/g, (all, attrs) => {
+    if (op(attrs) > 0.6 || dr >= 14) return all;
+    dr++;
+    const dx = Math.round((10 + r() * 22) * (r() < 0.5 ? -1 : 1)), d = (12 + r() * 14).toFixed(1), b = (r() * 10).toFixed(1);
+    return `<ellipse${attrs}><animateTransform attributeName="transform" type="translate" values="0 0;${dx} 0;0 0" dur="${d}s" begin="-${b}s" repeatCount="indefinite"/></ellipse>`;
+  });
+  return m;
+}
+function ambientBg(x, y, w, h, uid, seed, index) {
+  const r = mulberry32((((seed ?? 0) * 9907) + (index | 0) * 211 + 3) >>> 0);
+  const id = 'amb' + String(uid).replace(/\W/g, '');
+  let s = `<defs><radialGradient id="${id}"><stop offset="0" stop-color="#ffffff" stop-opacity="0.13"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/></radialGradient></defs>`;
+  s += `<ellipse cx="${(x + w * 0.28).toFixed(1)}" cy="${(y + h * 0.3).toFixed(1)}" rx="${(w * 0.42).toFixed(1)}" ry="${(h * 0.34).toFixed(1)}" fill="url(#${id})">`
+    + `<animateTransform attributeName="transform" type="translate" values="0 0;${(w * 0.42).toFixed(1)} ${(h * 0.12).toFixed(1)};0 0" dur="${(16 + r() * 8).toFixed(1)}s" repeatCount="indefinite"/></ellipse>`;
+  for (let i = 0; i < 9; i++) {
+    const cx = x + r() * w, cy = y + h * (0.55 + r() * 0.45), rise = h * (0.45 + r() * 0.4), d = (7 + r() * 7).toFixed(1), b = (r() * 12).toFixed(1);
+    s += `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${(w * (0.003 + r() * 0.003)).toFixed(2)}" fill="#ffffff" opacity="0">`
+      + `<animate attributeName="opacity" values="0;0.45;0" dur="${d}s" begin="-${b}s" repeatCount="indefinite"/>`
+      + `<animateTransform attributeName="transform" type="translate" values="0 0;${(r() * 30 - 15).toFixed(1)} ${(-rise).toFixed(1)}" dur="${d}s" begin="-${b}s" repeatCount="indefinite"/></circle>`;
+  }
+  return s;
+}
+
 function renderFromTraits(picks, index, seed, opts) {
   const isOneOfOne = !!(opts && opts.isOneOfOne);
   const animate = !!(opts && opts.animate);
@@ -1165,6 +1209,7 @@ function renderFromTraits(picks, index, seed, opts) {
       svg += `<g opacity="${(0.6 + tr()*0.3).toFixed(2)}">` + handLettering(marks[placed.length-1], x, y, col, tr, (tr()-0.5)*(apart ? 50 : 30), apart ? 0.95 + tr()*0.3 : 0.9 + tr()*0.2) + `</g>`;
     }
   }
+  if (animate) svg = liveBg(svg, seed, index) + ambientBg(VB_X, VB_Y, VB, VB, sid, seed, index);
   const figStart=svg.length;
   // shadow / glow without SVG filters (filters render soft inside <img> on mobile Safari):
   // stacked offset copies of the head silhouette with widening strokes read as a soft shadow
@@ -1268,6 +1313,11 @@ svg+=`<g transform="translate(0 ${-browLift})">` + expressionMod(expression.id, 
   svg+='</g>';
   // brush-weight linework: thicken every stroke in the figure (the crop adds a further 1.33x)
   svg=svg.slice(0,figStart)+svg.slice(figStart).replace(/stroke-width="([\d.]+)"/g,(m,w)=>`stroke-width="${(parseFloat(w)*1.25).toFixed(2)}"`);
+  // animate: the whole figure gently hovers (like Gen 4's robots), on its own seeded timing
+  if (animate) {
+    const hr = mulberry32((seed ?? 0) * 40009 + index * 77 + 13), hd = (2.6 + hr() * 1.6).toFixed(2), hb = (hr() * 2).toFixed(2);
+    svg = svg.slice(0, figStart) + `<g><animateTransform attributeName="transform" type="translate" values="0 0;0 -4;0 0" calcMode="spline" keySplines="0.45 0 0.55 1;0.45 0 0.55 1" dur="${hd}s" begin="-${hb}s" repeatCount="indefinite"/>` + svg.slice(figStart) + '</g>';
+  }
   svg+='</svg>';
   return svg;
 }
