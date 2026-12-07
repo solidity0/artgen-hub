@@ -157,6 +157,7 @@ main { padding:24px; max-width:1280px; margin:0 auto; }
       <div class="trait-group" style="grid-column:1/-1;"><div class="trait-label">Description (optional)</div><textarea id="collection-description-input" rows="2" placeholder="A short description for your collection metadata">Oddlings — ink-drawn misfits with starburst eyes. Hand-inked portraits, each with a single spot of colour and a personality all its own.</textarea></div>
       <div class="trait-group" style="grid-column:1/-1;"><div class="trait-label">Launch settings (used in the batch zip)</div>
         <input type="text" id="launch-base-uri" placeholder="Image base URI for ETH / Robinhood, e.g. ipfs://bafy.../ (optional)" style="margin-bottom:6px;">
+        <input type="text" id="launch-anim-uri" placeholder="Animation base URI (animate on), e.g. ipfs://bafy.../ (optional)" style="margin-bottom:6px;">
         <input type="text" id="launch-site-url" placeholder="Project website (optional)">
         <div style="font-size:11px;color:var(--dim);margin-top:6px;">ETH / Robinhood: OpenSea-standard metadata + OpenSea Studio CSV. Bitcoin: Ordinals collection JSON. A README with launch steps is included.</div>
       </div>
@@ -181,7 +182,7 @@ main { padding:24px; max-width:1280px; margin:0 auto; }
     <div class="field"><label>Seed</label><input type="text" inputmode="numeric" id="seed-input" value="7"></div>
     <div class="field"><label>Supply</label><input type="text" inputmode="numeric" id="count-input" value="24"></div>
     <div class="field"><label>1/1</label><input type="text" inputmode="numeric" id="oneofone-input" value="2"></div>
-    <button class="chip" id="animate-toggle" title="Adds seeded SMIL eye motion. Grid thumbnails stay static for performance; the lightbox and SVG export show the animation.">animate: off</button>
+    <button class="chip" id="animate-toggle" title="Brings every character to life: the gallery, the viewer and SVG / OpenSea exports all animate.">animate: off</button>
     <button class="btn btn-ghost" id="reroll-btn">Reroll seed</button>
     <button class="btn btn-acid" id="generate-btn">Generate</button>
     <button class="btn btn-ghost" id="reset-btn">Reset traits</button>
@@ -2117,6 +2118,7 @@ async function downloadBatchZipOne(_zp) {
     for(const {p,b} of results){
       if(b)images.file(p.index+'.png',b,{compression:'STORE'});
       if (!_zipMetaOnly) vectors.file(p.index+'.svg',getDisplaySVG(p));
+      if (!_zipMetaOnly && currentAnimate) zip.folder('animations').file(p.index + '.html', animHtml(getDisplaySVG(p), pieceName(p.index)));
       const attrs=Object.keys(p.traits).map(k=>({trait_type:traitTypeLabel(k),value:p.traits[k],rarity:p.rarity[k]}));
       if(p.isOneOfOne)attrs.push({trait_type:'Tier',value:'1/1'});
       const meta={name:pieceName(p.index),description:getDescription()||'Generative ink character from '+getDisplayName()+'.',image:'images/'+p.index+'.png',vector:'vectors/'+p.index+'.svg',chain:currentChain,isOneOfOne:!!p.isOneOfOne,attributes:attrs};
@@ -2240,6 +2242,20 @@ function launchBaseURI() {
   if (v && !/\/$/.test(v)) v += '/';
   return v;
 }
+/* ---------- OpenSea animation (animate toggle on, ETH / Robinhood) ----------
+   OpenSea shows metadata.image (the PNG) as the still thumbnail and plays metadata.animation_url on the
+   item page. Each animated SVG is wrapped in a tiny self-contained HTML page (OpenSea accepts HTML in
+   animation_url), which keeps the art vector-sharp and only a few KB per piece. */
+function animHtml(svg, title) {
+  return '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' + String(title).replace(/</g, '&lt;') + '</title>'
+    + '<style>html,body{margin:0;height:100%;background:#000}body{display:flex;align-items:center;justify-content:center}svg{width:100vmin;height:100vmin;display:block}</style></head><body>'
+    + svg.replace(/^<\?xml[^>]*>\s*/, '') + '</body></html>';
+}
+function launchAnimBaseURI() {
+  let v = ((document.getElementById('launch-anim-uri') || {}).value || '').trim();
+  if (v && !/\/$/.test(v)) v += '/';
+  return v;
+}
 function launchSite() { return ((document.getElementById('launch-site-url') || {}).value || '').trim(); }
 function cleanAttrs(attrs) { return attrs.map(a => ({ trait_type: String(a.trait_type), value: String(a.value).replace(/_/g, ' ') })); }
 function csvCell(v) { v = v == null ? '' : String(v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }
@@ -2255,16 +2271,17 @@ function writeLaunchFiles(zip, items) {
     const noExt = zip.folder('metadata-no-extension');
     const traitTypes = [];
     for (const it of items) for (const a of cleanAttrs(it.attrs)) if (!traitTypes.includes(a.trait_type)) traitTypes.push(a.trait_type);
-    let csv = ['tokenID', 'name', 'description', 'file_name', 'external_url'].concat(traitTypes.map(t => 'attributes[' + t + ']')).map(csvCell).join(',') + '\n';
+    let csv = ['tokenID', 'name', 'description', 'file_name', 'external_url'].concat(currentAnimate ? ['animation_url'] : []).concat(traitTypes.map(t => 'attributes[' + t + ']')).map(csvCell).join(',') + '\n';
     for (const it of items) {
       const attrs = cleanAttrs(it.attrs);
       const meta = { name: pieceName(it.index), description: desc, image: base + it.index + '.png', attributes: attrs };
+      if (currentAnimate) meta.animation_url = (launchAnimBaseURI() || 'ipfs://YOUR_ANIMATIONS_CID/') + it.index + '.html';
       if (site) meta.external_url = site;
       const j = JSON.stringify(meta, null, 2);
       md.file(it.index + '.json', j);
       noExt.file(String(it.index), j);
       const byType = {}; for (const a of attrs) byType[a.trait_type] = a.value;
-      csv += [it.index, meta.name, desc, it.index + '.png', site].concat(traitTypes.map(t => byType[t] || '')).map(csvCell).join(',') + '\n';
+      csv += [it.index, meta.name, desc, it.index + '.png', site].concat(currentAnimate ? [meta.animation_url] : []).concat(traitTypes.map(t => byType[t] || '')).map(csvCell).join(',') + '\n';
     }
     zip.file('opensea-studio-metadata.csv', csv);
     const coll = { name, description: desc, image: base + '1.png', external_link: site || undefined, symbol: symbol || undefined, chain: currentChain, supply: items.length, seed, generatedAt: new Date().toISOString() };
@@ -2273,6 +2290,7 @@ function writeLaunchFiles(zip, items) {
       name + ' — ' + items.length + ' pieces — ' + (currentChain === 'robinhood' ? 'Robinhood Chain (EVM)' : 'Ethereum') + ' launch pack', '',
       'images/                 1200x1200 PNGs (what marketplaces display)',
       'vectors/                original SVGs',
+      ...(currentAnimate ? ['animations/             animated pieces (HTML) — OpenSea plays these via animation_url'] : []),
       'metadata/               token metadata, OpenSea standard (1.json, 2.json, ...)',
       'metadata-no-extension/  same files without .json, for contracts whose tokenURI is baseURI + tokenId',
       'opensea-studio-metadata.csv  metadata sheet for an OpenSea Studio drop upload',
@@ -2284,6 +2302,7 @@ function writeLaunchFiles(zip, items) {
       '  1. Upload images/ to IPFS (e.g. Pinata, NFT.Storage) and copy the folder CID.',
       '  2. Put ipfs://<that CID>/ in "Image base URI" in the generator and download again',
       '     (currently: ' + base + ').',
+      ...(currentAnimate ? ['  2b. Upload animations/ to IPFS too, put ipfs://<that CID>/ in "Animation base URI" and download again', '      (currently: ' + (launchAnimBaseURI() || 'ipfs://YOUR_ANIMATIONS_CID/') + ').'] : []),
       '  3. Upload metadata/ (or metadata-no-extension/) to IPFS and set your contract baseURI to ipfs://<metadata CID>/.',
       '  Token N uses images/N.png and metadata/N.json.'
     ].join('\n'));
@@ -2301,6 +2320,7 @@ function writeLaunchFiles(zip, items) {
     zip.file('README.txt', [
       name + ' — ' + items.length + ' pieces — Bitcoin Ordinals launch pack', '',
       'vectors/                 SVGs — smallest files, cheapest to inscribe, sharp at any size',
+      ...(currentAnimate ? ['                         (animate is on: these SVGs are animated and play once inscribed)', 'animations/              the same animated pieces as HTML pages'] : []),
       'images/                  1200x1200 PNGs (use these if your launchpad requires raster images)',
       'metadata/                per-piece name + traits',
       'inscribe-order.csv       which file is piece #N',
@@ -2617,6 +2637,37 @@ render();
   const g = document.getElementById('grid'); if (g) ro.observe(g);
   window.addEventListener('load', poke);
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(poke);
+})();
+</script>
+<script>
+const ANIM_SRC = p => getDisplaySVG(p);
+/* live gallery: with "animate" on, the gallery tiles show the animated SVGs themselves (the motion
+   plays right in the grid, not only in the viewer). Only the tiles on screen exist, so just those
+   few animate. With animate off, tiles go back to the fast cached bitmaps. */
+(function () {
+  if (typeof setThumb !== 'function' || typeof VG === 'undefined') return;
+  const urls = new Map();
+  function clearLive() { for (const u of urls.values()) URL.revokeObjectURL(u); urls.clear(); }
+  const rasterThumb = setThumb;
+  setThumb = function (el, i) {
+    if (!currentAnimate) return rasterThumb(el, i);
+    let u = urls.get(i);
+    if (!u) {
+      const svg = ANIM_SRC(currentPieces[i]).replace(/^(<svg\b[^>]*?)\swidth="[\d.]+"\s+height="[\d.]+"/, '$1')
+        .replace(/^<svg\b/, '<svg width="100%" height="100%" preserveAspectRatio="xMidYMid meet"');
+      u = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
+      urls.set(i, u);
+      if (urls.size > 300) { const [k, v] = urls.entries().next().value; URL.revokeObjectURL(v); urls.delete(k); }
+    }
+    el.firstChild.innerHTML = '<img src="' + u + '" alt="" decoding="async" draggable="false">';
+    el.dataset.ready = '1';
+    return true;
+  };
+  // a new batch, or flipping the toggle, redraws the visible tiles in the right mode
+  const reset = VG.reset;
+  VG.reset = function (n) { clearLive(); return reset.call(VG, n); };
+  const tg = document.getElementById('animate-toggle');
+  if (tg) tg.addEventListener('click', () => setTimeout(() => { if (currentPieces.length) VG.reset(currentPieces.length); }, 0));
 })();
 </script>
 </body>
