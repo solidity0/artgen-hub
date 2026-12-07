@@ -372,10 +372,18 @@ const TRAITS = {
   ],
   mouth: [
     { id: 'flat',       weight: 18, rarity: 'common' },
-    { id: 'grin',       weight: 20, rarity: 'common' },
+    { id: 'grin',       weight: 12, rarity: 'common' },  // was 20: it showed up on too many faces
     { id: 'stitched',   weight: 12, rarity: 'uncommon' },
     { id: 'snarl',      weight: 10, rarity: 'uncommon' },
     { id: 'fangs',      weight: 6,  rarity: 'rare' },
+    // v3.4 mouths (single-ink line work, like the rest of the face)
+    { id: 'smirk',      weight: 12, rarity: 'common' },
+    { id: 'frown',      weight: 10, rarity: 'common' },
+    { id: 'wobbly',     weight: 8,  rarity: 'uncommon' },
+    { id: 'tongue',     weight: 5,  rarity: 'rare' },
+    { id: 'pout',       weight: 8,  rarity: 'uncommon' },
+    { id: 'buck_tooth', weight: 7,  rarity: 'uncommon' },
+    { id: 'drool',      weight: 5,  rarity: 'rare' },
     // retired v3.3: mouthless faces read unfinished. The roll slot stays (so no other trait moves);
     // a 'none' roll is swapped for a real mouth by fixMouth()
     { id: 'none',       weight: 4,  rarity: 'rare', retired: true }
@@ -1181,6 +1189,37 @@ function mouthMarkup(style,cx,cy,ink,rng) {
     [[cx-10,my],[cx+10,my]].forEach(([fx,fy])=>{
       out+=`<path d="M${fx},${fy} L${(fx-4).toFixed(0)},${(fy+12).toFixed(0)} L${(fx+4).toFixed(0)},${(fy+12).toFixed(0)}Z" fill="white" stroke="${ink}" stroke-width="1"/>`;
     });
+  } else if(style==='smirk'){
+    // lopsided: flat on one side, curling up at the other corner, with a little dimple
+    const sd=rng()<0.5?-1:1;
+    out+=`<path d="M${cx-20*sd},${my+2} Q${cx+4*sd},${my+6} ${cx+20*sd},${my-6}" stroke="${ink}" stroke-width="2.2" fill="none" stroke-linecap="round"/>`;
+    out+=`<path d="M${cx+19*sd},${my-9} q${3*sd},2 ${2*sd},6" stroke="${ink}" stroke-width="1.4" fill="none" stroke-linecap="round"/>`;
+  } else if(style==='frown'){
+    out+=`<path d="M${cx-18},${my+6} Q${cx},${my-8} ${cx+18},${my+6}" stroke="${ink}" stroke-width="2.2" fill="none" stroke-linecap="round"/>`;
+    out+=`<path d="M${cx-21},${my+5} l-3,3 M${cx+21},${my+5} l3,3" stroke="${ink}" stroke-width="1.3" fill="none" stroke-linecap="round" opacity="0.8"/>`;
+  } else if(style==='wobbly'){
+    // nervous zig-zag line
+    let d=`M${cx-22},${my}`;
+    for(let i=1;i<=8;i++) d+=` L${cx-22+i*5.5},${(my+(i%2?-3.5:3.5)+(rng()-0.5)*1.5).toFixed(1)}`;
+    out+=`<path d="${d}" stroke="${ink}" stroke-width="2" fill="none" stroke-linejoin="round" stroke-linecap="round"/>`;
+  } else if(style==='tongue'){
+    // cheeky smile with the tongue poking out (tongue drawn in ink outline, hatched, so it works on any head)
+    out+=`<path d="M${cx-20},${my-2} Q${cx},${my+12} ${cx+20},${my-2}" stroke="${ink}" stroke-width="2.2" fill="none" stroke-linecap="round"/>`;
+    out+=`<path d="M${cx+2},${my+4} q0,13 8,13 q8,0 7,-15" stroke="${ink}" stroke-width="1.8" fill="none" stroke-linejoin="round"/>`;
+    out+=`<path d="M${cx+9.5},${my+7} l0,6" stroke="${ink}" stroke-width="1.1" opacity="0.7"/>`;
+  } else if(style==='pout'){
+    // small pursed lips: a squashed ink ring with a crease line
+    out+=`<ellipse cx="${cx}" cy="${my+2}" rx="8" ry="6" fill="none" stroke="${ink}" stroke-width="2.2"/>`;
+    out+=`<path d="M${cx-4},${my+2} L${cx+4},${my+2}" stroke="${ink}" stroke-width="1.2" stroke-linecap="round" opacity="0.8"/>`;
+  } else if(style==='buck_tooth'){
+    // wide smile with two big front teeth hanging over the lip
+    out+=`<path d="M${cx-22},${my-2} Q${cx},${my+10} ${cx+22},${my-2}" stroke="${ink}" stroke-width="2.2" fill="none" stroke-linecap="round"/>`;
+    out+=`<path d="M${cx-8},${my+3.5} L${cx-8},${my+13} L${cx+8},${my+13} L${cx+8},${my+3.5}" fill="white" stroke="${ink}" stroke-width="1.6" stroke-linejoin="round"/>`;
+    out+=`<path d="M${cx},${my+5} L${cx},${my+13}" stroke="${ink}" stroke-width="1.3"/>`;
+  } else if(style==='drool'){
+    // slack crooked line with a drip falling from one corner
+    out+=`<path d="M${cx-20},${my-1} Q${cx-4},${my+4} ${cx+18},${my+2}" stroke="${ink}" stroke-width="2.2" fill="none" stroke-linecap="round"/>`;
+    out+=`<path d="M${cx+15},${my+3} q-1,8 0,12 a3,3 0 1 0 3,0 q1,-5 -1,-12" fill="none" stroke="${ink}" stroke-width="1.5" stroke-linejoin="round"/>`;
   }
   return out;
 }
