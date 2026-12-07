@@ -2496,12 +2496,25 @@ const ANIM_SRC = p => getDisplaySVG(p);
   }
   // every live tile is an inline SVG with its clock paused; one shared ticker steps them all at
   // TICK_FPS, so the motion stays smooth but leaves most of each second free for scrolling
-  const TICK_FPS = 15, ticking = new Set();
-  setInterval(() => {
+  // adaptive ticker on requestAnimationFrame: steps every live card up to 30 times a second, in sync with
+  // the screen's refresh; if page frames start taking too long it lowers the rate, and raises it again
+  // when there is room, so the page itself never stutters
+  const ticking = new Set();
+  let tickFps = 30, lastTick = 0, lastFrame = 0, ema = 16.7, adjustAt = 0, half = 0;
+  (function loop(now) {
+    requestAnimationFrame(loop);
+    if (lastFrame) ema = ema * 0.9 + Math.min(100, now - lastFrame) * 0.1;
+    lastFrame = now;
     if (scrolling || !ticking.size || document.hidden) return;
-    const t = performance.now() / 1000;
+    if (now > adjustAt) {
+      adjustAt = now + 500;
+      if (ema > 22 && tickFps > 12) tickFps -= 3; else if (ema < 18.5 && tickFps < 30) tickFps += 3;
+    }
+    if (now - lastTick < 1000 / tickFps - 3) return;
+    lastTick = now;
+    const t = now / 1000;
     for (const s of ticking) { if (!s.isConnected) { ticking.delete(s); continue; } try { s.setCurrentTime(t + (s._off || 0)); } catch (e) {} }
-  }, 1000 / TICK_FPS);
+  })(performance.now());
   function clearLive() { urls.clear(); ticking.clear(); }
   function refresh() {
     refreshTimer = 0;
