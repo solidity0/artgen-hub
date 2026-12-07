@@ -1459,8 +1459,11 @@ ${p.overlay || ''}
 <rect width="600" height="600" filter="url(#gr${uid})" opacity="0.22"/>
 </svg>`;
     const vv = (/<filter id="vv[^]*?<\/filter>/.exec(defs) || [''])[0];
-    const scene = `<g filter="url(#vv${uid})"><rect width="600" height="600" fill="${p.bgFill}"/>${sceneMotion(p.bgPattern, liveBg(p.bgOverlay, seed, index, bgHints), seed, index)}${ambientBg(0, 0, 600, 600, uid, seed, index)}</g>`;
-    return { char, scene: `<defs>${vv}</defs>` + scene, eyes: eyesLayer };
+    // colour lift baked into the colours (exact sRGB maths of the vv filter), so no filter runs per frame
+    const scene = vivid(`<rect width="600" height="600" fill="${p.bgFill}"/>${sceneMotion(p.bgPattern, liveBg(p.bgOverlay, seed, index, bgHints), seed, index)}${ambientBg(0, 0, 600, 600, uid, seed, index)}`);
+    // eyes get the same hand-wobble as the still art (same noise, in the same place)
+    const wb = (/<filter id="wb[^]*?<\/filter>/.exec(defs) || [''])[0];
+    return { char, scene, eyes: `<defs>${wb}</defs><g filter="url(#wb${uid})">` + vivid(`<g transform="translate(${slouch} 0)"><g transform="${headT}"><g transform="${faceT}">${eyes}</g></g></g>`) + '</g>' };
   }
   return `<svg width="600" height="600" viewBox="0 0 600 600" xmlns="http://www.w3.org/2000/svg">${defs}
 ${p.live ? `<g filter="url(#vv${uid})"><rect width="600" height="600" fill="${p.bgFill}"/>${sceneMotion(p.bgPattern, liveBg(p.bgOverlay, seed, index, bgHints), seed, index)}${ambientBg(0, 0, 600, 600, uid, seed, index)}`

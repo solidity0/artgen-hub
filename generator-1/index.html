@@ -1750,8 +1750,11 @@ ${p.overlay || ''}
 <rect width="600" height="600" filter="url(#gr${uid})" opacity="0.22"/>
 </svg>`;
     const vv = (/<filter id="vv[^]*?<\/filter>/.exec(defs) || [''])[0];
-    const scene = `<g filter="url(#vv${uid})"><rect width="600" height="600" fill="${p.bgFill}"/>${sceneMotion(p.bgPattern, liveBg(p.bgOverlay, seed, index, bgHints), seed, index)}${ambientBg(0, 0, 600, 600, uid, seed, index)}</g>`;
-    return { char, scene: `<defs>${vv}</defs>` + scene, eyes: eyesLayer };
+    // colour lift baked into the colours (exact sRGB maths of the vv filter), so no filter runs per frame
+    const scene = vivid(`<rect width="600" height="600" fill="${p.bgFill}"/>${sceneMotion(p.bgPattern, liveBg(p.bgOverlay, seed, index, bgHints), seed, index)}${ambientBg(0, 0, 600, 600, uid, seed, index)}`);
+    // eyes get the same hand-wobble as the still art (same noise, in the same place)
+    const wb = (/<filter id="wb[^]*?<\/filter>/.exec(defs) || [''])[0];
+    return { char, scene, eyes: `<defs>${wb}</defs><g filter="url(#wb${uid})">` + vivid(`<g transform="translate(${slouch} 0)"><g transform="${headT}"><g transform="${faceT}">${eyes}</g></g></g>`) + '</g>' };
   }
   return `<svg width="600" height="600" viewBox="0 0 600 600" xmlns="http://www.w3.org/2000/svg">${defs}
 ${p.live ? `<g filter="url(#vv${uid})"><rect width="600" height="600" fill="${p.bgFill}"/>${sceneMotion(p.bgPattern, liveBg(p.bgOverlay, seed, index, bgHints), seed, index)}${ambientBg(0, 0, 600, 600, uid, seed, index)}`
@@ -3049,23 +3052,37 @@ body.grid-scrolling .tile .art .live { display: none; }
 const ANIM_SRC = p => p.svg;
 // Gen 1 tiles: rasterise the still base once and layer only the moving parts on top, so the costly
 // print texture is never redrawn per frame
-const _tileBase = new WeakMap();
+// Gen 1 live art: the character (with its costly print texture) is rasterised once on a transparent
+// background; the scene behind it and the eyes on top stay live. Used by gallery tiles (480px) and the
+// viewer (1200px, sharp on phone screens).
+const _charPng = new Map();
+async function charPng(parts, px) {
+  const key = parts.char.length + ':' + px + ':' + parts.char.slice(-120);
+  let png = _charPng.get(key);
+  if (png) return png;
+  png = await new Promise((res, rej) => {
+    const u = URL.createObjectURL(new Blob([parts.char], { type: 'image/svg+xml' }));
+    const img = new Image();
+    img.onload = () => { const c = document.createElement('canvas'); c.width = c.height = px; c.getContext('2d').drawImage(img, 0, 0, px, px); URL.revokeObjectURL(u); res(c.toDataURL('image/png')); };
+    img.onerror = (e) => { URL.revokeObjectURL(u); rej(e); };
+    img.src = u;
+  });
+  _charPng.set(key, png);
+  if (_charPng.size > 120) _charPng.delete(_charPng.keys().next().value);
+  return png;
+}
+function liveComposite(parts, png) {
+  return `<svg width="600" height="600" viewBox="0 0 600 600" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">${parts.scene}<image href="${png}" xlink:href="${png}" x="0" y="0" width="600" height="600"/>${parts.eyes}</svg>`;
+}
 const ANIM_TILE = async p => {
   const parts = p.liveParts;
   if (!parts) return ANIM_SRC(p);
-  let png = _tileBase.get(parts);
-  if (!png) {
-    // transparent raster of the character layer
-    png = await new Promise((res, rej) => {
-      const u = URL.createObjectURL(new Blob([parts.char], { type: 'image/svg+xml' }));
-      const img = new Image();
-      img.onload = () => { const c = document.createElement('canvas'); c.width = c.height = 480; c.getContext("2d").drawImage(img, 0, 0, 480, 480); URL.revokeObjectURL(u); res(c.toDataURL('image/png')); };
-      img.onerror = (e) => { URL.revokeObjectURL(u); rej(e); };
-      img.src = u;
-    });
-    _tileBase.set(parts, png);
-  }
-  return `<svg width="600" height="600" viewBox="0 0 600 600" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">${parts.scene}<image href="${png}" xlink:href="${png}" x="0" y="0" width="600" height="600"/>${parts.eyes}</svg>`;
+  return liveComposite(parts, await charPng(parts, 480));
+};
+// viewer with animate on: the same light composite, sharper
+const ANIM_VIEW = async p => {
+  const parts = p.liveParts;
+  return parts ? liveComposite(parts, await charPng(parts, 1200)) : null;
 };
 /* live gallery: with "animate" on, the tiles on screen play the animated pieces (characters and
    backgrounds). Scrolling stays smooth: while you scroll, tiles show the fast cached bitmaps and the
@@ -3166,6 +3183,16 @@ const ANIM_TILE = async p => {
   VG.reset = function (n) { clearLive(); return reset.call(VG, n); };
   const tg = document.getElementById('animate-toggle');
   if (tg) tg.addEventListener('click', () => setTimeout(() => { clearLive(); refresh(); }, 0));
+  // viewer: generators with a light live composite (ANIM_VIEW) show it instead of the full animated SVG
+  if (typeof ANIM_VIEW === 'function' && typeof openLightbox === 'function') {
+    const baseOpen = openLightbox;
+    openLightbox = function (idx) {
+      baseOpen(idx);
+      if (!currentAnimate) return;
+      const p = currentPieces[idx];
+      ANIM_VIEW(p).then(svg => { if (svg && lbIdx === idx) { const prev = document.getElementById('lb-preview'); prev.innerHTML = svg; } }).catch(() => {});
+    };
+  }
 })();
 </script>
 </body>
