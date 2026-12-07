@@ -903,16 +903,6 @@ function clothingMarkup(style,cx,cy,headRy,ink,eyeHex,rng,bgHex) {
   if(baseStyle==='none') {
     out+=`<path d="${rl(cx-14,neckY,cx-14,neckY+28,rng,1)}" stroke="${ink}" stroke-width="2" fill="none"/>`;
     out+=`<path d="${rl(cx+14,neckY,cx+14,neckY+28,rng,1)}" stroke="${ink}" stroke-width="2" fill="none"/>`;
-    // bare torso (v3.3): it used to be an empty silhouette. Ink in some anatomy instead —
-    // collarbones, a sternum notch, chest curves and loose hatching on the shadow side.
-    const sy=neckY+26, j=()=> (rng()-0.5)*4;
-    out+=`<path d="M${cx-9},${sy+12+j()} Q${cx-28},${sy+8+j()} ${cx-52+j()},${sy+20+j()}" stroke="${ink}" stroke-width="1.8" fill="none" stroke-linecap="round" opacity="0.85"/>`;
-    out+=`<path d="M${cx+9},${sy+12+j()} Q${cx+28},${sy+8+j()} ${cx+52+j()},${sy+20+j()}" stroke="${ink}" stroke-width="1.8" fill="none" stroke-linecap="round" opacity="0.85"/>`;
-    out+=`<path d="M${cx-5},${sy+16} Q${cx},${sy+22} ${cx+5},${sy+16}" stroke="${ink}" stroke-width="1.4" fill="none" opacity="0.7"/>`;
-    out+=`<path d="M${cx-48+j()},${sy+58+j()} Q${cx-26},${sy+76+j()} ${cx-5},${sy+64+j()}" stroke="${ink}" stroke-width="1.6" fill="none" stroke-linecap="round" opacity="0.6"/>`;
-    out+=`<path d="M${cx+48+j()},${sy+58+j()} Q${cx+26},${sy+76+j()} ${cx+5},${sy+64+j()}" stroke="${ink}" stroke-width="1.6" fill="none" stroke-linecap="round" opacity="0.6"/>`;
-    out+=`<path d="${rl(cx,sy+34,cx+1,sy+92,rng,1)}" stroke="${ink}" stroke-width="1.1" fill="none" opacity="0.4"/>`;
-    for(let i=0;i<9;i++){ const x=cx+36+i*5+j(), y=sy+44+i*3+j(); out+=`<path d="M${x.toFixed(1)},${y.toFixed(1)} l${(-9+j()).toFixed(1)},${(26+j()*2).toFixed(1)}" stroke="${ink}" stroke-width="1" fill="none" opacity="0.32"/>`; }
     return out;
   }
   // neck always
@@ -1384,7 +1374,7 @@ function renderFromTraits(picks, index, seed, opts) {
     svg+=`<path d="${roughPath(!sl ? [[cx-Wb,bot],[cx-Wb,sy+r],[cx-Wb+r*0.3,sy+r*0.3],[cx-Wb+r,sy],[cx+Wb-r,sy],[cx+Wb-r*0.3,sy+r*0.3],[cx+Wb,sy+r],[cx+Wb,bot]] : [[cx-Wb,bot],[cx-Wb,sy+sl+r],[cx-Wb+r*0.3,sy+sl+r*0.25],[cx-Wb+r,sy+sl*0.75],[cx-ti,sy],[cx+ti,sy],[cx+Wb-r,sy+sl*0.75],[cx+Wb-r*0.3,sy+sl+r*0.25],[cx+Wb,sy+sl+r],[cx+Wb,bot]],mulberry32((seed??0)*100003+index+55),jit*0.6)}" fill="none" stroke="${ink}" stroke-width="${sw}" stroke-linejoin="round" opacity="0.9"/>`;
   }
   // loose ink hatching on the body's shadow side (every outfit), so clothed bodies aren't flat blanks
-  if (!/^none/.test(clothing.id)) { const g = mulberry32((seed??0)*100003+index+171), bx0 = cx + 30, by0 = cy + bodyRy + 70;
+  { const g = mulberry32((seed??0)*100003+index+171), bx0 = cx + 30, by0 = cy + bodyRy + 70;
     let hd = ''; for (let i = 0; i < 8; i++) { const x = bx0 + i * 6 + (g()-0.5)*4, y = by0 + i * 4 + (g()-0.5)*4; hd += `M${x.toFixed(1)},${y.toFixed(1)} l${(-10+(g()-0.5)*3).toFixed(1)},${(30+(g()-0.5)*8).toFixed(1)} `; }
     svg += `<path d="${hd}" stroke="${ink}" stroke-width="1" fill="none" opacity="0.28" clip-path="url(#cl${sid})"/>`; }
   // clothing linework was drawn for the old, wider shoulders: narrow it by the same ratio so it stays on the body
