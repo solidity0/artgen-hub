@@ -549,6 +549,19 @@ function liveBg(m, seed, index, hints) {
   if (hints.flash) m = `<g opacity="0.08"><animate attributeName="opacity" values="0.08;0.08;1;0.25;1;0.08;0.08" keyTimes="0;0.55;0.57;0.6;0.63;0.72;1" dur="${t(4 + r() * 3)}s" repeatCount="indefinite"/>${m}</g>`;
   return m;
 }
+// scene motion helpers (animate on): kinds can be combined, e.g. 'drift sweep'
+function sceneWrap(m, kinds, seed, index, W, H, X, Y) {
+  W = W || 600; H = H || 600; X = X || 0; Y = Y || 0;
+  const r = mulberry32((((seed ?? 0) * 4093) + (index | 0) * 151 + 29) >>> 0), t = (v) => v.toFixed(2);
+  const has = (k) => (' ' + kinds + ' ').indexOf(' ' + k + ' ') >= 0;
+  let out = m;
+  if (has('drift')) out = `<g><animateTransform attributeName="transform" type="translate" values="0 0;${t(W * 0.014)} ${t(-H * 0.008)};${t(-W * 0.01)} ${t(H * 0.006)};0 0" dur="${t(16 + r() * 8)}s" begin="-${t(r() * 10)}s" repeatCount="indefinite"/>${out}</g>`;
+  if (has('breathe')) out = `<g opacity="1"><animate attributeName="opacity" values="1;0.72;1" dur="${t(3.5 + r() * 2.5)}s" begin="-${t(r() * 3)}s" repeatCount="indefinite"/>${out}</g>`;
+  if (has('jitter')) out = `<g><animateTransform attributeName="transform" type="translate" values="0 0;${t(W * 0.005)} ${t(-H * 0.003)};${t(-W * 0.004)} ${t(H * 0.002)};${t(W * 0.002)} ${t(H * 0.005)};0 0" dur="0.7s" calcMode="discrete" repeatCount="indefinite"/>${out}</g>`;
+  if (has('sweep')) out += `<rect x="${X}" y="${Y}" width="${W}" height="${t(H * 0.06)}" fill="#ffffff" opacity="0.07"><animateTransform attributeName="transform" type="translate" values="0 ${t(-H * 0.08)};0 ${t(H * 1.02)}" dur="${t(4 + r() * 3)}s" begin="-${t(r() * 4)}s" repeatCount="indefinite"/></rect>`;
+  if (has('rise')) for (let i = 0; i < 6; i++) { const x = X + r() * W, d = 5 + r() * 5, b = r() * 8; out += `<circle cx="${t(x)}" cy="${t(Y + H * 0.92)}" r="${t(W * (0.004 + r() * 0.006))}" fill="none" stroke="#e8f0ec" stroke-width="${t(W * 0.0025)}" opacity="0"><animate attributeName="opacity" values="0;0.6;0" dur="${t(d)}s" begin="-${t(b)}s" repeatCount="indefinite"/><animateTransform attributeName="transform" type="translate" values="0 0;${t((r() - 0.5) * W * 0.04)} ${t(-H * 0.35)}" dur="${t(d)}s" begin="-${t(b)}s" repeatCount="indefinite"/></circle>`; }
+  return out;
+}
 function ambientBg(x, y, w, h, uid, seed, index) {
   const r = mulberry32((((seed ?? 0) * 9907) + (index | 0) * 211 + 3) >>> 0);
   const id = 'amb' + String(uid).replace(/\W/g, '');
@@ -595,7 +608,7 @@ function ambientBg(x, y, w, h, uid, seed, index) {
       `<clipPath id="hc${uid}"><path d="${headD}"/></clipPath></defs>`;
 
     { const bgm = backgroundMarkup(rng, t.background, bgBase, ink, uid);
-      svg += animate ? liveBg(bgm, piece.seed, piece.index) + ambientBg(0, 0, WIDTH, HEIGHT, uid + '_' + piece.index, piece.seed, piece.index) : bgm; }
+      svg += animate ? sceneWrap(liveBg(bgm, piece.seed, piece.index), ({ static: 'jitter', void: 'breathe drift', blood: 'drift', fog: 'drift', smoke: 'drift rise', hatch: 'drift', paper: 'drift' })[t.background] || 'drift', piece.seed, piece.index, WIDTH, HEIGHT) + ambientBg(0, 0, WIDTH, HEIGHT, uid + '_' + piece.index, piece.seed, piece.index) : bgm; }
 
     const headStart = svg.length;
     svg += `<g transform="translate(${HX},${HY}) scale(${HEAD_SCALE}) rotate(${f(tilt)}) translate(${-HX},${-HY})">`;
