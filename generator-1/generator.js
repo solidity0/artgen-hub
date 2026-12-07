@@ -1279,7 +1279,7 @@ function composeDrifter(p, seed, index) {
   const uid = 'd' + (seed ?? 0) + '_' + index;
   const tilt = ((r() - 0.5) * 9).toFixed(2);              // head cocked left / right
   const headScale = (0.94 + r() * 0.14).toFixed(3);          // small-headed to big-headed
-  const bodyScaleX = (p.wide ? 1.42 + r() * 0.14 : 0.86 + r() * 0.26).toFixed(3); // lanky to stocky; 'wide' build is a broad bell
+  const bodyScaleX = (p.wide ? 1.18 + r() * 0.08 : 0.86 + r() * 0.26).toFixed(3); // lanky to stocky; 'wide' build is a broad bell
   const slouch = ((r() - 0.5) * (p.wide ? 6 : 18)).toFixed(1);              // body drifts off-centre a little
   const faceScale = 1.1;                                    // eyes + mouth drawn bigger; anchored at the mouth line so the mouth never slides toward the chin
   const INKS = ['#ff48b0', '#0078bf', '#00a95c', '#ff6c2f', '#765ba7', '#ffb511'];
