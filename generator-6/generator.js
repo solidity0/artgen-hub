@@ -1218,7 +1218,7 @@ function sceneWrap(m, kinds, seed, index, W, H, X, Y) {
 function ambientBg(x, y, w, h, uid, seed, index) {
   const r = mulberry32((((seed ?? 0) * 9907) + (index | 0) * 211 + 3) >>> 0);
   const id = 'amb' + String(uid).replace(/\W/g, '');
-  let s = `<defs><radialGradient id="${id}"><stop offset="0" stop-color="#ffffff" stop-opacity="0.13"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/></radialGradient></defs>`;
+  let s = `<defs><radialGradient id="${id}"><stop offset="0" stop-color="#ffffff" stop-opacity="0.06"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/></radialGradient></defs>`;
   s += `<ellipse cx="${(x + w * 0.28).toFixed(1)}" cy="${(y + h * 0.3).toFixed(1)}" rx="${(w * 0.42).toFixed(1)}" ry="${(h * 0.34).toFixed(1)}" fill="url(#${id})">`
     + `<animateTransform attributeName="transform" type="translate" values="0 0;${(w * 0.42).toFixed(1)} ${(h * 0.12).toFixed(1)};0 0" dur="${(16 + r() * 8).toFixed(1)}s" repeatCount="indefinite"/></ellipse>`;
   for (let i = 0; i < 9; i++) {
