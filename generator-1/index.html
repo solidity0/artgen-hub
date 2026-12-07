@@ -388,7 +388,18 @@ const TRAITS = {
     { id: 'hoodie',     weight: 20, rarity: 'uncommon' },
     { id: 'tattered',   weight: 14, rarity: 'rare' },
     { id: 'armored',    weight: 16, rarity: 'rare' },
-    { id: 'exosuit',    weight: 14, rarity: 'rare' }
+    { id: 'exosuit',    weight: 14, rarity: 'rare' },
+    // v10 jackets, added alongside the classic bodies above. The classic body is rolled exactly as before;
+    // dressBody() then puts ~35% of pieces into a jacket on its own seeded stream (other pieces unchanged)
+    { id: 'field_jacket', weight: 30, rarity: 'common', jacket: true },
+    { id: 'bomber',       weight: 16, rarity: 'common', jacket: true },
+    { id: 'puffer',       weight: 14, rarity: 'common', jacket: true },
+    { id: 'zip_hoodie',   weight: 12, rarity: 'uncommon', jacket: true },
+    { id: 'utility_vest', weight: 12, rarity: 'uncommon', jacket: true },
+    { id: 'kimono',       weight: 8,  rarity: 'uncommon', jacket: true },
+    { id: 'poncho',       weight: 6,  rarity: 'rare', jacket: true },
+    { id: 'armor',        weight: 6,  rarity: 'rare', jacket: true },
+    { id: 'spacesuit',    weight: 5,  rarity: 'rare', jacket: true }
   ],
   bodyColor: [
     { id: 'bone',      hex: '#ece0d8', weight: 26, rarity: 'common' },
@@ -519,6 +530,11 @@ const TIER_FALLBACK = {
 // The body is still rolled exactly as before; then, on its own seeded stream, about 1 in 5 plain-bodied
 // pieces is swapped to one of them. Pieces that aren't swapped are unchanged, and no other trait moves.
 const FEATURE_BODIES = ['tattered', 'armored', 'exosuit'];
+function dressBody(body, seed, index, tier) {
+  const r = mulberry32(((seed ?? 0) * 100003 + (index | 0) * 7 + 517) >>> 0);
+  if (r() >= 0.35) return body;
+  return pickByRarity(r, TRAITS.body.filter(b => b.jacket), tier);
+}
 function featureBody(body, seed, index) {
   if (!body || FEATURE_BODIES.includes(body.id)) return body;
   const r = mulberry32(((seed ?? 0) * 100003 + (index | 0) * 7 + 911) >>> 0);
@@ -696,6 +712,142 @@ function bodyEdgeX(y) {
 }
 
 // ---------- body shape paths (skin/garment) ----------
+// ---------- v10 outfits: illustrated jackets instead of plain bell bodies ----------
+// Broad-shouldered torso cropped at the bottom of the frame, a dark neck, and per-outfit
+// detail (zips, quilting, pockets, straps, plates) in one ink colour. The body trait keeps its
+// 8 roll slots (same weights) so existing seeds keep every other trait.
+const OUT_INK = '#17120f';
+function outfitMarkup(id, hex) {
+  const dk = shade(hex, -28), dk2 = shade(hex, -45), lt = shade(hex, 22), lt2 = shade(hex, 40);
+  const lightCloth = luma(hex) > 150;
+  const line = (d, w = 2.4, op = 1, col = OUT_INK) => `<path d="${d}" fill="none" stroke="${col}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" opacity="${op}"/>`;
+  const fill = (d, c, op = 1, stroke = true) => `<path d="${d}" fill="${c}" opacity="${op}"${stroke ? ` stroke="${OUT_INK}" stroke-width="2.4" stroke-linejoin="round"` : ''}/>`;
+  const neck = `<path d="M 284 300 L 316 300 L 318 378 L 282 378 Z" fill="#0d0b0c"/>`;
+  // standard jacket silhouette + soft form shading (light from the upper left)
+  const S = 'M 112 600 L 118 500 Q 124 420 194 398 L 262 376 Q 300 392 338 376 L 406 398 Q 476 420 482 500 L 488 600 Z';
+  const shadeR = `<path d="M 360 388 L 406 398 Q 476 420 482 500 L 488 600 L 380 600 Q 392 500 360 388 Z" fill="${dk}" opacity="0.55"/>`;
+  const shadeL = `<path d="M 150 420 Q 196 398 232 392 Q 200 430 196 480 Q 170 470 150 420 Z" fill="${lt}" opacity="0.5"/>`;
+  const arms = line('M 186 404 Q 170 480 176 600', 2.2, 0.8) + line('M 414 404 Q 430 480 424 600', 2.2, 0.8);
+  const folds = line('M 150 520 Q 160 540 156 566', 1.6, 0.45) + line('M 446 512 Q 438 540 444 570', 1.6, 0.45) + line('M 214 560 Q 226 576 222 596', 1.4, 0.4);
+  const body = (c = hex) => fill(S, c) + shadeR + shadeL;
+  const zip = (x = 300, y0 = 392) => line(`M ${x} ${y0} L ${x} 600`, 3.2) + line(`M ${x - 3} ${y0 + 6} L ${x - 3} 600`, 1, 0.5, lt2) +
+    `<rect x="${x - 4}" y="${y0 + 22}" width="8" height="15" rx="2" fill="#c9b27a" stroke="${OUT_INK}" stroke-width="1.6"/>`;
+  const patch = (x, y, w, h, c, extra = '') => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="3" fill="${c}" stroke="${OUT_INK}" stroke-width="2"/>${extra}`;
+  const pocket = (x, y, w, h) => patch(x, y, w, h, dk) + line(`M ${x} ${y + 12} L ${x + w} ${y + 12}`, 2) + `<circle cx="${x + w / 2}" cy="${y + 6}" r="2.4" fill="#c9b27a" stroke="${OUT_INK}" stroke-width="1.2"/>`;
+  let s = '';
+  switch (id) {
+    case 'field_jacket': { // the reference look: raglan seams, stitched chest yoke, flap pockets, zip
+      s += body() + folds;
+      s += line('M 262 378 Q 222 420 176 470', 2.2, 0.85) + line('M 338 378 Q 378 420 424 470', 2.2, 0.85);
+      s += line('M 176 470 Q 166 530 170 600', 2, 0.6) + line('M 424 470 Q 434 530 430 600', 2, 0.6);
+      s += fill('M 212 430 Q 300 448 388 430 L 392 462 Q 300 480 208 462 Z', dk);
+      for (const y of [440, 452]) s += line(`M 214 ${y} Q 300 ${y + 18} 386 ${y}`, 1.1, 0.7, lt2);
+      s += pocket(222, 476, 52, 46) + pocket(326, 476, 52, 46);
+      s += line('M 228 486 L 268 486 M 332 486 L 372 486', 1, 0.6, lt2);
+      s += zip(300, 396);
+      s += fill('M 256 372 Q 300 398 344 372 L 350 388 Q 300 414 250 388 Z', dk2);
+      s += `<rect x="128" y="488" width="30" height="22" rx="3" fill="${dk2}" stroke="${OUT_INK}" stroke-width="2"/>` + `<rect x="442" y="488" width="30" height="22" rx="3" fill="${dk2}" stroke="${OUT_INK}" stroke-width="2"/>`;
+      s += line('M 140 540 Q 150 552 146 570 M 452 536 Q 444 552 450 572 M 250 560 Q 262 574 256 592 M 350 562 Q 340 576 346 594', 1.5, 0.45);
+      break;
+    }
+    case 'bomber': { // ribbed collar, centre zip, chest patches, sleeve pocket
+      s += body() + arms + folds;
+      s += fill('M 246 380 Q 300 412 354 380 L 362 396 Q 300 430 238 396 Z', dk2);
+      for (let i = 0; i < 9; i++) { const x = 252 + i * 12; s += line(`M ${x} ${388 + Math.abs(i - 4) * -1.5 + 6} L ${x + 2} ${398 + (4 - Math.abs(i - 4)) * 2.2}`, 1.2, 0.55, lt); }
+      s += zip(300, 404);
+      s += patch(222, 440, 46, 30, '#c9b27a', `<circle cx="245" cy="455" r="8" fill="none" stroke="${OUT_INK}" stroke-width="1.8"/><path d="M 241 455 L 249 455 M 245 451 L 245 459" stroke="${OUT_INK}" stroke-width="1.6"/>`);
+      s += patch(334, 446, 40, 18, '#b23a2c') + line('M 340 455 L 368 455', 1.4, 0.8, '#f2e6cf');
+      s += pocket(132, 470, 34, 40);
+      s += line('M 120 588 L 220 588 M 380 588 L 480 588', 3, 0.7);
+      break;
+    }
+    case 'puffer': { // quilted bands with a tall padded collar
+      s += body() + arms;
+      for (const y of [430, 470, 512, 556]) {
+        s += line(`M 122 ${y + 8} Q 300 ${y - 10} 478 ${y + 8}`, 2.4);
+        s += `<path d="M 126 ${y + 4} Q 300 ${y - 14} 474 ${y + 4}" fill="none" stroke="${lt2}" stroke-width="5" opacity="0.35"/>`;
+        s += `<path d="M 128 ${y + 14} Q 300 ${y - 4} 472 ${y + 14}" fill="none" stroke="${dk2}" stroke-width="4" opacity="0.35"/>`;
+      }
+      s += fill('M 248 372 Q 300 352 352 372 L 356 404 Q 300 420 244 404 Z', lt) + line('M 256 384 Q 300 372 344 384', 1.6, 0.6);
+      s += zip(300, 404);
+      s += fill('M 344 434 L 372 432 L 372 462 L 344 464 Z', '#f2e6cf') + line('M 350 446 L 366 445', 1.4);
+      break;
+    }
+    case 'zip_hoodie': { // hood bunched behind the neck, drawstrings, kangaroo pocket
+      s += body() + arms + folds;
+      s += fill('M 214 392 Q 300 330 386 392 Q 352 424 300 426 Q 248 424 214 392 Z', dk);
+      s += fill('M 248 386 Q 300 360 352 386 Q 330 404 300 406 Q 270 404 248 386 Z', '#0d0b0c', 1, false);
+      for (const x of [284, 316]) s += line(`M ${x} 404 Q ${x + (x < 300 ? -3 : 3)} 450 ${x} 490`, 2.6, 1, lt2) + `<rect x="${x - 3}" y="488" width="6" height="12" rx="2" fill="${lt2}" stroke="${OUT_INK}" stroke-width="1.5"/>`;
+      s += fill('M 222 540 L 378 540 L 398 600 L 202 600 Z', dk) + line('M 222 540 Q 212 568 202 600 M 378 540 Q 388 568 398 600', 1.6, 0.5);
+      s += `<circle cx="352" cy="466" r="11" fill="none" stroke="${lt2}" stroke-width="3"/><circle cx="352" cy="466" r="4" fill="${lt2}"/>`;
+      break;
+    }
+    case 'kimono': { // crossed lapels in a contrast band, wave hem, crest
+      const band = lightCloth ? '#1f2a44' : '#efe6d2';
+      s += body() + arms;
+      s += fill('M 262 376 L 290 380 L 352 600 L 318 600 Z', band) + fill('M 338 376 L 310 380 L 262 520 L 284 540 Z', band);
+      s += line('M 300 382 L 270 466', 1.4, 0.5);
+      for (let r = 0; r < 2; r++) for (let i = 0; i < 6; i++) {
+        const cx = 140 + i * 30 + (r ? 15 : 0), cy = 566 + r * 18;
+        s += `<path d="M ${cx - 14} ${cy} A 14 14 0 0 1 ${cx + 14} ${cy}" fill="none" stroke="${band}" stroke-width="2.4" opacity="0.85"/>`;
+      }
+      s += `<circle cx="396" cy="470" r="15" fill="none" stroke="${band}" stroke-width="3"/><circle cx="396" cy="470" r="7" fill="none" stroke="${band}" stroke-width="2.4"/>`;
+      break;
+    }
+    case 'utility_vest': { // field jacket under a tactical vest with pockets and webbing
+      s += body(dk) + arms + folds;
+      const V = 'M 196 400 L 262 380 L 300 470 L 338 380 L 404 400 L 412 600 L 188 600 Z';
+      s += fill(V, hex) + `<path d="M 340 392 L 404 400 L 412 600 L 360 600 Q 372 480 340 392 Z" fill="${dk}" opacity="0.5"/>`;
+      s += line('M 300 470 L 300 600', 2.6);
+      s += pocket(214, 470, 46, 52) + pocket(340, 470, 46, 52) + pocket(232, 540, 38, 44) + pocket(330, 540, 38, 44);
+      s += line('M 206 448 L 268 452 M 332 452 L 394 448', 3, 0.85);
+      s += patch(352, 420, 34, 14, '#e8742a');
+      s += `<rect x="128" y="456" width="40" height="26" rx="3" fill="${dk2}" stroke="${OUT_INK}" stroke-width="2"/>` + line('M 134 464 L 162 464 M 134 472 L 156 472', 1.4, 0.7, lt);
+      break;
+    }
+    case 'poncho': { // wide woven cloak with a diamond band, fringe and a rolled scarf
+      const P = 'M 92 600 Q 120 470 214 404 L 262 382 Q 300 396 338 382 L 386 404 Q 480 470 508 600 Z';
+      const acc = lightCloth ? '#7a2e1f' : '#e7c27a';
+      s += fill(P, hex) + `<path d="M 360 392 L 386 404 Q 480 470 508 600 L 400 600 Q 400 480 360 392 Z" fill="${dk}" opacity="0.5"/>`;
+      s += line('M 104 520 Q 300 488 496 520', 3.2) + line('M 98 556 Q 300 524 502 556', 3.2);
+      for (let i = 0; i < 12; i++) { const x = 116 + i * 33, y = 538 - Math.sin((i / 11) * Math.PI) * 16; s += `<path d="M ${x} ${y - 12} L ${x + 11} ${y} L ${x} ${y + 12} L ${x - 11} ${y} Z" fill="${acc}" stroke="${OUT_INK}" stroke-width="1.6"/>`; }
+      for (let i = 0; i < 24; i++) { const x = 120 + i * 15, y = 466 - Math.sin(((x - 100) / 400) * Math.PI) * 30; s += line(`M ${x} ${y} l ${(i % 2 ? 2 : -2)} 10`, 1.4, 0.5); }
+      s += fill('M 226 380 Q 300 352 374 380 Q 388 406 360 418 Q 300 434 240 418 Q 212 406 226 380 Z', acc) + line('M 236 398 Q 300 384 364 398', 1.8, 0.7) + fill('M 344 410 L 372 412 L 364 470 L 346 466 Z', acc);
+      break;
+    }
+    case 'armor': { // segmented chest plate, layered pauldrons, glowing core seam
+      s += body(dk2);
+      s += fill('M 220 396 L 300 410 L 380 396 L 396 500 Q 300 540 204 500 Z', hex) + `<path d="M 300 410 L 380 396 L 396 500 Q 350 524 300 528 Z" fill="${dk}" opacity="0.55"/>`;
+      s += line('M 300 412 L 300 526', 2) + line('M 214 450 Q 300 470 386 450', 2, 0.8) + `<rect x="282" y="472" width="36" height="12" rx="6" fill="#63e6d8" stroke="${OUT_INK}" stroke-width="2"/><rect x="288" y="475" width="14" height="4" rx="2" fill="#e8fffb" opacity="0.8"/>`;
+      // layered dome pauldrons on each shoulder
+      for (const sx of [168, 432]) for (let k = 2; k >= 0; k--) {
+        const w = 58 - k * 9, y = 432 + k * 22, h = 30 - k * 4;
+        s += fill(`M ${sx - w} ${y} A ${w} ${h} 0 0 1 ${sx + w} ${y} Q ${sx} ${y - 8} ${sx - w} ${y} Z`, k === 1 ? hex : lt);
+        s += line(`M ${sx - w + 10} ${y - 4} A ${w - 10} ${h - 8} 0 0 1 ${sx + w - 10} ${y - 4}`, 1.4, 0.4, lt2);
+      }
+      for (const [x, y] of [[232, 420], [368, 420], [222, 488], [378, 488]]) s += `<circle cx="${x}" cy="${y}" r="3.2" fill="#c9b27a" stroke="${OUT_INK}" stroke-width="1.2"/>`;
+      s += fill('M 210 540 L 390 540 L 396 600 L 204 600 Z', dk) + line('M 250 540 L 248 600 M 300 540 L 300 600 M 350 540 L 352 600', 1.8, 0.7);
+      break;
+    }
+    case 'spacesuit': { // off-white suit tinted by the colour, neck ring, chest unit, hoses, patch
+      const suit = shade(hex, 70), suitDk = shade(hex, 40);
+      s += fill(S, suit) + `<path d="M 360 388 L 406 398 Q 476 420 482 500 L 488 600 L 380 600 Q 392 500 360 388 Z" fill="${suitDk}" opacity="0.45"/>` + arms + folds;
+      s += `<ellipse cx="300" cy="386" rx="66" ry="18" fill="#9aa0a6" stroke="${OUT_INK}" stroke-width="2.4"/><ellipse cx="300" cy="382" rx="48" ry="10" fill="#0d0b0c"/>`;
+      s += line('M 248 396 L 248 404 M 352 396 L 352 404', 2);
+      s += patch(254, 448, 92, 64, '#d8d2c4') + patch(266, 460, 30, 18, '#2b2b2e') + `<circle cx="316" cy="468" r="6" fill="#e8742a" stroke="${OUT_INK}" stroke-width="1.6"/><circle cx="334" cy="468" r="6" fill="#63e6d8" stroke="${OUT_INK}" stroke-width="1.6"/>` + line('M 266 496 L 334 496', 2, 0.7);
+      s += line('M 254 480 Q 214 500 220 556', 5, 1, '#9aa0a6') + line('M 346 480 Q 386 500 380 556', 5, 1, '#9aa0a6') + line('M 254 480 Q 214 500 220 556 M 346 480 Q 386 500 380 556', 1.2, 0.8);
+      s += patch(138, 440, 36, 24, hex) + line('M 138 452 L 174 452', 1.4, 0.8, '#f2e6cf');
+      s += patch(412, 446, 40, 40, hex, `<circle cx="432" cy="466" r="10" fill="none" stroke="#f2e6cf" stroke-width="2.2"/>`);
+      break;
+    }
+    default:
+      s += body() + arms;
+  }
+  return neck + s;
+}
+
+const OUTFITS = new Set(['field_jacket','bomber','puffer','zip_hoodie','kimono','utility_vest','poncho','armor','spacesuit']);
+
 function bodyMarkup(bodyId, colorHex, bgFill) {
   // Outline only when bodyColor is genuinely too close to the chosen
   // background (e.g. bone #ece0d8 vs cream background #e8e3d3 — distance 7,
@@ -712,6 +864,8 @@ function bodyMarkup(bodyId, colorHex, bgFill) {
   const lowContrast = dist < 40;
   const baseHex = dist < 15 ? (luma(colorHex) > 128 ? shade(colorHex, -55) : shade(colorHex, 55)) : colorHex;
   const strokeAttr = lowContrast ? ` stroke="${luma(baseHex) > 128 ? shade(baseHex, -40) : shade(baseHex, 40)}" stroke-width="2"` : '';
+  // jackets keep the normal head size: the jacket is lifted so its collar meets the chin (bottom edge stays put)
+  if (OUTFITS.has(bodyId)) return '<g transform="translate(0 600) scale(1 1.107) translate(0 -600)">' + outfitMarkup(bodyId, baseHex) + '</g>';
   switch (bodyId) {
     case 'suit':
       return `<rect x="284" y="315" width="32" height="35" fill="#0a0a0a"/><path d="M 282 335 L 282 360 Q 200 365 195 580 L 405 580 Q 400 365 318 360 L 318 335 Z" fill="${baseHex}"${strokeAttr}/>`;
@@ -1603,7 +1757,7 @@ function generatePiece(index, seed, tier, opts) {
     const altPool = TRAITS.background.filter(b => !ONE_OF_ONE_EXCLUDED_BACKGROUNDS.includes(b.id));
     background = pickByRarity(rng, altPool, t);
   }
-  const body       = featureBody(pickByRarity(rng, TRAITS.body, t), seed, index);
+  const body       = dressBody(featureBody(pickByRarity(rng, TRAITS.body.filter(b => !b.jacket), t), seed, index), seed, index, t);
   const bodyColor  = pickByRarity(rng, TRAITS.bodyColor, t);
   const size       = pickByRarity(rng, TRAITS.size, t);
   const headShape  = pickByRarity(rng, TRAITS.headShape, t);
@@ -1709,7 +1863,7 @@ function characterName(index, seed) {
 const api = { characterName,
   generatePiece, generateBatch, TRAITS, TIER_FALLBACK,
   mulberry32, weightedPick, pickByRarity, shade,
-  featureBody, bodyMarkup, headMarkup, eyesMarkup, mouthMarkup, backgroundOverlay, accessoryMarkup, composeDrifter,
+  featureBody, dressBody, bodyMarkup, headMarkup, eyesMarkup, mouthMarkup, backgroundOverlay, accessoryMarkup, composeDrifter,
   BLACK_HEAD_COLORS, BLACK_BODY_COLORS, DARK_BACKGROUNDS_FOR_BLACK_COMBO
 };
 if (typeof module !== 'undefined' && module.exports) {
@@ -1780,9 +1934,9 @@ function oneOfOneComboSpaceSize() {
   return total;
 }
 
-function pickTrait(rng, key, tierOverride) {
+function pickTrait(rng, key, tierOverride, poolOverride) {
   const selected = locks[key];
-  const pool = TRAITS[key];
+  const pool = poolOverride || TRAITS[key];
   if (selected && selected.length) {
     const subset = pool.filter(p => selected.includes(p.id));
     if (subset.length) return weightedPick(rng, subset);
@@ -1832,7 +1986,7 @@ function generateOne(index, seed, opts) {
     background = weightedPick(rng, altPool);
   }
   // a body lock is respected as-is; otherwise tattered / armored / exosuit get their extra chance
-  const body = (locks.body && locks.body.length) ? pickTrait(rng, 'body', tierOverride) : featureBody(pickTrait(rng, 'body', tierOverride), seed, index);
+  const body = (locks.body && locks.body.length) ? pickTrait(rng, 'body', tierOverride) : dressBody(featureBody(pickTrait(rng, 'body', tierOverride, TRAITS.body.filter(b => !b.jacket)), seed, index), seed, index, tierOverride || currentTier);
   const bodyColor = pickTrait(rng, 'bodyColor', tierOverride);
   // 'size' has no 'rare'-tagged option at all (small/medium=common,
   // large=uncommon) — the normal tier-fallback for tier='rare' lands on
