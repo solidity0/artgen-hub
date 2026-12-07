@@ -244,6 +244,15 @@ function fixHeadColor(c, seed, index) {
   if (!c || !c.retired) return c;
   return weightedPick(mulberry32(((seed ?? 0) * 100003 + (index | 0) * 7 + 1453) >>> 0), TRAITS.headColor.filter(h => !h.retired && !BLACK_HEAD_COLORS.includes(h.id)));
 }
+// Split heads have a gap down the middle of the face, right where the mouth sits. Filled mouths
+// (fangs, shout) float in that gap and blur into dark heads; line mouths cross it and still read as
+// one mouth. So on split heads fangs / shout become a line mouth, on their own seeded roll.
+const SPLIT_BLOCKED_MOUTHS = ['fangs', 'shout'];
+const SPLIT_LINE_MOUTHS = ['grin', 'stitched', 'waveform', 'dot_row', 'circuit_grid'];
+function fixSplitMouth(mouth, headShapeId, seed, index) {
+  if (headShapeId !== 'split' || !mouth || !SPLIT_BLOCKED_MOUTHS.includes(mouth.id)) return mouth;
+  return weightedPick(mulberry32(((seed ?? 0) * 100003 + (index | 0) * 7 + 1777) >>> 0), TRAITS.mouth.filter(m => SPLIT_LINE_MOUTHS.includes(m.id)));
+}
 function pickBuild(seed, index, lockIds) {
   const pool = lockIds && lockIds.length ? TRAITS.build.filter(b => lockIds.includes(b.id)) : TRAITS.build;
   return weightedPick(mulberry32(((seed ?? 0) * 100003 + (index | 0) * 7 + 733) >>> 0), pool.length ? pool : TRAITS.build);
@@ -1365,6 +1374,7 @@ function generatePiece(index, seed, tier, opts) {
   const eyeColor   = pickByRarity(rng, TRAITS.eyeColor, t);
   let mouth        = pickByRarity(rng, TRAITS.mouth, t);
   mouth = rerollTraitIfClashing(rng, { headShape: headShape.id, eyeShape: eyeShape.id, eyeColor: eyeColor.id }, 'mouth', mouth, TRAITS.mouth, t);
+  mouth = fixSplitMouth(mouth, headShape.id, seed, index);
   let accessory    = pickByRarity(rng, TRAITS.accessory, t);
   accessory = rerollTraitIfClashing(rng, { headShape: headShape.id, size: size.id, eyeShape: eyeShape.id, mouth: mouth.id }, 'accessory', accessory, TRAITS.accessory, t);
 
@@ -1448,7 +1458,7 @@ function characterName(index, seed) {
 const api = { characterName,
   generatePiece, generateBatch, TRAITS, TIER_FALLBACK,
   mulberry32, weightedPick, pickByRarity, shade,
-  featureBody, fixHeadColor, pickBuild, bodyMarkup, headMarkup, eyesMarkup, mouthMarkup, backgroundOverlay, accessoryMarkup, composeDrifter,
+  featureBody, fixHeadColor, fixSplitMouth, pickBuild, bodyMarkup, headMarkup, eyesMarkup, mouthMarkup, backgroundOverlay, accessoryMarkup, composeDrifter,
   BLACK_HEAD_COLORS, BLACK_BODY_COLORS, DARK_BACKGROUNDS_FOR_BLACK_COMBO
 };
 if (typeof module !== 'undefined' && module.exports) {

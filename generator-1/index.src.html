@@ -430,6 +430,7 @@ function generateOne(index, seed, opts) {
   const eyeColor = pickTrait(rng, 'eyeColor', tierOverride);
   let mouth = pickTrait(rng, 'mouth', tierOverride);
   mouth = rerollTraitIfClashing(rng, { headShape: headShape.id, eyeShape: eyeShape.id, eyeColor: eyeColor.id }, 'mouth', mouth, TRAITS.mouth, tierOverride || currentTier);
+  mouth = fixSplitMouth(mouth, headShape.id, seed, index);
   let accessory = pickTrait(rng, 'accessory', tierOverride);
   accessory = rerollTraitIfClashing(rng, { headShape: headShape.id, size: size.id, eyeShape: eyeShape.id, mouth: mouth.id }, 'accessory', accessory, TRAITS.accessory, tierOverride || currentTier);
 
