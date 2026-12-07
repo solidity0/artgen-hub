@@ -1394,8 +1394,9 @@ function renderFromTraits(picks, index, seed, opts) {
   // an ink-black head on a light scene hides dark-ink features: draw them in a light "chalk" ink on
   // the head (hair is redrawn in that ink, clipped to the head, so strands outside stay dark)
   const faceInk = headFill.id==='ink_black' && !isDark ? '#e6e0d2' : ink;
-  // hair strands (dreads, long hair...) are masked off around the mouth so they never cover it
-  svg+=`<mask id="hm${sid}" maskUnits="userSpaceOnUse" x="${-OX}" y="0" width="${SW}" height="${H}"><rect x="${-OX}" width="${SW}" height="${H}" fill="#fff"/><ellipse cx="${cx}" cy="${cy+48}" rx="36" ry="21" fill="#000"/></mask><g mask="url(#hm${sid})">`;
+  // hair strands (dreads, long hair...) are masked off around the mouth so they never cover it;
+  // dreads also stop at the chin so they don't run down over the neck and body
+  svg+=`<mask id="hm${sid}" maskUnits="userSpaceOnUse" x="${-OX}" y="0" width="${SW}" height="${H}"><rect x="${-OX}" width="${SW}" height="${H}" fill="#fff"/><ellipse cx="${cx}" cy="${cy+48}" rx="36" ry="21" fill="#000"/>${hair.id==='dreads' ? `<rect x="${cx-16}" y="${cy+30}" width="32" height="${bodyRy+4}" fill="#000"/><rect x="${(cx-buildDims(picks.build?picks.build.id:'soft',headRx).Wb-14).toFixed(1)}" y="${(cy+bodyRy-2).toFixed(1)}" width="${(2*buildDims(picks.build?picks.build.id:'soft',headRx).Wb+28).toFixed(1)}" height="${H}" fill="#000"/>` : ''}</mask><g mask="url(#hm${sid})">`;
   svg+=hairMarkup(hair.id, cx, cy, headRx, headRy, ink, mulberry32((seed??0)*100003+index+7));
   if(faceInk!==ink) svg+=`<g clip-path="url(#hw${sid})">`+hairMarkup(hair.id, cx, cy, headRx, headRy, faceInk, mulberry32((seed??0)*100003+index+7))+'</g>';
   svg+='</g>';
