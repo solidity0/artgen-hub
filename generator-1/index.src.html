@@ -394,7 +394,8 @@ function generateOne(index, seed, opts) {
     const altPool = TRAITS.background.filter(b => !ONE_OF_ONE_EXCLUDED_BACKGROUNDS.includes(b.id));
     background = weightedPick(rng, altPool);
   }
-  const body = pickTrait(rng, 'body', tierOverride);
+  // a body lock is respected as-is; otherwise tattered / armored / exosuit get their extra chance
+  const body = (locks.body && locks.body.length) ? pickTrait(rng, 'body', tierOverride) : featureBody(pickTrait(rng, 'body', tierOverride), seed, index);
   const bodyColor = pickTrait(rng, 'bodyColor', tierOverride);
   // 'size' has no 'rare'-tagged option at all (small/medium=common,
   // large=uncommon) — the normal tier-fallback for tier='rare' lands on

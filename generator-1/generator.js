@@ -230,6 +230,16 @@ const TIER_FALLBACK = {
   uncommon: ['uncommon', 'rare', 'common'],
   rare:     ['rare', 'uncommon', 'common']
 };
+// v9.1: the ragged / plated bodies (tattered, armored, exosuit) were too rare to see outside 1/1s.
+// The body is still rolled exactly as before; then, on its own seeded stream, about 1 in 5 plain-bodied
+// pieces is swapped to one of them. Pieces that aren't swapped are unchanged, and no other trait moves.
+const FEATURE_BODIES = ['tattered', 'armored', 'exosuit'];
+function featureBody(body, seed, index) {
+  if (!body || FEATURE_BODIES.includes(body.id)) return body;
+  const r = mulberry32(((seed ?? 0) * 100003 + (index | 0) * 7 + 911) >>> 0);
+  if (r() >= 0.22) return body;
+  return weightedPick(r, TRAITS.body.filter(b => FEATURE_BODIES.includes(b.id)));
+}
 function pickByRarity(rng, pool, tier) {
   if (!tier || tier === 'any') return weightedPick(rng, pool);
   const order = TIER_FALLBACK[tier] || ['common', 'uncommon', 'rare'];
@@ -1308,7 +1318,7 @@ function generatePiece(index, seed, tier, opts) {
     const altPool = TRAITS.background.filter(b => !ONE_OF_ONE_EXCLUDED_BACKGROUNDS.includes(b.id));
     background = pickByRarity(rng, altPool, t);
   }
-  const body       = pickByRarity(rng, TRAITS.body, t);
+  const body       = featureBody(pickByRarity(rng, TRAITS.body, t), seed, index);
   const bodyColor  = pickByRarity(rng, TRAITS.bodyColor, t);
   const size       = pickByRarity(rng, TRAITS.size, t);
   const headShape  = pickByRarity(rng, TRAITS.headShape, t);
@@ -1414,7 +1424,7 @@ function characterName(index, seed) {
 const api = { characterName,
   generatePiece, generateBatch, TRAITS, TIER_FALLBACK,
   mulberry32, weightedPick, pickByRarity, shade,
-  bodyMarkup, headMarkup, eyesMarkup, mouthMarkup, backgroundOverlay, accessoryMarkup, composeDrifter,
+  featureBody, bodyMarkup, headMarkup, eyesMarkup, mouthMarkup, backgroundOverlay, accessoryMarkup, composeDrifter,
   BLACK_HEAD_COLORS, BLACK_BODY_COLORS, DARK_BACKGROUNDS_FOR_BLACK_COMBO
 };
 if (typeof module !== 'undefined' && module.exports) {
