@@ -123,7 +123,7 @@ const TRAITS = {
     { id: 'none',        weight: 14, rarity: 'common' },
     { id: 'short_messy', weight: 16, rarity: 'common' },
     { id: 'spiky',       weight: 14, rarity: 'common' },
-    { id: 'mohawk',      weight: 12, rarity: 'uncommon' },
+    { id: 'mohawk',      weight: 12, rarity: 'uncommon', retired: true }, // retired: swapped by fixHair()
     { id: 'long_wild',   weight: 12, rarity: 'uncommon' },
     { id: 'dreads',      weight: 10, rarity: 'uncommon' },
     { id: 'bush',        weight: 8,  rarity: 'uncommon' },
@@ -1266,6 +1266,10 @@ function pickTag(seed, index, accessoryId, lockIds) {
   return weightedPick(mulberry32((seed ?? 0) * 100003 + index + 97), pool.length ? pool : TRAITS.tag);
 }
 
+function fixHair(hair, seed, index) {
+  if (!hair || !hair.retired) return hair;
+  return weightedPick(mulberry32((seed ?? 0) * 100003 + index + 419), TRAITS.hair.filter(h => !h.retired && !ONE_OF_ONE_ONLY_HAIR.includes(h.id)));
+}
 function fixMouth(mouth, seed, index) {
   if (!mouth || !mouth.retired) return mouth;
   return weightedPick(mulberry32((seed ?? 0) * 100003 + index + 313), TRAITS.mouth.filter(m => !m.retired));
@@ -1312,6 +1316,7 @@ function generatePiece(index, seed, tier, opts) {
   picks.tag = pickTag(seed, index, picks.accessory.id);
   picks.build = pickBuild(seed, index);
   picks.mouth = fixMouth(picks.mouth, seed, index);
+  picks.hair = fixHair(picks.hair, seed, index);
 
   const svg = renderFromTraits(picks, index, seed, { isOneOfOne });
 
@@ -1538,7 +1543,7 @@ const api = { characterName, generatePiece, generateBatch, TRAITS, TIER_FALLBACK
   renderFromTraits,
   mulberry32, weightedPick, pickByRarity, shadeColor,
   smoothPath, roughPath, roughLine, roughEllipse, roughRect, hatchLines, formHatch,
-  ONE_OF_ONE_EXCLUDED, CHAIN_THEMES, pickTag, pickBuild, fixMouth,
+  ONE_OF_ONE_EXCLUDED, CHAIN_THEMES, pickTag, pickBuild, fixMouth, fixHair,
   ONE_OF_ONE_EYE_WEIGHTS, pickOneOfOneEyeColor,
   ONE_OF_ONE_BACKGROUND_WEIGHTS, pickOneOfOneBackground,
   ONE_OF_ONE_HEADFILL_WEIGHTS, pickOneOfOneHeadFill,

@@ -359,7 +359,7 @@ function generateOne(index,seed,opts) {
   let expression=sigOverride?sigOverride.expression:pickTrait(rng,'expression',tierOverride);
   const inkStyle=sigOverride?sigOverride.inkStyle:pickTrait(rng,'inkStyle',tierOverride);
 
-  let picks={background,headShape,headFill,hair,eyeColor,eyeStyle,mouth:G.fixMouth(mouth,seed,index),clothing,accessory,expression,inkStyle};
+  let picks={background,headShape,headFill,hair:G.fixHair(hair,seed,index),eyeColor,eyeStyle,mouth:G.fixMouth(mouth,seed,index),clothing,accessory,expression,inkStyle};
   // Regular pieces can never exactly reproduce a signature combo — break the
   // match (via expression) if the natural picks happened to land on one.
   if(!isOneOfOne && !sigOverride){
