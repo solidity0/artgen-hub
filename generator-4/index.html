@@ -2968,6 +2968,16 @@ const ANIM_SRC = p => getDisplaySVG(p);
   VG.reset = function (n) { clearLive(); return reset.call(VG, n); };
   const tg = document.getElementById('animate-toggle');
   if (tg) tg.addEventListener('click', () => setTimeout(() => { clearLive(); refresh(); }, 0));
+  // viewer: generators with a light live composite (ANIM_VIEW) show it instead of the full animated SVG
+  if (typeof ANIM_VIEW === 'function' && typeof openLightbox === 'function') {
+    const baseOpen = openLightbox;
+    openLightbox = function (idx) {
+      baseOpen(idx);
+      if (!currentAnimate) return;
+      const p = currentPieces[idx];
+      ANIM_VIEW(p).then(svg => { if (svg && lbIdx === idx) { const prev = document.getElementById('lb-preview'); prev.innerHTML = svg; } }).catch(() => {});
+    };
+  }
 })();
 </script>
 </body>
