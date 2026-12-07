@@ -153,7 +153,7 @@ const TRAITS = {
     { id: 'midnight',  hex: '#11182e', weight: 18, rarity: 'rare' },
     { id: 'ash',       hex: '#332e2a', weight: 16, rarity: 'common' },
     { id: 'oxide',     hex: '#3a2418', weight: 14, rarity: 'uncommon' },
-    { id: 'plum',      hex: '#2a1830', weight: 14, rarity: 'uncommon' },
+    { id: 'plum',      hex: '#2a1830', weight: 14, rarity: 'uncommon', retired: true }, // retired: swapped by fixHeadColor()
     { id: 'deep_teal', hex: '#0f2a28', weight: 12, rarity: 'rare' },
     { id: 'crimson',   hex: '#3a0a12', weight: 10, rarity: 'rare' },
     { id: 'umber',     hex: '#4a2c10', weight: 12, rarity: 'uncommon' },
@@ -239,6 +239,10 @@ const TIER_FALLBACK = {
 // v9.1: the ragged / plated bodies (tattered, armored, exosuit) were too rare to see outside 1/1s.
 // The body is still rolled exactly as before; then, on its own seeded stream, about 1 in 5 plain-bodied
 // pieces is swapped to one of them. Pieces that aren't swapped are unchanged, and no other trait moves.
+function fixHeadColor(c, seed, index) {
+  if (!c || !c.retired) return c;
+  return weightedPick(mulberry32(((seed ?? 0) * 100003 + (index | 0) * 7 + 1453) >>> 0), TRAITS.headColor.filter(h => !h.retired && !BLACK_HEAD_COLORS.includes(h.id)));
+}
 function pickBuild(seed, index, lockIds) {
   const pool = lockIds && lockIds.length ? TRAITS.build.filter(b => lockIds.includes(b.id)) : TRAITS.build;
   return weightedPick(mulberry32(((seed ?? 0) * 100003 + (index | 0) * 7 + 733) >>> 0), pool.length ? pool : TRAITS.build);
@@ -1347,6 +1351,7 @@ function generatePiece(index, seed, tier, opts) {
       headColor = pickByRarity(rng, altPool, t);
     }
   }
+  headColor = fixHeadColor(headColor, seed, index); // plum retired
   let eyeShape     = pickByRarity(rng, TRAITS.eyeShape, t);
   eyeShape = rerollTraitIfClashing(rng, { size: size.id }, 'eyeShape', eyeShape, TRAITS.eyeShape, t);
   const eyeColor   = pickByRarity(rng, TRAITS.eyeColor, t);
@@ -1435,7 +1440,7 @@ function characterName(index, seed) {
 const api = { characterName,
   generatePiece, generateBatch, TRAITS, TIER_FALLBACK,
   mulberry32, weightedPick, pickByRarity, shade,
-  featureBody, pickBuild, bodyMarkup, headMarkup, eyesMarkup, mouthMarkup, backgroundOverlay, accessoryMarkup, composeDrifter,
+  featureBody, fixHeadColor, pickBuild, bodyMarkup, headMarkup, eyesMarkup, mouthMarkup, backgroundOverlay, accessoryMarkup, composeDrifter,
   BLACK_HEAD_COLORS, BLACK_BODY_COLORS, DARK_BACKGROUNDS_FOR_BLACK_COMBO
 };
 if (typeof module !== 'undefined' && module.exports) {

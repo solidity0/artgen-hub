@@ -424,6 +424,7 @@ function generateOne(index, seed, opts) {
       headColor = weightedPick(rng, altPool);
     }
   }
+  headColor = fixHeadColor(headColor, seed, index); // plum retired
   let eyeShape = pickTrait(rng, 'eyeShape', tierOverride);
   eyeShape = rerollTraitIfClashing(rng, { size: size.id }, 'eyeShape', eyeShape, TRAITS.eyeShape, tierOverride || currentTier);
   const eyeColor = pickTrait(rng, 'eyeColor', tierOverride);
@@ -555,7 +556,7 @@ function buildControls() {
   const root = document.getElementById('controls');
   root.innerHTML = CATEGORY_META.map(m => {
     const pool = TRAITS[m.key];
-    const chips = pool.map(t => {
+    const chips = pool.filter(t => !t.retired).map(t => {
       const dot = m.swatch ? `<span class="dot" style="background:${t[m.swatch]}"></span>` : '';
       const rdot = `<span class="dot" style="background:${rarityColor(t.rarity)}" title="${t.rarity}"></span>`;
       return `<button class="chip" data-key="${m.key}" data-id="${t.id}">${dot}${rdot}${t.id.replace(/_/g, ' ')}</button>`;
