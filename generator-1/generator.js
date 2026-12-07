@@ -127,6 +127,12 @@ const TRAITS = {
     // own common availability for everyone else.
     { id: 'ninja_black', hex: '#0a0a0a', weight: 12, rarity: 'rare' }
   ],
+  // v9.2 build: 'wide' draws the same body as a broad, squat bell (the 1/1 look). Rolled on its own seeded
+  // stream, so adding it changed no other trait on any existing seed
+  build: [
+    { id: 'standard', weight: 65, rarity: 'common' },
+    { id: 'wide',     weight: 35, rarity: 'uncommon' }
+  ],
   size: [
     { id: 'small',  weight: 34, eyeR: 24, glowR: [31, 38], rarity: 'common' },
     { id: 'medium', weight: 33, eyeR: 32, glowR: [39, 46], rarity: 'common' },
@@ -147,7 +153,7 @@ const TRAITS = {
     { id: 'midnight',  hex: '#11182e', weight: 18, rarity: 'rare' },
     { id: 'ash',       hex: '#332e2a', weight: 16, rarity: 'common' },
     { id: 'oxide',     hex: '#3a2418', weight: 14, rarity: 'uncommon' },
-    { id: 'plum',      hex: '#2a1830', weight: 14, rarity: 'uncommon' },
+    { id: 'plum',      hex: '#2a1830', weight: 14, rarity: 'uncommon', retired: true }, // retired: swapped by fixHeadColor()
     { id: 'deep_teal', hex: '#0f2a28', weight: 12, rarity: 'rare' },
     { id: 'crimson',   hex: '#3a0a12', weight: 10, rarity: 'rare' },
     { id: 'umber',     hex: '#4a2c10', weight: 12, rarity: 'uncommon' },
@@ -230,6 +236,24 @@ const TIER_FALLBACK = {
   uncommon: ['uncommon', 'rare', 'common'],
   rare:     ['rare', 'uncommon', 'common']
 };
+// v9.1: the ragged / plated bodies (tattered, armored, exosuit) were too rare to see outside 1/1s.
+// The body is still rolled exactly as before; then, on its own seeded stream, about 1 in 5 plain-bodied
+// pieces is swapped to one of them. Pieces that aren't swapped are unchanged, and no other trait moves.
+function fixHeadColor(c, seed, index) {
+  if (!c || !c.retired) return c;
+  return weightedPick(mulberry32(((seed ?? 0) * 100003 + (index | 0) * 7 + 1453) >>> 0), TRAITS.headColor.filter(h => !h.retired && !BLACK_HEAD_COLORS.includes(h.id)));
+}
+function pickBuild(seed, index, lockIds) {
+  const pool = lockIds && lockIds.length ? TRAITS.build.filter(b => lockIds.includes(b.id)) : TRAITS.build;
+  return weightedPick(mulberry32(((seed ?? 0) * 100003 + (index | 0) * 7 + 733) >>> 0), pool.length ? pool : TRAITS.build);
+}
+const FEATURE_BODIES = ['tattered', 'armored', 'exosuit'];
+function featureBody(body, seed, index) {
+  if (!body || FEATURE_BODIES.includes(body.id)) return body;
+  const r = mulberry32(((seed ?? 0) * 100003 + (index | 0) * 7 + 911) >>> 0);
+  if (r() >= 0.22) return body;
+  return weightedPick(r, TRAITS.body.filter(b => FEATURE_BODIES.includes(b.id)));
+}
 function pickByRarity(rng, pool, tier) {
   if (!tier || tier === 'any') return weightedPick(rng, pool);
   const order = TIER_FALLBACK[tier] || ['common', 'uncommon', 'rare'];
@@ -1259,8 +1283,8 @@ function composeDrifter(p, seed, index) {
   const uid = 'd' + (seed ?? 0) + '_' + index;
   const tilt = ((r() - 0.5) * 9).toFixed(2);              // head cocked left / right
   const headScale = (0.94 + r() * 0.14).toFixed(3);          // small-headed to big-headed
-  const bodyScaleX = (0.86 + r() * 0.26).toFixed(3);         // lanky to stocky
-  const slouch = ((r() - 0.5) * 18).toFixed(1);              // body drifts off-centre a little
+  const bodyScaleX = (p.wide ? 1.18 + r() * 0.08 : 0.86 + r() * 0.26).toFixed(3); // lanky to stocky; 'wide' build is a broad bell
+  const slouch = ((r() - 0.5) * (p.wide ? 6 : 18)).toFixed(1);              // body drifts off-centre a little
   const faceScale = 1.1;                                    // eyes + mouth drawn bigger; anchored at the mouth line so the mouth never slides toward the chin
   const INKS = ['#ff48b0', '#0078bf', '#00a95c', '#ff6c2f', '#765ba7', '#ffb511'];
   const ink2 = INKS[Math.floor(r() * INKS.length)];
@@ -1308,7 +1332,7 @@ function generatePiece(index, seed, tier, opts) {
     const altPool = TRAITS.background.filter(b => !ONE_OF_ONE_EXCLUDED_BACKGROUNDS.includes(b.id));
     background = pickByRarity(rng, altPool, t);
   }
-  const body       = pickByRarity(rng, TRAITS.body, t);
+  const body       = featureBody(pickByRarity(rng, TRAITS.body, t), seed, index);
   const bodyColor  = pickByRarity(rng, TRAITS.bodyColor, t);
   const size       = pickByRarity(rng, TRAITS.size, t);
   const headShape  = pickByRarity(rng, TRAITS.headShape, t);
@@ -1327,6 +1351,7 @@ function generatePiece(index, seed, tier, opts) {
       headColor = pickByRarity(rng, altPool, t);
     }
   }
+  headColor = fixHeadColor(headColor, seed, index); // plum retired
   let eyeShape     = pickByRarity(rng, TRAITS.eyeShape, t);
   eyeShape = rerollTraitIfClashing(rng, { size: size.id }, 'eyeShape', eyeShape, TRAITS.eyeShape, t);
   const eyeColor   = pickByRarity(rng, TRAITS.eyeColor, t);
@@ -1346,7 +1371,8 @@ function generatePiece(index, seed, tier, opts) {
   const headPart = headMarkup(headShape.id, headColor.hex, rng, background.fill);
   const accessoryPart = accessoryMarkup(rng, accessory.id, { eyeShape: eyeShape.id, eyeR: size.eyeR, noMouth: eyeOpts.noMouth });
   const tears = accessory.id === 'tears';
-  const svg = composeDrifter({ bgFill: background.fill, bgOverlay, body: bodyPart, head: headPart,
+  const build = pickBuild(seed, index);
+  const svg = composeDrifter({ wide: build.id === 'wide', bgFill: background.fill, bgOverlay, body: bodyPart, head: headPart,
     eyes: eyesMarkup(eyeShape.id, eyeColor.hex, size.eyeR, size.glowR, eyeOpts), mouth: mouthMarkup(mouth.id, headShape.id),
     tears: tears ? accessoryPart : '', overlay: tears ? '' : accessoryPart }, seed, index);
 
@@ -1355,13 +1381,13 @@ function generatePiece(index, seed, tier, opts) {
     svg,
     tier: t,
     traits: {
-      background: background.id, body: body.id, bodyColor: bodyColor.id, size: size.id,
+      background: background.id, body: body.id, build: build.id, bodyColor: bodyColor.id, size: size.id,
       headShape: headShape.id, headColor: headColor.id,
       eyeShape: eyeShape.id, eyeColor: eyeColor.id,
       mouth: mouth.id, accessory: accessory.id
     },
     rarity: {
-      background: background.rarity, body: body.rarity, bodyColor: bodyColor.rarity, size: size.rarity,
+      background: background.rarity, body: body.rarity, build: build.rarity, bodyColor: bodyColor.rarity, size: size.rarity,
       headShape: headShape.rarity, headColor: headColor.rarity,
       eyeShape: eyeShape.rarity, eyeColor: eyeColor.rarity,
       mouth: mouth.rarity, accessory: accessory.rarity
@@ -1414,7 +1440,7 @@ function characterName(index, seed) {
 const api = { characterName,
   generatePiece, generateBatch, TRAITS, TIER_FALLBACK,
   mulberry32, weightedPick, pickByRarity, shade,
-  bodyMarkup, headMarkup, eyesMarkup, mouthMarkup, backgroundOverlay, accessoryMarkup, composeDrifter,
+  featureBody, fixHeadColor, pickBuild, bodyMarkup, headMarkup, eyesMarkup, mouthMarkup, backgroundOverlay, accessoryMarkup, composeDrifter,
   BLACK_HEAD_COLORS, BLACK_BODY_COLORS, DARK_BACKGROUNDS_FOR_BLACK_COMBO
 };
 if (typeof module !== 'undefined' && module.exports) {
