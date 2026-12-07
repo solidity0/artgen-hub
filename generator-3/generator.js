@@ -570,8 +570,22 @@ function hairMarkup(style,cx,cy,headRx,headRy,ink,rng) {
       out+=`<path d="M${lx.toFixed(1)},${ly.toFixed(1)} L${tx.toFixed(1)},${ty.toFixed(1)} L${rx2.toFixed(1)},${ry2.toFixed(1)}" fill="${ink}" stroke="${ink}" stroke-width="0.8" stroke-linejoin="round"/>`;
     }
   } else if(style==='mohawk'){
-    const w=14+rng()*8;
-    out+=`<path d="M${(cx-w/2+(rng()-0.5)*2).toFixed(1)},${(cy-headRy+4).toFixed(1)} L${(cx+(rng()-0.5)*4).toFixed(1)},${(cy-headRy-40-rng()*20).toFixed(1)} L${(cx+w/2+(rng()-0.5)*2).toFixed(1)},${(cy-headRy+4).toFixed(1)}" fill="${ink}" stroke="${ink}" stroke-width="1"/>`;
+    // v3.3: a real mohawk — a fan of 5-7 spikes rising from a strip along the crown (tallest in the
+    // middle), with a few inked strands inside, instead of one lonely triangle
+    const n=5+Math.floor(rng()*3), half=headRx*0.3, base=cy-headRy+6, tall=42+rng()*16;
+    let d=`M${(cx-half-4).toFixed(1)},${(base+6).toFixed(1)}`;
+    for(let i=0;i<n;i++){
+      const t=n===1?0:(i/(n-1))*2-1;                       // -1 .. 1 across the crown
+      const bx=cx+t*half, fan=t*0.5;                        // spikes lean outward a little
+      const h=tall*(1-0.45*t*t)*(0.85+rng()*0.3);
+      const tx=bx+Math.sin(fan)*h, ty=base-Math.cos(fan)*h;
+      const bw=half/(n-1)*0.95;
+      d+=` L${(bx-bw).toFixed(1)},${(base+1).toFixed(1)} L${tx.toFixed(1)},${ty.toFixed(1)} L${(bx+bw).toFixed(1)},${(base+1).toFixed(1)}`;
+    }
+    d+=` L${(cx+half+4).toFixed(1)},${(base+6).toFixed(1)} Z`;
+    out+=`<path d="${d}" fill="${ink}" stroke="${ink}" stroke-width="1.5" stroke-linejoin="round"/>`;
+    const st=shadeColor(ink, ink==='#e8e8e8' ? -45 : 45);
+    for(let i=0;i<n-1;i++){ const x=cx+((i+0.5)/(n-1)*2-1)*half*0.8; out+=`<path d="M${x.toFixed(1)},${(base-2).toFixed(1)} L${(x+(x-cx)*0.25).toFixed(1)},${(base-tall*0.45).toFixed(1)}" stroke="${st}" stroke-width="1.2" opacity="0.7"/>`; }
   } else if(style==='short_messy'){
     for(let i=0;i<16;i++){
       const a=-Math.PI+(i/15)*Math.PI;
@@ -667,6 +681,16 @@ function clothingMarkup(style,cx,cy,headRy,ink,eyeHex,rng,bgHex) {
   if(baseStyle==='none') {
     out+=`<path d="${rl(cx-14,neckY,cx-14,neckY+28,rng,1)}" stroke="${ink}" stroke-width="2" fill="none"/>`;
     out+=`<path d="${rl(cx+14,neckY,cx+14,neckY+28,rng,1)}" stroke="${ink}" stroke-width="2" fill="none"/>`;
+    // bare torso (v3.3): it used to be an empty silhouette. Ink in some anatomy instead —
+    // collarbones, a sternum notch, chest curves and loose hatching on the shadow side.
+    const sy=neckY+26, j=()=> (rng()-0.5)*4;
+    out+=`<path d="M${cx-9},${sy+12+j()} Q${cx-28},${sy+8+j()} ${cx-52+j()},${sy+20+j()}" stroke="${ink}" stroke-width="1.8" fill="none" stroke-linecap="round" opacity="0.85"/>`;
+    out+=`<path d="M${cx+9},${sy+12+j()} Q${cx+28},${sy+8+j()} ${cx+52+j()},${sy+20+j()}" stroke="${ink}" stroke-width="1.8" fill="none" stroke-linecap="round" opacity="0.85"/>`;
+    out+=`<path d="M${cx-5},${sy+16} Q${cx},${sy+22} ${cx+5},${sy+16}" stroke="${ink}" stroke-width="1.4" fill="none" opacity="0.7"/>`;
+    out+=`<path d="M${cx-48+j()},${sy+58+j()} Q${cx-26},${sy+76+j()} ${cx-5},${sy+64+j()}" stroke="${ink}" stroke-width="1.6" fill="none" stroke-linecap="round" opacity="0.6"/>`;
+    out+=`<path d="M${cx+48+j()},${sy+58+j()} Q${cx+26},${sy+76+j()} ${cx+5},${sy+64+j()}" stroke="${ink}" stroke-width="1.6" fill="none" stroke-linecap="round" opacity="0.6"/>`;
+    out+=`<path d="${rl(cx,sy+34,cx+1,sy+92,rng,1)}" stroke="${ink}" stroke-width="1.1" fill="none" opacity="0.4"/>`;
+    for(let i=0;i<9;i++){ const x=cx+36+i*5+j(), y=sy+44+i*3+j(); out+=`<path d="M${x.toFixed(1)},${y.toFixed(1)} l${(-9+j()).toFixed(1)},${(26+j()*2).toFixed(1)}" stroke="${ink}" stroke-width="1" fill="none" opacity="0.32"/>`; }
     return out;
   }
   // neck always
