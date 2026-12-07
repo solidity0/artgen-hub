@@ -1657,6 +1657,16 @@ function ambientBg(x, y, w, h, uid, seed, index) {
 
 // v9.6 scene motion (animate on): every Gen 1 background gets its own movement on top of liveBg's
 // twinkles and drifts. Own seeded stream; the still art is unchanged.
+// The still art runs the whole scene through the 'vv' colour lift (saturate 1.22, then slope 1.09 /
+// intercept -0.03). Live layers drawn outside that filter get the same lift baked into their colours,
+// so animate on and off look identical without filtering every animation frame.
+function vividHex(h) {
+  const n = parseInt(h.slice(1), 16), R = (n >> 16) / 255, G = ((n >> 8) & 255) / 255, B = (n & 255) / 255, S = 1.22;
+  const m = [[0.213 + 0.787 * S, 0.715 - 0.715 * S, 0.072 - 0.072 * S], [0.213 - 0.213 * S, 0.715 + 0.285 * S, 0.072 - 0.072 * S], [0.213 - 0.213 * S, 0.715 - 0.715 * S, 0.072 + 0.928 * S]];
+  const ch = (row) => Math.max(0, Math.min(255, Math.round(((row[0] * R + row[1] * G + row[2] * B) * 1.09 - 0.03) * 255)));
+  return '#' + m.map(ch).map((v) => v.toString(16).padStart(2, '0')).join('');
+}
+function vivid(markup) { return markup.replace(/#[0-9a-fA-F]{6}\b/g, vividHex); }
 function sceneMotion(pattern, overlay, seed, index) {
   const r = mulberry32((((seed ?? 0) * 6151) + (index | 0) * 97 + 41) >>> 0), t = (v) => v.toFixed(2);
   const sway = (m, amt, dur) => `<g transform="translate(0 580)"><g><animateTransform attributeName="transform" type="skewX" values="0;${amt};0;${-amt};0" dur="${t(dur)}s" repeatCount="indefinite"/><g transform="translate(0 -580)">${m}</g></g></g>`;
@@ -1741,11 +1751,11 @@ ${p.overlay || ''}
 <rect width="600" height="600" filter="url(#gr${uid})" opacity="0.22"/>
 </svg>`;
     const vv = (/<filter id="vv[^]*?<\/filter>/.exec(defs) || [''])[0];
-    const scene = `<rect width="600" height="600" fill="${p.bgFill}"/>${sceneMotion(p.bgPattern, liveBg(p.bgOverlay, seed, index, bgHints), seed, index)}${ambientBg(0, 0, 600, 600, uid, seed, index)}`;
+    const scene = vivid(`<rect width="600" height="600" fill="${p.bgFill}"/>${sceneMotion(p.bgPattern, liveBg(p.bgOverlay, seed, index, bgHints), seed, index)}${ambientBg(0, 0, 600, 600, uid, seed, index)}`);
     return { char, scene, eyes: `<defs>${vv}</defs>${eyesLayer}` };
   }
   return `<svg width="600" height="600" viewBox="0 0 600 600" xmlns="http://www.w3.org/2000/svg">${defs}
-${p.live ? `<g filter="url(#vv${uid})"><rect width="600" height="600" fill="${p.bgFill}"/></g>${sceneMotion(p.bgPattern, liveBg(p.bgOverlay, seed, index, bgHints), seed, index)}${ambientBg(0, 0, 600, 600, uid, seed, index)}<g filter="url(#vv${uid})">`
+${p.live ? `<g filter="url(#vv${uid})"><rect width="600" height="600" fill="${p.bgFill}"/></g>${vivid(sceneMotion(p.bgPattern, liveBg(p.bgOverlay, seed, index, bgHints), seed, index) + ambientBg(0, 0, 600, 600, uid, seed, index))}<g filter="url(#vv${uid})">`
   : `<g filter="url(#vv${uid})"><rect width="600" height="600" fill="${p.bgFill}"/>
 ${p.bgOverlay}`}
 <g transform="translate(${lightLeft ? 16 : -16} 10)" filter="url(#sh${uid})">${character.replace(/id="ch[^"]*"/, '')}</g>
