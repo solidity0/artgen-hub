@@ -1315,6 +1315,16 @@ render();
 .lb-count { flex:none; font-family:'Space Mono',monospace; font-size:10px; letter-spacing:.08em; color:var(--mid); }
 .lb-preview { touch-action:pan-y; }
 .lightbox.open ~ .theme-toggle { display:none; } /* keep the day/dark button off the viewer */
+/* close button follows the day/dark theme (it was a fixed near-black box) */
+.lb-close { background:var(--bg) !important; color:var(--white) !important; flex:none; }
+.lb-close:hover, .lb-close:focus-visible { color:var(--acid) !important; }
+/* backdrop matches the theme; on phones the viewer fills the whole screen, so no gallery strip shows under it */
+.lightbox { background:rgba(0,0,0,.88); background:color-mix(in srgb, var(--bg) 94%, transparent); }
+@media(max-width:600px) {
+  .lightbox { padding:0 !important; }
+  .lb-inner { height:100vh; height:100dvh; max-height:100vh !important; max-height:100dvh !important; border:0 !important; }
+  .lb-body { flex:1; padding-bottom:env(safe-area-inset-bottom); }
+}
 @media(max-width:600px) { .lb-thumb { width:44px; height:44px; } .lb-arrow { width:34px; height:34px; } .lb-count { display:none; } }
 </style>
 <script>
