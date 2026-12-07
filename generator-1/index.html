@@ -1575,7 +1575,14 @@ function composeDrifter(p, seed, index) {
   const ink2 = INKS[Math.floor(r() * INKS.length)];
   const mis = [(1.5 + r() * 3) * (r() < 0.5 ? -1 : 1), (1 + r() * 2.5) * (r() < 0.5 ? -1 : 1)];
   const lightLeft = r() < 0.5;
-  const face = `<g transform="translate(300 292) scale(${faceScale}) translate(-300 -292)">${p.eyes}<g transform="translate(0 -8)">${p.mouth}</g>${p.tears || ''}</g>`;
+  // split heads: each eye moves out with its own half of the head and is trimmed at the split, so an eye
+  // (spirals, big glows) never crosses the gap. A single centred eye (cyclops) stays as it is.
+  const splitHead = /data-split="1"/.test(p.head);
+  const eyes = splitHead && !p.oneEye
+    ? `<clipPath id="el${uid}"><rect x="0" y="0" width="297" height="600"/></clipPath><clipPath id="er${uid}"><rect x="303" y="0" width="297" height="600"/></clipPath>`
+      + `<g transform="translate(-18 0)"><g clip-path="url(#el${uid})">${p.eyes}</g></g><g transform="translate(18 0)"><g clip-path="url(#er${uid})">${p.eyes}</g></g>`
+    : p.eyes;
+  const face = `<g transform="translate(300 292) scale(${faceScale}) translate(-300 -292)">${eyes}<g transform="translate(0 -8)">${p.mouth}</g>${p.tears || ''}</g>`;
   const headGrp = `<g transform="translate(300 330) rotate(${tilt}) scale(${headScale}) translate(-300 -330)">${p.head}${face}</g>`;
   const bodyGrp = `<g transform="translate(300 0) scale(${bodyScaleX} 1) translate(-300 0)">${p.body}</g>`;
   // split heads: keep the neck/collar out of the gap so the split reads as a clean opening
@@ -1657,7 +1664,7 @@ function generatePiece(index, seed, tier, opts) {
   const accessoryPart = accessoryMarkup(rng, accessory.id, { eyeShape: eyeShape.id, eyeR: size.eyeR, noMouth: eyeOpts.noMouth });
   const tears = accessory.id === 'tears';
   const build = pickBuild(seed, index);
-  const svg = composeDrifter({ wide: build.id === 'wide', bgFill: background.fill, bgOverlay, body: bodyPart, head: headPart,
+  const svg = composeDrifter({ oneEye: eyeShape.id === 'cyclops', wide: build.id === 'wide', bgFill: background.fill, bgOverlay, body: bodyPart, head: headPart,
     eyes: eyesMarkup(eyeShape.id, eyeColor.hex, size.eyeR, size.glowR, eyeOpts), mouth: mouthMarkup(mouth.id, headShape.id),
     tears: tears ? accessoryPart : '', overlay: tears ? '' : accessoryPart }, seed, index);
 
@@ -1916,7 +1923,7 @@ function generateOne(index, seed, opts) {
   // v9 riso-print composition (shared with generator.js): tilt / build variety, ink outline,
   // halftone, mis-registered second ink, cast shadow and paper grain
   const tearsAcc = accessory.id === 'tears';
-  const wrap = eyesPart => composeDrifter({ wide: build.id === 'wide', bgFill: background.fill, bgOverlay, body: bodyPart, head: headPart, eyes: eyesPart,
+  const wrap = eyesPart => composeDrifter({ oneEye: eyeShape.id === 'cyclops', wide: build.id === 'wide', bgFill: background.fill, bgOverlay, body: bodyPart, head: headPart, eyes: eyesPart,
     mouth: mouthPart, tears: tearsAcc ? accessoryPart : '', overlay: tearsAcc ? '' : accessoryPart }, seed | 0, index);
 
   // svgStatic: ALWAYS motion-free — used for grid thumbnails. Running hundreds

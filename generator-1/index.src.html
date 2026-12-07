@@ -463,7 +463,7 @@ function generateOne(index, seed, opts) {
   // v9 riso-print composition (shared with generator.js): tilt / build variety, ink outline,
   // halftone, mis-registered second ink, cast shadow and paper grain
   const tearsAcc = accessory.id === 'tears';
-  const wrap = eyesPart => composeDrifter({ wide: build.id === 'wide', bgFill: background.fill, bgOverlay, body: bodyPart, head: headPart, eyes: eyesPart,
+  const wrap = eyesPart => composeDrifter({ oneEye: eyeShape.id === 'cyclops', wide: build.id === 'wide', bgFill: background.fill, bgOverlay, body: bodyPart, head: headPart, eyes: eyesPart,
     mouth: mouthPart, tears: tearsAcc ? accessoryPart : '', overlay: tearsAcc ? '' : accessoryPart }, seed | 0, index);
 
   // svgStatic: ALWAYS motion-free — used for grid thumbnails. Running hundreds
