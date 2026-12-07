@@ -1382,11 +1382,15 @@ function sceneMotion(pattern, overlay, seed, index) {
   const rise = (n, col, y0, y1, rmax) => { let f = ''; for (let i = 0; i < n; i++) { const x = r() * 600, d = 4 + r() * 5, b = r() * 8; f += `<circle cx="${t(x)}" cy="${t(y0)}" r="${t(1.5 + r() * rmax)}" fill="none" stroke="${col}" stroke-width="1.5" opacity="0"><animate attributeName="opacity" values="0;0.7;0" dur="${t(d)}s" begin="-${t(b)}s" repeatCount="indefinite"/><animateTransform attributeName="transform" type="translate" values="0 0;${t((r() - 0.5) * 20)} ${t(y1 - y0)}" dur="${t(d)}s" begin="-${t(b)}s" repeatCount="indefinite"/></circle>`; } return f; };
   switch (pattern) {
     case 'lightning': {
-      // the bolt stays faintly visible and strikes hard every few seconds, lighting up the whole sky
-      const d = t(3.5 + r() * 2.5);
-      const kt = 'keyTimes="0;0.55;0.57;0.6;0.63;0.72;1"';
-      return `<rect width="600" height="600" fill="#e8e4ff" opacity="0"><animate attributeName="opacity" values="0;0;0.28;0.05;0.22;0;0" ${kt} dur="${d}s" repeatCount="indefinite"/></rect>`
-        + `<g opacity="0.45"><animate attributeName="opacity" values="0.45;0.45;1;0.4;1;0.45;0.45" ${kt} dur="${d}s" repeatCount="indefinite"/>${overlay}</g>`;
+      // crackling spark: dim between strikes, then a burst of crisp strobe flashes; two jittered copies
+      // of the bolt flicker on alternate frames so it jumps and crackles, and the sky lights up with it
+      const d = t(2.2 + r() * 1.4);
+      const kt = 'keyTimes="0;0.5;0.53;0.56;0.6;0.63;0.67;0.7;0.76;1"';
+      const strobe = (vals) => `<animate attributeName="opacity" values="${vals}" ${kt} dur="${d}s" calcMode="discrete" repeatCount="indefinite"/>`;
+      return `<rect width="600" height="600" fill="#e8e4ff" opacity="0">${strobe('0;0;0.3;0.05;0.24;0;0.18;0;0;0')}</rect>`
+        + `<g opacity="0.25">${strobe('0.25;0.25;1;0.15;1;0.3;1;0.2;0.25;0.25')}${overlay}</g>`
+        + `<g transform="translate(-5 3)" opacity="0">${strobe('0;0;0;0.9;0;0.8;0;0.7;0;0')}${overlay}</g>`
+        + `<g transform="translate(4 -2)" opacity="0">${strobe('0;0;0.6;0;0.9;0;0.5;0;0;0')}${overlay}</g>`;
     }
     case 'forest': return sway(overlay, 2.2, 4 + r() * 2) + fog(3, 540, '#b8c8b8', 0.12);
     case 'swamp': return sway(overlay, 1.6, 5 + r() * 2) + rise(7, '#9fbf7a', 560, 470, 3) + fog(3, 530, '#7f9a6a', 0.14);
