@@ -1190,5 +1190,20 @@ render();
   document.addEventListener('click', (e) => { if (e.target.closest && e.target.closest('#generate-btn, #reroll-btn')) { for (const u of own.values()) URL.revokeObjectURL(u); own.clear(); } }, true);
 })();
 </script>
+<script>
+/* the gallery only draws the tiles inside the viewport, and recomputes that on scroll. When the page
+   above it changes height without a scroll (panels folding shut, fonts arriving), the gallery moved
+   but nothing told it, so it could stay blank until the first scroll. Any layout change now counts. */
+(function () {
+  if (typeof ResizeObserver === 'undefined') return;
+  let q = 0;
+  const poke = () => { if (q) return; q = requestAnimationFrame(() => { q = 0; window.dispatchEvent(new Event('scroll')); }); };
+  const ro = new ResizeObserver(poke);
+  ro.observe(document.body);
+  const g = document.getElementById('grid'); if (g) ro.observe(g);
+  window.addEventListener('load', poke);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(poke);
+})();
+</script>
 </body>
 </html>
