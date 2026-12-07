@@ -971,12 +971,12 @@ const ANIM_SRC = p => getDisplaySVG(p);
       if (!seen || live >= MAX_LIVE || !art || t.dataset.ready !== '1') { if (l) l.remove(); return; }
       live++;
       const i = +t.dataset.idx;
-      if (l && l.dataset.idx == i) return;
+      if (l && l.dataset.idx == i && (l.firstElementChild || l._q)) return;
       if (l) l.remove();
       l = document.createElement('div'); l.className = 'live'; l.dataset.idx = i;
       art.appendChild(l);
       // build at most a few new live tiles per tick so a scroll stop never freezes the page
-      pendingLive.push([l, i]); pumpLive();
+      l._q = 1; pendingLive.push([l, i]); pumpLive();
     });
   }
   const pendingLive = []; let pumping = false;
@@ -985,10 +985,13 @@ const ANIM_SRC = p => getDisplaySVG(p);
     const step = async () => {
       for (let k = 0; k < 3 && pendingLive.length; k++) {
         const [l, i] = pendingLive.shift();
-        if (!l.isConnected || scrolling) continue;
+        l._q = 0;
+        if (!l.isConnected) continue;
+        // a scroll started before this tile was built: drop the empty layer so the next refresh rebuilds it
+        if (scrolling) { l.remove(); continue; }
         try {
           const svg = await svgFor(i);
-          if (!l.isConnected || l.dataset.idx != i) continue;
+          if (!l.isConnected || l.dataset.idx != i) { l.remove(); continue; }
           l.innerHTML = svg;
           const s = l.firstElementChild;
           if (s && s.pauseAnimations) {
