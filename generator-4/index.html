@@ -1307,22 +1307,22 @@ function renderFromTraits(picks, index, seed, opts) {
   const hands = [];  // { x, y, flip, rot }
   let sparks = null;
   if (armStyle === 'floating') {
-    for (const side of [-1, 1]) hands.push({ x: headCx + side * (bodyW + 46), y: shoulderY + 92, flip: side < 0, float: true });
+    for (const side of [-1, 1]) hands.push({ x: headCx + side * (bodyW + 46), y: shoulderY + 92, flip: side < 0, float: true, key: side < 0 ? 'L' : 'R' });
   } else if (armStyle === 'on_floor') {
-    for (const side of [-1, 1]) { const p = floorArm(side); arms.push({ pts: p, kind: 'tube' }); hands.push({ x: p[2][0], y: p[2][1] + 2, flip: side < 0 }); }
+    for (const side of [-1, 1]) { const p = floorArm(side), key = side < 0 ? 'L' : 'R'; arms.push({ pts: p, kind: 'tube', key }); hands.push({ x: p[2][0], y: p[2][1] + 2, flip: side < 0, key }); }
   } else if (armStyle === 'broken') {
     const L = armPath(-1), R = armPath(1);
     const mid = [L[0][0] + (L[1][0] - L[0][0]) * 0.9 - 4, L[0][1] + (L[1][1] - L[0][1]) * 0.9];
-    arms.push({ pts: [L[0], mid], kind: 'stub' });
+    arms.push({ pts: [L[0], mid], kind: 'stub', key: 'stub' });
     sparks = mid;
-    arms.push({ pts: R, kind: 'tube' });
-    hands.push({ x: R[2][0], y: R[2][1] + 8, flip: false });
+    arms.push({ pts: R, kind: 'tube', key: 'R' });
+    hands.push({ x: R[2][0], y: R[2][1] + 8, flip: false, key: 'R' });
     // the snapped-off forearm lying on the ground to the left
     const gy = groundY - 8;
-    arms.push({ pts: [[headCx - 196, gy + 1], [headCx - 156, gy - 2], [headCx - 116, gy - 4]], kind: 'tube' });
-    hands.push({ x: headCx - 204, y: gy - 4, flip: true, rot: 90 });
+    arms.push({ pts: [[headCx - 196, gy + 1], [headCx - 156, gy - 2], [headCx - 116, gy - 4]], kind: 'tube', key: 'floor' });
+    hands.push({ x: headCx - 204, y: gy - 4, flip: true, rot: 90, key: 'floor' });
   } else {
-    for (const side of [-1, 1]) { const p = armPath(side); arms.push({ pts: p, kind: armStyle === 'jointed' || armStyle === 'spring' || armStyle === 'telescopic' ? armStyle : 'tube' }); hands.push({ x: p[2][0], y: p[2][1] + 8, flip: side < 0 }); }
+    for (const side of [-1, 1]) { const p = armPath(side), key = side < 0 ? 'L' : 'R'; arms.push({ pts: p, kind: armStyle === 'jointed' || armStyle === 'spring' || armStyle === 'telescopic' ? armStyle : 'tube', key }); hands.push({ x: p[2][0], y: p[2][1] + 8, flip: side < 0, key }); }
   }
 
   let defs = paint.defs, bodyRivets = '';
@@ -1371,7 +1371,26 @@ function renderFromTraits(picks, index, seed, opts) {
   };
   const joint = (x, y, r) => '<circle cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="' + r + '" fill="' + paint.shoe + '" stroke="' + ink + '" stroke-width="3.2"/>' +
     '<circle cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="' + (r * 0.32).toFixed(1) + '" fill="' + ink + '"/>';
+  // animate: arms and hands come alive. Each arm swings from its shoulder (hand moving with it), floating
+  // hands drift, the broken stub twitches and the snapped-off forearm on the floor jerks now and then.
+  // Arm and hand share one timing per key, so they move as one piece.
+  const armMove = {};
+  if (liveOn) {
+    const ar2 = mulberry32((seed ?? 0) * 83003 + index * 59 + 11), f2 = (v) => v.toFixed(2);
+    for (const a of arms) {
+      const piv = a.key === 'floor' ? a.pts[2] : a.pts[0], px = piv[0].toFixed(1), py = piv[1].toFixed(1);
+      const dir = a.key === 'L' ? -1 : 1, d = f2(2.8 + ar2() * 1.6), b = f2(a.key === 'L' ? 0 : 0.9 + ar2());
+      let vals, kt = '';
+      if (a.key === 'floor') { vals = [0, 0, 7, 0, 4, 0]; kt = ' keyTimes="0;0.6;0.66;0.72;0.78;1"'; }
+      else if (a.key === 'stub') { vals = [0, 0, -9, 3, 0]; kt = ' keyTimes="0;0.7;0.75;0.8;1"'; }
+      else vals = [0, (armStyle === 'on_floor' ? 3 : 7) * dir, 0];
+      armMove[a.key] = '<animateTransform attributeName="transform" type="rotate" values="' + vals.map((v) => v + ' ' + px + ' ' + py).join(';') + '"' + kt + ' dur="' + d + 's" begin="-' + b + 's" repeatCount="indefinite"/>';
+    }
+    for (const h of hands) if (h.float) armMove[h.key] = '<animateTransform attributeName="transform" type="translate" values="0 0;0 ' + (h.key === 'L' ? -8 : 8) + ';0 0" dur="' + f2(2.4 + ar2()) + 's" repeatCount="indefinite"/>';
+  }
+  const moving = (key, markup) => armMove[key] ? '<g>' + armMove[key] + markup + '</g>' : markup;
   for (const a of arms) {
+    const before = body;
     if (a.kind === 'jointed') {
       body += tube(a.pts, 12, ink) + tube(a.pts, 6.5, solidFill);
       body += joint(a.pts[1][0], a.pts[1][1], 8) + joint(a.pts[2][0], a.pts[2][1], 6);
@@ -1394,14 +1413,17 @@ function renderFromTraits(picks, index, seed, opts) {
     } else {
       body += limb(a.pts, 1.6);
     }
+    if (armMove[a.key]) body = before + moving(a.key, body.slice(before.length));
   }
   if (sparks) {
+    const sparkStart = body.length;
     const [sx, sy] = sparks;
     for (let i = 0; i < 6; i++) {
       const ang = -2.6 + i * 0.5 + rj(rng, 0.15), l1 = 10 + rng() * 3, l2 = l1 + 8 + rng() * 8;
       body += '<path d="M ' + (sx + Math.cos(ang) * l1).toFixed(1) + ' ' + (sy + Math.sin(ang) * l1).toFixed(1) + ' L ' + (sx + Math.cos(ang) * l2).toFixed(1) + ' ' + (sy + Math.sin(ang) * l2).toFixed(1) + '" stroke="#FFC93C" stroke-width="3" stroke-linecap="round"/>';
     }
     body += '<circle cx="' + sx + '" cy="' + sy + '" r="4" fill="#FFE27A"/>';
+    if (liveOn) body = body.slice(0, sparkStart) + '<g><animate attributeName="opacity" values="1;0.2;1;0.6;1" dur="0.9s" repeatCount="indefinite"/>' + body.slice(sparkStart) + '</g>';
   }
   body += limb(legL, 1.2, peg, legFill) + limb(legR, 1.2, peg, legFill);
   // knee bolts
@@ -1412,6 +1434,7 @@ function renderFromTraits(picks, index, seed, opts) {
     const hs = h.float ? 1.6 : (h.rot || armStyle === 'on_floor') ? 1 : 1.2;
     if (hs !== 1) g = '<g transform="translate(' + h.x + ' ' + h.y + ') scale(' + hs + ') translate(' + -h.x + ' ' + -h.y + ')">' + g + '</g>';
     if (h.rot) g = '<g transform="rotate(' + h.rot + ' ' + h.x + ' ' + h.y + ')">' + g + '</g>';
+    g = moving(h.key, g);
     if (h.float) {
       const d = h.flip ? 1 : -1; // motion marks point back toward the body
       g += '<path d="M ' + (h.x + d * 30) + ' ' + (h.y - 6) + ' q ' + (d * 6) + ' 8 0 16 M ' + (h.x + d * 37) + ' ' + (h.y - 2) + ' q ' + (d * 4) + ' 6 0 10" stroke="' + ink + '" stroke-width="2.4" fill="none" stroke-linecap="round" opacity=".6"/>';
