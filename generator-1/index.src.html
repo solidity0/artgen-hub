@@ -343,9 +343,9 @@ function oneOfOneComboSpaceSize() {
   return total;
 }
 
-function pickTrait(rng, key, tierOverride, poolOverride) {
+function pickTrait(rng, key, tierOverride) {
   const selected = locks[key];
-  const pool = poolOverride || TRAITS[key];
+  const pool = TRAITS[key];
   if (selected && selected.length) {
     const subset = pool.filter(p => selected.includes(p.id));
     if (subset.length) return weightedPick(rng, subset);
@@ -394,10 +394,7 @@ function generateOne(index, seed, opts) {
     const altPool = TRAITS.background.filter(b => !ONE_OF_ONE_EXCLUDED_BACKGROUNDS.includes(b.id));
     background = weightedPick(rng, altPool);
   }
-  // a body lock picks straight from everything locked; otherwise the classic body is rolled as before
-  // and dressBody() may swap it into a jacket on its own seeded stream
-  const body = (locks.body && locks.body.length) ? pickTrait(rng, 'body', tierOverride)
-    : dressBody(pickTrait(rng, 'body', tierOverride, TRAITS.body.filter(b => !b.jacket)), seed, index, tierOverride || currentTier);
+  const body = pickTrait(rng, 'body', tierOverride);
   const bodyColor = pickTrait(rng, 'bodyColor', tierOverride);
   // 'size' has no 'rare'-tagged option at all (small/medium=common,
   // large=uncommon) — the normal tier-fallback for tier='rare' lands on
