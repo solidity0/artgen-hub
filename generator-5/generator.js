@@ -602,11 +602,12 @@ function ambientBg(x, y, w, h, uid, seed, index) {
 
     let svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${WIDTH} ${HEIGHT}" width="${WIDTH}" height="${HEIGHT}">`;
     svg += `<defs>` +
+      (animate ? `<radialGradient id="eg${uid}"><stop offset="0" stop-color="${eyeHex || '#ffffff'}"/><stop offset="0.45" stop-color="${eyeHex || '#ffffff'}" stop-opacity="0.8"/><stop offset="1" stop-color="${eyeHex || '#ffffff'}" stop-opacity="0"/></radialGradient>` : '') +
       `<filter id="gl${uid}" x="-150%" y="-150%" width="400%" height="400%"><feGaussianBlur stdDeviation="2.5"/></filter>` +
       `<filter id="bl${uid}" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="16"/></filter>` +
       `<clipPath id="hc${uid}"><path d="${headD}"/></clipPath></defs>`;
 
-    { const bgm = backgroundMarkup(rng, t.background, bgBase, ink, uid);
+    { const bgm = backgroundMarkup(rng, t.background, bgBase, ink, uid, animate);
       svg += animate ? sceneWrap(liveBg(bgm, piece.seed, piece.index), ({ static: 'jitter', void: 'breathe drift', blood: 'drift', fog: 'drift', smoke: 'drift rise', hatch: 'drift', paper: 'drift' })[t.background] || 'drift', piece.seed, piece.index, WIDTH, HEIGHT) + ambientBg(0, 0, WIDTH, HEIGHT, uid + '_' + piece.index, piece.seed, piece.index) : bgm; }
 
     const headStart = svg.length;
@@ -715,7 +716,7 @@ function ambientBg(x, y, w, h, uid, seed, index) {
     return svg + `</svg>`;
   }
 
-  function backgroundMarkup(rng, id, base, ink, uid) {
+  function backgroundMarkup(rng, id, base, ink, uid, animate) {
     let s = `<rect width="${WIDTH}" height="${HEIGHT}" fill="${base}"/>`;
     const dots = (n, col, rmin, rmax, omin, omax) => {
       let o = '';
@@ -723,6 +724,14 @@ function ambientBg(x, y, w, h, uid, seed, index) {
       return o;
     };
     const blobs = (n, cols, op) => {
+      // animated version: soft-edged gradient ellipses instead of a live 16px blur (same look, far cheaper
+      // to redraw every frame). The rng draws are identical, so the scene layout is the same.
+      if (animate) {
+        let o = '', defs = '';
+        cols.forEach((c, k) => { defs += `<radialGradient id="sb${uid}${k}"><stop offset="0" stop-color="${c}" stop-opacity="${op}"/><stop offset="0.62" stop-color="${c}" stop-opacity="${op}"/><stop offset="1" stop-color="${c}" stop-opacity="0"/></radialGradient>`; });
+        for (let i = 0; i < n; i++) { const cx = rng() * WIDTH, cy = rng() * HEIGHT, rx = 40 + rng() * 70, ry = 30 + rng() * 50; o += `<ellipse cx="${f(cx)}" cy="${f(cy)}" rx="${f(rx + 26)}" ry="${f(ry + 26)}" fill="url(#sb${uid}${i % cols.length})"/>`; }
+        return `<defs>${defs}</defs>` + o;
+      }
       let o = `<g filter="url(#bl${uid})">`;
       for (let i = 0; i < n; i++) o += `<ellipse cx="${f(rng() * WIDTH)}" cy="${f(rng() * HEIGHT)}" rx="${f(40 + rng() * 70)}" ry="${f(30 + rng() * 50)}" fill="${cols[i % cols.length]}" opacity="${op}"/>`;
       return o + '</g>';
@@ -888,7 +897,7 @@ function ambientBg(x, y, w, h, uid, seed, index) {
       x: HX + side * (ex + jit(rng, 3)), y: HY + P.eyeY + jit(rng, 3), r: 10 + jit(rng, 2)
     }));
     const glow = (x, y, r) => !eyeHex ? '' : animate
-      ? `<circle cx="${f(x)}" cy="${f(y)}" r="${f(r)}" fill="${eyeHex}" opacity=".75" filter="url(#gl${uid})"><animate attributeName="opacity" values=".4;.95;.4" dur="${pulseDur}s" repeatCount="indefinite"/></circle>`
+      ? `<circle cx="${f(x)}" cy="${f(y)}" r="${f(r + 4)}" fill="url(#eg${uid})" opacity=".75"><animate attributeName="opacity" values=".4;.95;.4" dur="${pulseDur}s" repeatCount="indefinite"/></circle>`
       : `<circle cx="${f(x)}" cy="${f(y)}" r="${f(r)}" fill="${eyeHex}" opacity=".75" filter="url(#gl${uid})"/>`;
 
     /* eyes */

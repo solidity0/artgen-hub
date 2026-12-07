@@ -675,6 +675,20 @@ function renderGlyphSVG(picks, index, seed, opts) {
   const vignette = palette.invert ? '' :
     `<radialGradient id="vig${index}" cx="50%" cy="50%" r="62%"><stop offset="0%" stop-color="#000" stop-opacity="0"/><stop offset="100%" stop-color="#000" stop-opacity="0.6"/></radialGradient><rect width="600" height="600" fill="url(#vig${index})"/>`;
 
+  // gallery tiles (opts.parts): a still base the page rasterises once (background, field, glow, HUD) and a
+  // light live overlay (scanning light, the moving glyph, vignette), so only the moving parts redraw
+  if (opts && opts.parts) {
+    const fo = fieldOverlay(rng, field, palette.invert, index);
+    const head = `<svg width="600" height="600" viewBox="0 0 600 600" xmlns="http://www.w3.org/2000/svg">
+<defs>
+<g id="fg${index}">${staticGlyph}</g>
+<radialGradient id="emit${index}" cx="50%" cy="50%" r="52%"><stop offset="0%" stop-color="${hexA(glow,0.2)}"/><stop offset="55%" stop-color="${hexA(glow,0.06)}"/><stop offset="100%" stop-color="${hexA(glow,0)}"/></radialGradient>
+</defs>`;
+    const base = head + `<rect width="600" height="600" fill="${bg}"/>${fo}<rect width="600" height="600" fill="url(#emit${index})"/>${hudFrame(seed, index, ink, glow)}</svg>`;
+    const overlay = `<defs><g id="fg${index}">${staticGlyph}</g></defs>` + sceneWrap('', 'sweep', seed, index)
+      + `<g transform="translate(300 300) scale(1.2) translate(-300 -300)">${slipLayers}${mainLayer}<g color="#ffffff" stroke-width="1.1" opacity="0.7"><use href="#fg${index}"/></g></g>${vignette}`;
+    return { base, overlay };
+  }
   return `<svg width="600" height="600" viewBox="0 0 600 600" xmlns="http://www.w3.org/2000/svg">
 <defs>
 <g id="fg${index}">${staticGlyph}</g>
