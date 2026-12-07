@@ -938,7 +938,7 @@ const ANIM_SRC = p => getDisplaySVG(p);
   setInterval(() => {
     if (scrolling || !ticking.size || document.hidden) return;
     const t = performance.now() / 1000;
-    for (const s of ticking) { if (!s.isConnected) { ticking.delete(s); continue; } try { s.setCurrentTime(t); } catch (e) {} }
+    for (const s of ticking) { if (!s.isConnected) { ticking.delete(s); continue; } try { s.setCurrentTime(t + (s._off || 0)); } catch (e) {} }
   }, 1000 / TICK_FPS);
   function clearLive() { urls.clear(); ticking.clear(); }
   function refresh() {
@@ -973,7 +973,11 @@ const ANIM_SRC = p => getDisplaySVG(p);
           if (!l.isConnected || l.dataset.idx != i) continue;
           l.innerHTML = svg;
           const s = l.firstElementChild;
-          if (s && s.pauseAnimations) { s.pauseAnimations(); s.setCurrentTime(performance.now() / 1000); ticking.add(s); }
+          if (s && s.pauseAnimations) {
+            // every card runs on its own clock offset, so blinks, hops and flickers never line up across cards
+            s._off = ((i * 2654435761) % 1000003) / 1000003 * 37;
+            s.pauseAnimations(); s.setCurrentTime(performance.now() / 1000 + s._off); ticking.add(s);
+          }
           requestAnimationFrame(() => l.classList.add('on'));
         } catch (e) { l.remove(); }
       }

@@ -847,20 +847,26 @@ function ambientBg(x, y, w, h, uid, seed, index) {
       : `<circle cx="${f(x)}" cy="${f(y)}" r="${f(r)}" fill="${eyeHex}" opacity=".75" filter="url(#gl${uid})"/>`;
 
     /* eyes */
+    // animate: every eye blinks (both together, own seeded rhythm per piece); pupils glance around
+    const er = mulberry32(hashSeed(String(uid), 'eyes-anim'));
+    const blinkDur = (3.2 + er() * 2.6).toFixed(2), blinkAt = (er() * 3).toFixed(2), lookDur = (4 + er() * 3).toFixed(2);
+    const blink = (inner, x, y) => animate ? `<g transform="translate(${f(x)} ${f(y)})"><g><animateTransform attributeName="transform" type="scale" values="1 1;1 1;1 0.08;1 1;1 1" keyTimes="0;0.9;0.94;0.98;1" dur="${blinkDur}s" begin="-${blinkAt}s" repeatCount="indefinite"/><g transform="translate(${f(-x)} ${f(-y)})">${inner}</g></g></g>` : inner;
+    const look = (inner) => animate ? `<g><animateTransform attributeName="transform" type="translate" values="0 0;0 0;2.6 0;2.6 0;-2.6 0.6;-2.6 0.6;0 0" keyTimes="0;0.2;0.28;0.48;0.56;0.8;1" dur="${lookDur}s" repeatCount="indefinite"/>${inner}</g>` : inner;
     if (t.eyes === 'visor') {
       const x0 = eyes[0].x - 20, x1 = eyes[1].x + 20, y = (eyes[0].y + eyes[1].y) / 2;
       s += glow(eyes[0].x, y, 16) + glow(eyes[1].x, y, 16);
       s += sketch(rng, [[x0, y - 8], [x1, y - 9], [x1, y + 7], [x0, y + 8]], true, featInk, { fill: featInk, ghost: false });
-      for (const e of eyes) s += `<rect x="${f(e.x - 8)}" y="${f(y - 2)}" width="16" height="3.4" fill="${eyeHex || headFill}"/>`;
+      for (const e of eyes) s += look(`<rect x="${f(e.x - 8)}" y="${f(y - 2)}" width="16" height="3.4" fill="${eyeHex || headFill}"/>`);
     } else {
       for (const e of eyes) {
         const { x, y, r } = e;
         if (halo) s += `<circle cx="${f(x)}" cy="${f(y)}" r="${f(r + 7)}" fill="${headFill}"/>`;
         s += glow(x, y, r * (t.eyes === 'hollow' ? 1.3 : 1.45));
+        const eyeStart = s.length;
         switch (t.eyes) {
           case 'ring':
             s += sketch(rng, circ(rng, x, y, r), true, featInk, { fill: headFill, w: 1.9 });
-            s += `<circle cx="${f(x + jit(rng, 1.5))}" cy="${f(y + jit(rng, 1.5))}" r="${f(r * 0.42)}" fill="${col}"/>`;
+            s += look(`<circle cx="${f(x + jit(rng, 1.5))}" cy="${f(y + jit(rng, 1.5))}" r="${f(r * 0.42)}" fill="${col}"/>`);
             break;
           case 'dot':
             s += sketch(rng, circ(rng, x, y, r * 0.75, 9), true, featInk, { fill: col, w: 1.6, ghost: false });
@@ -894,7 +900,7 @@ function ambientBg(x, y, w, h, uid, seed, index) {
             // almond eye with a vertical predator slit
             const al = [[x - r * 1.3, y], [x - r * 0.4, y - r * 0.8], [x + r * 0.4, y - r * 0.8], [x + r * 1.3, y], [x + r * 0.4, y + r * 0.8], [x - r * 0.4, y + r * 0.8]];
             s += sketch(rng, al, true, featInk, { fill: eyeHex || headFill, w: 1.8, ghost: false });
-            s += `<ellipse cx="${f(x)}" cy="${f(y)}" rx="${f(r * 0.18)}" ry="${f(r * 0.7)}" fill="${featInk === headFill ? ink : (eyeHex ? '#0a0a0a' : featInk)}"/>`;
+            s += `<ellipse cx="${f(x)}" cy="${f(y)}" rx="${f(r * 0.18)}" ry="${f(r * 0.7)}" fill="${featInk === headFill ? ink : (eyeHex ? '#0a0a0a' : featInk)}"${animate ? `><animate attributeName="rx" values="${f(r * 0.18)};${f(r * 0.18)};${f(r * 0.42)};${f(r * 0.18)}" keyTimes="0;0.5;0.7;1" dur="${lookDur}s" repeatCount="indefinite"/></ellipse>` : '/>'}`;
             break;
           }
           case 'bleeding': {
@@ -906,9 +912,10 @@ function ambientBg(x, y, w, h, uid, seed, index) {
           }
           case 'third_eye':
             s += sketch(rng, circ(rng, x, y, r), true, featInk, { fill: headFill, w: 1.9 });
-            s += `<circle cx="${f(x + jit(rng, 1.5))}" cy="${f(y + jit(rng, 1.5))}" r="${f(r * 0.42)}" fill="${col}"/>`;
+            s += look(`<circle cx="${f(x + jit(rng, 1.5))}" cy="${f(y + jit(rng, 1.5))}" r="${f(r * 0.42)}" fill="${col}"/>`);
             break;
         }
+        if (animate) s = s.slice(0, eyeStart) + blink(s.slice(eyeStart), x, y);
       }
     }
 
