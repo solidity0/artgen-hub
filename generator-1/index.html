@@ -388,10 +388,7 @@ const TRAITS = {
     { id: 'hoodie',     weight: 20, rarity: 'uncommon' },
     { id: 'tattered',   weight: 14, rarity: 'rare' },
     { id: 'armored',    weight: 16, rarity: 'rare' },
-    { id: 'exosuit',    weight: 14, rarity: 'rare' },
-    // v9.3 broad rounded shoulders (the Gen 3 bust, drawn Gen 1 style). Never rolled directly — a seeded
-    // swap gives it to ~1 in 6 pieces, so pieces that keep their body are unchanged
-    { id: 'shoulders',  weight: 14, rarity: 'uncommon', swapOnly: true }
+    { id: 'exosuit',    weight: 14, rarity: 'rare' }
   ],
   bodyColor: [
     { id: 'bone',      hex: '#ece0d8', weight: 26, rarity: 'common' },
@@ -532,10 +529,6 @@ function pickBuild(seed, index, lockIds) {
   return weightedPick(mulberry32(((seed ?? 0) * 100003 + (index | 0) * 7 + 733) >>> 0), pool.length ? pool : TRAITS.build);
 }
 const FEATURE_BODIES = ['tattered', 'armored', 'exosuit'];
-function shoulderBody(body, seed, index) {
-  const r = mulberry32(((seed ?? 0) * 100003 + (index | 0) * 7 + 1291) >>> 0);
-  return r() < 0.16 ? TRAITS.body.find(b => b.id === 'shoulders') : body;
-}
 function featureBody(body, seed, index) {
   if (!body || FEATURE_BODIES.includes(body.id)) return body;
   const r = mulberry32(((seed ?? 0) * 100003 + (index | 0) * 7 + 911) >>> 0);
@@ -730,14 +723,6 @@ function bodyMarkup(bodyId, colorHex, bgFill) {
   const baseHex = dist < 15 ? (luma(colorHex) > 128 ? shade(colorHex, -55) : shade(colorHex, 55)) : colorHex;
   const strokeAttr = lowContrast ? ` stroke="${luma(baseHex) > 128 ? shade(baseHex, -40) : shade(baseHex, 40)}" stroke-width="2"` : '';
   switch (bodyId) {
-    case 'shoulders': {
-      // broad, rounded shoulders with near-straight sides: flat Gen 1 fill, a darker shadow side and a soft collar line
-      const B = 'M 150 600 L 150 448 Q 150 372 226 364 Q 300 356 374 364 Q 450 372 450 448 L 450 600 Z';
-      return `<rect x="284" y="315" width="32" height="54" fill="#0a0a0a"/><path d="${B}" fill="${baseHex}"${strokeAttr}/>`
-        + `<path d="M 352 362 Q 374 364 374 364 Q 450 372 450 448 L 450 600 L 382 600 Q 396 470 352 362 Z" fill="${shade(baseHex, -22)}" opacity="0.8"/>`
-        + `<path d="M 262 366 Q 300 390 338 366" fill="none" stroke="${shade(baseHex, -30)}" stroke-width="4" stroke-linecap="round"/>`
-        + `<path d="M 386 470 L 404 520 M 394 466 L 412 516 M 402 462 L 420 512" stroke="${shade(baseHex, 30)}" stroke-width="2" opacity="0.5"/>`;
-    }
     case 'suit':
       return `<rect x="284" y="315" width="32" height="35" fill="#0a0a0a"/><path d="M 282 335 L 282 360 Q 200 365 195 580 L 405 580 Q 400 365 318 360 L 318 335 Z" fill="${baseHex}"${strokeAttr}/>`;
     case 'turtleneck':
@@ -1579,8 +1564,7 @@ function composeDrifter(p, seed, index) {
   const uid = 'd' + (seed ?? 0) + '_' + index;
   const tilt = ((r() - 0.5) * 9).toFixed(2);              // head cocked left / right
   const headScale = (0.94 + r() * 0.14).toFixed(3);          // small-headed to big-headed
-  const shoulders = /M 150 600 L 150 448/.test(p.body);
-  const bodyScaleX = (shoulders ? 0.94 + r() * 0.12 : p.wide ? 1.18 + r() * 0.08 : 0.86 + r() * 0.26).toFixed(3); // lanky to stocky; 'wide' build is a broad bell
+  const bodyScaleX = (p.wide ? 1.18 + r() * 0.08 : 0.86 + r() * 0.26).toFixed(3); // lanky to stocky; 'wide' build is a broad bell
   const slouch = ((r() - 0.5) * (p.wide ? 6 : 18)).toFixed(1);              // body drifts off-centre a little
   const faceScale = 1.1;                                    // eyes + mouth drawn bigger; anchored at the mouth line so the mouth never slides toward the chin
   const INKS = ['#ff48b0', '#0078bf', '#00a95c', '#ff6c2f', '#765ba7', '#ffb511'];
@@ -1629,7 +1613,7 @@ function generatePiece(index, seed, tier, opts) {
     const altPool = TRAITS.background.filter(b => !ONE_OF_ONE_EXCLUDED_BACKGROUNDS.includes(b.id));
     background = pickByRarity(rng, altPool, t);
   }
-  const body       = shoulderBody(featureBody(pickByRarity(rng, TRAITS.body.filter(b => !b.swapOnly), t), seed, index), seed, index);
+  const body       = featureBody(pickByRarity(rng, TRAITS.body, t), seed, index);
   const bodyColor  = pickByRarity(rng, TRAITS.bodyColor, t);
   const size       = pickByRarity(rng, TRAITS.size, t);
   const headShape  = pickByRarity(rng, TRAITS.headShape, t);
@@ -1736,7 +1720,7 @@ function characterName(index, seed) {
 const api = { characterName,
   generatePiece, generateBatch, TRAITS, TIER_FALLBACK,
   mulberry32, weightedPick, pickByRarity, shade,
-  featureBody, shoulderBody, pickBuild, bodyMarkup, headMarkup, eyesMarkup, mouthMarkup, backgroundOverlay, accessoryMarkup, composeDrifter,
+  featureBody, pickBuild, bodyMarkup, headMarkup, eyesMarkup, mouthMarkup, backgroundOverlay, accessoryMarkup, composeDrifter,
   BLACK_HEAD_COLORS, BLACK_BODY_COLORS, DARK_BACKGROUNDS_FOR_BLACK_COMBO
 };
 if (typeof module !== 'undefined' && module.exports) {
@@ -1807,9 +1791,9 @@ function oneOfOneComboSpaceSize() {
   return total;
 }
 
-function pickTrait(rng, key, tierOverride, poolOverride) {
+function pickTrait(rng, key, tierOverride) {
   const selected = locks[key];
-  const pool = poolOverride || TRAITS[key];
+  const pool = TRAITS[key];
   if (selected && selected.length) {
     const subset = pool.filter(p => selected.includes(p.id));
     if (subset.length) return weightedPick(rng, subset);
@@ -1859,7 +1843,7 @@ function generateOne(index, seed, opts) {
     background = weightedPick(rng, altPool);
   }
   // a body lock is respected as-is; otherwise tattered / armored / exosuit get their extra chance
-  const body = (locks.body && locks.body.length) ? pickTrait(rng, 'body', tierOverride) : shoulderBody(featureBody(pickTrait(rng, 'body', tierOverride, TRAITS.body.filter(b => !b.swapOnly)), seed, index), seed, index);
+  const body = (locks.body && locks.body.length) ? pickTrait(rng, 'body', tierOverride) : featureBody(pickTrait(rng, 'body', tierOverride), seed, index);
   const bodyColor = pickTrait(rng, 'bodyColor', tierOverride);
   const build = pickBuild(seed, index, locks.build);
   // 'size' has no 'rare'-tagged option at all (small/medium=common,

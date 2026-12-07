@@ -343,9 +343,9 @@ function oneOfOneComboSpaceSize() {
   return total;
 }
 
-function pickTrait(rng, key, tierOverride, poolOverride) {
+function pickTrait(rng, key, tierOverride) {
   const selected = locks[key];
-  const pool = poolOverride || TRAITS[key];
+  const pool = TRAITS[key];
   if (selected && selected.length) {
     const subset = pool.filter(p => selected.includes(p.id));
     if (subset.length) return weightedPick(rng, subset);
@@ -395,7 +395,7 @@ function generateOne(index, seed, opts) {
     background = weightedPick(rng, altPool);
   }
   // a body lock is respected as-is; otherwise tattered / armored / exosuit get their extra chance
-  const body = (locks.body && locks.body.length) ? pickTrait(rng, 'body', tierOverride) : shoulderBody(featureBody(pickTrait(rng, 'body', tierOverride, TRAITS.body.filter(b => !b.swapOnly)), seed, index), seed, index);
+  const body = (locks.body && locks.body.length) ? pickTrait(rng, 'body', tierOverride) : featureBody(pickTrait(rng, 'body', tierOverride), seed, index);
   const bodyColor = pickTrait(rng, 'bodyColor', tierOverride);
   const build = pickBuild(seed, index, locks.build);
   // 'size' has no 'rare'-tagged option at all (small/medium=common,
