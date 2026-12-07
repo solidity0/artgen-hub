@@ -398,7 +398,6 @@ function generateOne(index, seed, opts) {
   const body = (locks.body && locks.body.length) ? pickTrait(rng, 'body', tierOverride) : featureBody(pickTrait(rng, 'body', tierOverride), seed, index);
   const bodyColor = pickTrait(rng, 'bodyColor', tierOverride);
   const build = pickBuild(seed, index, locks.build);
-  const detail = pickDetail(seed, index, locks.detail);
   // 'size' has no 'rare'-tagged option at all (small/medium=common,
   // large=uncommon) — the normal tier-fallback for tier='rare' lands on
   // 'large' every time, since it's the only non-common choice, not because
@@ -436,8 +435,8 @@ function generateOne(index, seed, opts) {
 
   if (!(opts && opts.render)) return lazyPiece({
     index, isOneOfOne,
-    traits: { background: background.id, body: body.id, build: build.id, detail: detail.id, bodyColor: bodyColor.id, size: size.id, headShape: headShape.id, headColor: headColor.id, eyeShape: eyeShape.id, eyeColor: eyeColor.id, mouth: mouth.id, accessory: accessory.id },
-    rarity: { background: background.rarity, body: body.rarity, build: build.rarity, detail: detail.rarity, bodyColor: bodyColor.rarity, size: size.rarity, headShape: headShape.rarity, headColor: headColor.rarity, eyeShape: eyeShape.rarity, eyeColor: eyeColor.rarity, mouth: mouth.rarity, accessory: accessory.rarity }
+    traits: { background: background.id, body: body.id, build: build.id, bodyColor: bodyColor.id, size: size.id, headShape: headShape.id, headColor: headColor.id, eyeShape: eyeShape.id, eyeColor: eyeColor.id, mouth: mouth.id, accessory: accessory.id },
+    rarity: { background: background.rarity, body: body.rarity, build: build.rarity, bodyColor: bodyColor.rarity, size: size.rarity, headShape: headShape.rarity, headColor: headColor.rarity, eyeShape: eyeShape.rarity, eyeColor: eyeColor.rarity, mouth: mouth.rarity, accessory: accessory.rarity }
   }, index, seed, opts);
   // Build every non-eye layer exactly ONCE. These all consume rng internally
   // (cracked-head jitter, dot scatter, background texture) — calling them a
@@ -464,7 +463,7 @@ function generateOne(index, seed, opts) {
   // v9 riso-print composition (shared with generator.js): tilt / build variety, ink outline,
   // halftone, mis-registered second ink, cast shadow and paper grain
   const tearsAcc = accessory.id === 'tears';
-  const wrap = eyesPart => composeDrifter({ detail: detailMarkup(detail.id, bodyColor.hex, eyeColor.hex), wide: build.id === 'wide', bgFill: background.fill, bgOverlay, body: bodyPart, head: headPart, eyes: eyesPart,
+  const wrap = eyesPart => composeDrifter({ wide: build.id === 'wide', bgFill: background.fill, bgOverlay, body: bodyPart, head: headPart, eyes: eyesPart,
     mouth: mouthPart, tears: tearsAcc ? accessoryPart : '', overlay: tearsAcc ? '' : accessoryPart }, seed | 0, index);
 
   // svgStatic: ALWAYS motion-free — used for grid thumbnails. Running hundreds
@@ -484,13 +483,13 @@ function generateOne(index, seed, opts) {
   return {
     index, svg, svgStatic, isOneOfOne,
     traits: {
-      background: background.id, body: body.id, build: build.id, detail: detail.id, bodyColor: bodyColor.id, size: size.id,
+      background: background.id, body: body.id, build: build.id, bodyColor: bodyColor.id, size: size.id,
       headShape: headShape.id, headColor: headColor.id,
       eyeShape: eyeShape.id, eyeColor: eyeColor.id,
       mouth: mouth.id, accessory: accessory.id
     },
     rarity: {
-      background: background.rarity, body: body.rarity, build: build.rarity, detail: detail.rarity, bodyColor: bodyColor.rarity, size: size.rarity,
+      background: background.rarity, body: body.rarity, build: build.rarity, bodyColor: bodyColor.rarity, size: size.rarity,
       headShape: headShape.rarity, headColor: headColor.rarity,
       eyeShape: eyeShape.rarity, eyeColor: eyeColor.rarity,
       mouth: mouth.rarity, accessory: accessory.rarity
@@ -503,7 +502,6 @@ const CATEGORY_META = [
   { key: 'background', label: 'Background', swatch: 'fill' },
   { key: 'body', label: 'Body' },
   { key: 'build', label: 'Build' },
-  { key: 'detail', label: 'Detail' },
   { key: 'bodyColor', label: 'Body color', swatch: 'hex' },
   { key: 'size', label: 'Size' },
   { key: 'headShape', label: 'Head shape' },
