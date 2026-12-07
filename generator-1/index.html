@@ -414,6 +414,18 @@ const TRAITS = {
   ],
   // v9.2 build: 'wide' draws the same body as a broad, squat bell (the 1/1 look). Rolled on its own seeded
   // stream, so adding it changed no other trait on any existing seed
+  // v9.4 body detail: one small hand-drawn mark on the body. Rolled on its own seeded stream, so adding
+  // it changed no other trait; about half of all pieces stay plain
+  detail: [
+    { id: 'none',     weight: 50, rarity: 'common' },
+    { id: 'stitches', weight: 12, rarity: 'common' },
+    { id: 'patch',    weight: 12, rarity: 'common' },
+    { id: 'strap',    weight: 8,  rarity: 'uncommon' },
+    { id: 'tear',     weight: 7,  rarity: 'uncommon' },
+    { id: 'pin',      weight: 6,  rarity: 'uncommon' },
+    { id: 'drips',    weight: 3,  rarity: 'rare' },
+    { id: 'core',     weight: 2,  rarity: 'rare' }
+  ],
   build: [
     { id: 'standard', weight: 65, rarity: 'common' },
     { id: 'wide',     weight: 35, rarity: 'uncommon' }
@@ -527,6 +539,50 @@ const TIER_FALLBACK = {
 function fixHeadColor(c, seed, index) {
   if (!c || !c.retired) return c;
   return weightedPick(mulberry32(((seed ?? 0) * 100003 + (index | 0) * 7 + 1453) >>> 0), TRAITS.headColor.filter(h => !h.retired && !BLACK_HEAD_COLORS.includes(h.id)));
+}
+function pickDetail(seed, index, lockIds) {
+  const pool = lockIds && lockIds.length ? TRAITS.detail.filter(d => lockIds.includes(d.id)) : TRAITS.detail;
+  return weightedPick(mulberry32(((seed ?? 0) * 100003 + (index | 0) * 7 + 1601) >>> 0), pool.length ? pool : TRAITS.detail);
+}
+// Detail marks sit on the chest (x 232-368, y 395-560, inside every body shape) and are clipped to the body.
+// Ink is a shade of the body colour, so they read as part of the garment; one accent at most.
+function detailMarkup(id, bodyHex, accentHex) {
+  const lightBody = luma(bodyHex) > 120;
+  const ink = shade(bodyHex, lightBody ? -45 : 42), deep = shade(bodyHex, lightBody ? -62 : -40), soft = shade(bodyHex, lightBody ? -20 : 22);
+  const L = (d, w = 2.4, c = ink, op = 1) => `<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" opacity="${op}"/>`;
+  switch (id) {
+    case 'stitches': { // a mended diagonal seam
+      let s = L('M 246 418 Q 292 456 338 512', 2.6);
+      for (let i = 0; i < 7; i++) { const t = i / 6, x = 246 + t * 92, y = 418 + t * 94 - Math.sin(t * Math.PI) * 6; s += L(`M ${x - 6} ${y + 6} L ${x + 6} ${y - 6}`, 2.2); }
+      return s;
+    }
+    case 'patch': { // sewn-on square patch with running-stitch border
+      const pc = shade(bodyHex, lightBody ? -30 : 34);
+      return `<rect x="306" y="430" width="56" height="48" rx="4" fill="${pc}" stroke="${deep}" stroke-width="2" transform="rotate(-6 334 454)"/>`
+        + `<rect x="312" y="436" width="44" height="36" rx="2" fill="none" stroke="${ink}" stroke-width="2.2" stroke-dasharray="5 4" transform="rotate(-6 334 454)"/>`;
+    }
+    case 'strap': { // diagonal strap with a buckle
+      return `<path d="M 236 402 L 252 396 L 372 556 L 356 566 Z" fill="${deep}"/>`
+        + `<rect x="288" y="456" width="20" height="16" rx="2" fill="none" stroke="#c9b27a" stroke-width="2.6" transform="rotate(53 298 464)"/>`;
+    }
+    case 'tear': { // a ragged hole showing the dark underneath, with a couple of loose threads
+      return `<path d="M 246 490 L 260 476 L 272 488 L 288 474 L 296 494 L 284 508 L 290 526 L 268 520 L 254 530 L 250 512 Z" fill="#0d0b0c"/>`
+        + L('M 282 482 q 6 -6 4 -12', 1.4, ink, 0.8) + L('M 258 520 q -4 7 2 11', 1.4, ink, 0.8);
+    }
+    case 'pin': { // a small enamel pin
+      return `<circle cx="334" cy="436" r="17" fill="#c9b27a" stroke="${deep}" stroke-width="2.4"/><circle cx="334" cy="436" r="9" fill="${accentHex}" stroke="${deep}" stroke-width="1.4"/><circle cx="330" cy="431" r="2.6" fill="#fff" opacity="0.8"/>`;
+    }
+    case 'drips': { // paint dripping from the shoulder line
+      let s = '';
+      [[262, 40], [286, 64], [318, 30], [340, 52]].forEach(([x, len]) => { s += `<path d="M ${x - 6} 384 L ${x + 6} 384 L ${x + 4} ${384 + len} A 4 4 0 0 1 ${x - 4} ${384 + len} Z" fill="${accentHex}" opacity="0.9"/>`; });
+      return `<path d="M 230 380 Q 300 392 370 380 L 370 392 Q 300 404 230 392 Z" fill="${accentHex}" opacity="0.9"/>` + s;
+    }
+    case 'core': { // a faint glowing light in the chest
+      return `<circle cx="300" cy="462" r="22" fill="${accentHex}" opacity="0.18"/><circle cx="300" cy="462" r="12" fill="${accentHex}" opacity="0.35"/>`
+        + `<circle cx="300" cy="462" r="6" fill="${accentHex}"/><circle cx="298" cy="460" r="2.2" fill="#fff" opacity="0.85"/>`;
+    }
+    default: return '';
+  }
 }
 function pickBuild(seed, index, lockIds) {
   const pool = lockIds && lockIds.length ? TRAITS.build.filter(b => lockIds.includes(b.id)) : TRAITS.build;
@@ -1577,7 +1633,8 @@ function composeDrifter(p, seed, index) {
   const lightLeft = r() < 0.5;
   const face = `<g transform="translate(300 292) scale(${faceScale}) translate(-300 -292)">${p.eyes}<g transform="translate(0 -8)">${p.mouth}</g>${p.tears || ''}</g>`;
   const headGrp = `<g transform="translate(300 330) rotate(${tilt}) scale(${headScale}) translate(-300 -330)">${p.head}${face}</g>`;
-  const bodyGrp = `<g transform="translate(300 0) scale(${bodyScaleX} 1) translate(-300 0)">${p.body}</g>`;
+  // detail marks are clipped to the body's own silhouette
+  const bodyGrp = `<g transform="translate(300 0) scale(${bodyScaleX} 1) translate(-300 0)">${p.body}${p.detail ? `<clipPath id="bc${uid}">${p.body.replace(/ (fill|stroke|stroke-width|opacity)="[^"]*"/g, '')}</clipPath><g clip-path="url(#bc${uid})">${p.detail}</g>` : ''}</g>`;
   // split heads: keep the neck/collar out of the gap so the split reads as a clean opening
   const split = /data-split="1"/.test(p.head);
   const gapClip = split ? `<clipPath id="gc${uid}"><rect x="0" y="0" width="282" height="600"/><rect x="318" y="0" width="282" height="600"/><rect x="0" y="346" width="600" height="254"/></clipPath>` : '';
@@ -1657,7 +1714,8 @@ function generatePiece(index, seed, tier, opts) {
   const accessoryPart = accessoryMarkup(rng, accessory.id, { eyeShape: eyeShape.id, eyeR: size.eyeR, noMouth: eyeOpts.noMouth });
   const tears = accessory.id === 'tears';
   const build = pickBuild(seed, index);
-  const svg = composeDrifter({ wide: build.id === 'wide', bgFill: background.fill, bgOverlay, body: bodyPart, head: headPart,
+  const detail = pickDetail(seed, index);
+  const svg = composeDrifter({ detail: detailMarkup(detail.id, bodyColor.hex, eyeColor.hex), wide: build.id === 'wide', bgFill: background.fill, bgOverlay, body: bodyPart, head: headPart,
     eyes: eyesMarkup(eyeShape.id, eyeColor.hex, size.eyeR, size.glowR, eyeOpts), mouth: mouthMarkup(mouth.id, headShape.id),
     tears: tears ? accessoryPart : '', overlay: tears ? '' : accessoryPart }, seed, index);
 
@@ -1666,13 +1724,13 @@ function generatePiece(index, seed, tier, opts) {
     svg,
     tier: t,
     traits: {
-      background: background.id, body: body.id, build: build.id, bodyColor: bodyColor.id, size: size.id,
+      background: background.id, body: body.id, build: build.id, detail: detail.id, bodyColor: bodyColor.id, size: size.id,
       headShape: headShape.id, headColor: headColor.id,
       eyeShape: eyeShape.id, eyeColor: eyeColor.id,
       mouth: mouth.id, accessory: accessory.id
     },
     rarity: {
-      background: background.rarity, body: body.rarity, build: build.rarity, bodyColor: bodyColor.rarity, size: size.rarity,
+      background: background.rarity, body: body.rarity, build: build.rarity, detail: detail.rarity, bodyColor: bodyColor.rarity, size: size.rarity,
       headShape: headShape.rarity, headColor: headColor.rarity,
       eyeShape: eyeShape.rarity, eyeColor: eyeColor.rarity,
       mouth: mouth.rarity, accessory: accessory.rarity
@@ -1725,7 +1783,7 @@ function characterName(index, seed) {
 const api = { characterName,
   generatePiece, generateBatch, TRAITS, TIER_FALLBACK,
   mulberry32, weightedPick, pickByRarity, shade,
-  featureBody, fixHeadColor, pickBuild, bodyMarkup, headMarkup, eyesMarkup, mouthMarkup, backgroundOverlay, accessoryMarkup, composeDrifter,
+  featureBody, fixHeadColor, pickBuild, pickDetail, detailMarkup, bodyMarkup, headMarkup, eyesMarkup, mouthMarkup, backgroundOverlay, accessoryMarkup, composeDrifter,
   BLACK_HEAD_COLORS, BLACK_BODY_COLORS, DARK_BACKGROUNDS_FOR_BLACK_COMBO
 };
 if (typeof module !== 'undefined' && module.exports) {
@@ -1851,6 +1909,7 @@ function generateOne(index, seed, opts) {
   const body = (locks.body && locks.body.length) ? pickTrait(rng, 'body', tierOverride) : featureBody(pickTrait(rng, 'body', tierOverride), seed, index);
   const bodyColor = pickTrait(rng, 'bodyColor', tierOverride);
   const build = pickBuild(seed, index, locks.build);
+  const detail = pickDetail(seed, index, locks.detail);
   // 'size' has no 'rare'-tagged option at all (small/medium=common,
   // large=uncommon) — the normal tier-fallback for tier='rare' lands on
   // 'large' every time, since it's the only non-common choice, not because
@@ -1888,8 +1947,8 @@ function generateOne(index, seed, opts) {
 
   if (!(opts && opts.render)) return lazyPiece({
     index, isOneOfOne,
-    traits: { background: background.id, body: body.id, build: build.id, bodyColor: bodyColor.id, size: size.id, headShape: headShape.id, headColor: headColor.id, eyeShape: eyeShape.id, eyeColor: eyeColor.id, mouth: mouth.id, accessory: accessory.id },
-    rarity: { background: background.rarity, body: body.rarity, build: build.rarity, bodyColor: bodyColor.rarity, size: size.rarity, headShape: headShape.rarity, headColor: headColor.rarity, eyeShape: eyeShape.rarity, eyeColor: eyeColor.rarity, mouth: mouth.rarity, accessory: accessory.rarity }
+    traits: { background: background.id, body: body.id, build: build.id, detail: detail.id, bodyColor: bodyColor.id, size: size.id, headShape: headShape.id, headColor: headColor.id, eyeShape: eyeShape.id, eyeColor: eyeColor.id, mouth: mouth.id, accessory: accessory.id },
+    rarity: { background: background.rarity, body: body.rarity, build: build.rarity, detail: detail.rarity, bodyColor: bodyColor.rarity, size: size.rarity, headShape: headShape.rarity, headColor: headColor.rarity, eyeShape: eyeShape.rarity, eyeColor: eyeColor.rarity, mouth: mouth.rarity, accessory: accessory.rarity }
   }, index, seed, opts);
   // Build every non-eye layer exactly ONCE. These all consume rng internally
   // (cracked-head jitter, dot scatter, background texture) — calling them a
@@ -1916,7 +1975,7 @@ function generateOne(index, seed, opts) {
   // v9 riso-print composition (shared with generator.js): tilt / build variety, ink outline,
   // halftone, mis-registered second ink, cast shadow and paper grain
   const tearsAcc = accessory.id === 'tears';
-  const wrap = eyesPart => composeDrifter({ wide: build.id === 'wide', bgFill: background.fill, bgOverlay, body: bodyPart, head: headPart, eyes: eyesPart,
+  const wrap = eyesPart => composeDrifter({ detail: detailMarkup(detail.id, bodyColor.hex, eyeColor.hex), wide: build.id === 'wide', bgFill: background.fill, bgOverlay, body: bodyPart, head: headPart, eyes: eyesPart,
     mouth: mouthPart, tears: tearsAcc ? accessoryPart : '', overlay: tearsAcc ? '' : accessoryPart }, seed | 0, index);
 
   // svgStatic: ALWAYS motion-free — used for grid thumbnails. Running hundreds
@@ -1936,13 +1995,13 @@ function generateOne(index, seed, opts) {
   return {
     index, svg, svgStatic, isOneOfOne,
     traits: {
-      background: background.id, body: body.id, build: build.id, bodyColor: bodyColor.id, size: size.id,
+      background: background.id, body: body.id, build: build.id, detail: detail.id, bodyColor: bodyColor.id, size: size.id,
       headShape: headShape.id, headColor: headColor.id,
       eyeShape: eyeShape.id, eyeColor: eyeColor.id,
       mouth: mouth.id, accessory: accessory.id
     },
     rarity: {
-      background: background.rarity, body: body.rarity, build: build.rarity, bodyColor: bodyColor.rarity, size: size.rarity,
+      background: background.rarity, body: body.rarity, build: build.rarity, detail: detail.rarity, bodyColor: bodyColor.rarity, size: size.rarity,
       headShape: headShape.rarity, headColor: headColor.rarity,
       eyeShape: eyeShape.rarity, eyeColor: eyeColor.rarity,
       mouth: mouth.rarity, accessory: accessory.rarity
@@ -1955,6 +2014,7 @@ const CATEGORY_META = [
   { key: 'background', label: 'Background', swatch: 'fill' },
   { key: 'body', label: 'Body' },
   { key: 'build', label: 'Build' },
+  { key: 'detail', label: 'Detail' },
   { key: 'bodyColor', label: 'Body color', swatch: 'hex' },
   { key: 'size', label: 'Size' },
   { key: 'headShape', label: 'Head shape' },
