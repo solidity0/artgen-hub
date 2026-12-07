@@ -552,15 +552,15 @@ function inkFor(bgId) { return isDarkBg(bgId) ? '#ffffff' : '#1c1c1c'; }
 // backdrop, not just whatever the independent `sky` trait happened to roll —
 // scattered small sparkle-stars across the scene, chalk-drawn like everything
 // else, all in the same white ink.
-function renderStarfield(W, H, rng) {
+function renderStarfield(W, H, rng, wrap) {
   const n = 34;
   let out = '';
   for (let i = 0; i < n; i++) {
     const x = rng() * W;
     const y = rng() * H * 0.72;
     const s = 2.5 + rng() * 4;
-    out += doubleStroke([[x - s, y], [x + s, y]], rng, 1, 'strokeThin');
-    out += doubleStroke([[x, y - s], [x, y + s]], rng, 1, 'strokeThin');
+    const st = doubleStroke([[x - s, y], [x + s, y]], rng, 1, 'strokeThin') + doubleStroke([[x, y - s], [x, y + s]], rng, 1, 'strokeThin');
+    out += wrap ? wrap(st, i) : st;
   }
   return out;
 }
@@ -1180,6 +1180,12 @@ function rivets(pts, cx, cy, ink) {
 }
 
 
+// crisp spark crackle (animate only): discrete on/off bursts like a lightning strobe, never a smooth fade
+function sparkFlash(inner, d, b, lo) {
+  const v = `${lo};${lo};1;0.1;1;0.3;1;0.15;${lo};${lo}`;
+  return `<g opacity="${lo}"><animate attributeName="opacity" values="${v}" keyTimes="0;0.5;0.53;0.56;0.6;0.63;0.67;0.7;0.76;1" dur="${d.toFixed(2)}s" begin="-${b.toFixed(2)}s" calcMode="discrete" repeatCount="indefinite"/>${inner}</g>`;
+}
+
 // ---------- living background (animate on) ----------
 // Added only to the animated variant, so the still art is byte-identical. Small dots / stars twinkle,
 // soft clouds and haze drift, and an ambient layer (a slow drifting light and a few rising motes)
@@ -1362,7 +1368,7 @@ function renderFromTraits(picks, index, seed, opts) {
   // the companion hops). Timing is on its own seeded stream; the still art is unchanged.
   const liveOn = !!(opts && opts.animate), lr = mulberry32((seed ?? 0) * 52711 + index * 61 + 7);
   const ls = (v) => v.toFixed(2);
-  if (dark) { const sf = renderStarfield(SW, H, rng); body += '<g transform="translate(' + -OX + ' 0)">' + (liveOn ? liveBg(sf, seed, index) : sf) + '</g>'; }
+  if (dark) { const sf = renderStarfield(SW, H, rng, liveOn && ((st, i) => i % 3 ? st : sparkFlash(st, 1.8 + lr() * 2.4, lr() * 4, 0.5))); body += '<g transform="translate(' + -OX + ' 0)">' + (liveOn ? liveBg(sf, seed, index) : sf) + '</g>'; }
   { const sky = renderSky(cx, 24, picks.sky.id, rng);
     body += liveOn && sky ? '<g><animateTransform attributeName="transform" type="translate" values="0 0;' + (picks.sky.id === 'comet' ? '10 4' : '0 -4') + ';0 0" dur="' + ls(4 + lr() * 2) + 's" repeatCount="indefinite"/><animate attributeName="opacity" values="1;0.65;1" dur="' + ls(2.5 + lr() * 2) + 's" repeatCount="indefinite"/>' + sky + '</g>' : sky; }
 
@@ -1440,7 +1446,7 @@ function renderFromTraits(picks, index, seed, opts) {
       body += '<path d="M ' + (sx + Math.cos(ang) * l1).toFixed(1) + ' ' + (sy + Math.sin(ang) * l1).toFixed(1) + ' L ' + (sx + Math.cos(ang) * l2).toFixed(1) + ' ' + (sy + Math.sin(ang) * l2).toFixed(1) + '" stroke="#FFC93C" stroke-width="3" stroke-linecap="round"/>';
     }
     body += '<circle cx="' + sx + '" cy="' + sy + '" r="4" fill="#FFE27A"/>';
-    if (liveOn) body = body.slice(0, sparkStart) + '<g><animate attributeName="opacity" values="1;0.2;1;0.6;1" dur="0.9s" repeatCount="indefinite"/>' + body.slice(sparkStart) + '</g>';
+    if (liveOn) { const sp = body.slice(sparkStart), d = 0.9 + lr() * 0.6; body = body.slice(0, sparkStart) + sparkFlash(sp, d, 0, 0.35) + sparkFlash('<g transform="rotate(24 ' + sx + ' ' + sy + ')">' + sp + '</g>', d * 1.3, d * 0.4, 0); }
   }
   body += limb(legL, 1.2, peg, legFill) + limb(legR, 1.2, peg, legFill);
   // knee bolts

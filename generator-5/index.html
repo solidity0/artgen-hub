@@ -716,6 +716,12 @@ main { padding:24px; max-width:1280px; margin:0 auto; }
 
   /* ----------------------------------------------------------- RENDER */
 
+// crisp spark crackle (animate only): discrete on/off bursts like a lightning strobe, never a smooth fade
+function sparkFlash(inner, d, b, lo) {
+  const v = `${lo};${lo};1;0.1;1;0.3;1;0.15;${lo};${lo}`;
+  return `<g opacity="${lo}"><animate attributeName="opacity" values="${v}" keyTimes="0;0.5;0.53;0.56;0.6;0.63;0.67;0.7;0.76;1" dur="${d.toFixed(2)}s" begin="-${b.toFixed(2)}s" calcMode="discrete" repeatCount="indefinite"/>${inner}</g>`;
+}
+
 // ---------- living background (animate on) ----------
 // Added only to the animated variant, so the still art is byte-identical. Small dots / stars twinkle,
 // soft clouds and haze drift, and an ambient layer (a slow drifting light and a few rising motes)
@@ -1169,7 +1175,7 @@ function ambientBg(x, y, w, h, uid, seed, index) {
             s += sketch(rng, circ(rng, x, y, r), true, featInk, { fill: headFill, w: 1.8, ghost: false });
             let d = '';
             for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4 + jit(rng, 0.15); d += `M${f(x + Math.cos(a) * r * 0.2)},${f(y + Math.sin(a) * r * 0.2)}L${f(x + Math.cos(a) * r * 0.85)},${f(y + Math.sin(a) * r * 0.85)}`; }
-            s += spin(`<path d="${d}" stroke="${col}" stroke-width="1.6" stroke-linecap="round"/>`, x, y);
+            { const uh = [...String(uid)].reduce((a, c) => (a * 31 + c.charCodeAt(0)) | 0, 0), ray = spin(`<path d="${d}" stroke="${col}" stroke-width="1.6" stroke-linecap="round"/>`, x, y); s += animate ? sparkFlash(ray, 1.6 + (Math.abs(x * 7 + y * 3 + uh) % 13) / 10, (Math.abs(x * 3 + uh) % 17) / 10, 0.55) : ray; }
             break;
           }
           case 'hollow':
