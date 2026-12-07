@@ -419,9 +419,10 @@ const TRAITS = {
     { id: 'wide',     weight: 35, rarity: 'uncommon' }
   ],
   size: [
-    { id: 'small',  weight: 34, eyeR: 24, glowR: [31, 38], rarity: 'common' },
-    { id: 'medium', weight: 33, eyeR: 32, glowR: [39, 46], rarity: 'common' },
-    { id: 'large',  weight: 33, eyeR: 40, glowR: [47, 54], rarity: 'uncommon' }
+    // v9.5: eyes drawn bigger (were 24 / 32 / 40) — small ones read as dots, spirals got lost
+    { id: 'small',  weight: 34, eyeR: 30, glowR: [37, 43], rarity: 'common' },
+    { id: 'medium', weight: 33, eyeR: 36, glowR: [43, 49], rarity: 'common' },
+    { id: 'large',  weight: 33, eyeR: 42, glowR: [49, 55], rarity: 'uncommon' }
   ],
   headShape: [
     { id: 'round',   weight: 32, rarity: 'common' },
