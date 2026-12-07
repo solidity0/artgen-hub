@@ -96,16 +96,25 @@ const TRAITS = {
     { id: 'deep_ocean',     weight: 10, fill: '#04101f', pattern: 'deep_ocean',     rarity: 'rare' }
   ],
   body: [
-    // v10 outfits (same 8 roll slots + weights as the old suit / turtleneck / tank_top / robe /
-    // hoodie / tattered / armored / exosuit bodies, so every other trait stays seed-stable)
-    { id: 'bomber',       weight: 25, rarity: 'common' },
-    { id: 'puffer',       weight: 25, rarity: 'common' },
-    { id: 'hoodie',       weight: 25, rarity: 'common' },
-    { id: 'kimono',       weight: 25, rarity: 'uncommon' },
-    { id: 'utility_vest', weight: 20, rarity: 'uncommon' },
-    { id: 'poncho',       weight: 14, rarity: 'rare' },
-    { id: 'armor',        weight: 16, rarity: 'rare' },
-    { id: 'spacesuit',    weight: 14, rarity: 'rare' }
+    { id: 'suit',       weight: 25, rarity: 'common' },
+    { id: 'turtleneck', weight: 25, rarity: 'common' },
+    { id: 'tank_top',   weight: 25, rarity: 'common' },
+    { id: 'robe',       weight: 25, rarity: 'uncommon' },
+    { id: 'hoodie',     weight: 20, rarity: 'uncommon' },
+    { id: 'tattered',   weight: 14, rarity: 'rare' },
+    { id: 'armored',    weight: 16, rarity: 'rare' },
+    { id: 'exosuit',    weight: 14, rarity: 'rare' },
+    // v10 illustrated outfits, alongside the classic bell bodies (the head is drawn smaller on these).
+    // The classic body is rolled exactly as before; dressBody() then swaps ~40% of pieces into a jacket
+    // on its own seeded stream, so pieces that keep a classic body are unchanged
+    { id: 'bomber',       weight: 18, rarity: 'common' , jacket: true },
+    { id: 'puffer',       weight: 18, rarity: 'common' , jacket: true },
+    { id: 'zip_hoodie',   weight: 16, rarity: 'uncommon' , jacket: true },
+    { id: 'kimono',       weight: 14, rarity: 'uncommon' , jacket: true },
+    { id: 'utility_vest', weight: 14, rarity: 'uncommon' , jacket: true },
+    { id: 'poncho',       weight: 10, rarity: 'rare' , jacket: true },
+    { id: 'armor',        weight: 10, rarity: 'rare' , jacket: true },
+    { id: 'spacesuit',    weight: 8,  rarity: 'rare' , jacket: true }
   ],
   bodyColor: [
     { id: 'bone',      hex: '#ece0d8', weight: 26, rarity: 'common' },
@@ -232,6 +241,11 @@ const TIER_FALLBACK = {
   uncommon: ['uncommon', 'rare', 'common'],
   rare:     ['rare', 'uncommon', 'common']
 };
+function dressBody(body, seed, index, tier) {
+  const r = mulberry32(((seed ?? 0) * 100003 + (index | 0) * 7 + 517) >>> 0);
+  if (r() >= 0.4) return body;
+  return pickByRarity(r, TRAITS.body.filter(b => b.jacket), tier);
+}
 function pickByRarity(rng, pool, tier) {
   if (!tier || tier === 'any') return weightedPick(rng, pool);
   const order = TIER_FALLBACK[tier] || ['common', 'uncommon', 'rare'];
@@ -450,7 +464,7 @@ function outfitMarkup(id, hex) {
       s += fill('M 344 434 L 372 432 L 372 462 L 344 464 Z', '#f2e6cf') + line('M 350 446 L 366 445', 1.4);
       break;
     }
-    case 'hoodie': { // hood bunched behind the neck, drawstrings, kangaroo pocket
+    case 'zip_hoodie': { // hood bunched behind the neck, drawstrings, kangaroo pocket
       s += body() + arms + folds;
       s += fill('M 214 392 Q 300 330 386 392 Q 352 424 300 426 Q 248 424 214 392 Z', dk);
       s += fill('M 248 386 Q 300 360 352 386 Q 330 404 300 406 Q 270 404 248 386 Z', '#0d0b0c', 1, false);
@@ -523,7 +537,7 @@ function outfitMarkup(id, hex) {
   return neck + s;
 }
 
-const OUTFITS = new Set(['bomber','puffer','hoodie','kimono','utility_vest','poncho','armor','spacesuit']);
+const OUTFITS = new Set(['bomber','puffer','zip_hoodie','kimono','utility_vest','poncho','armor','spacesuit']);
 
 function bodyMarkup(bodyId, colorHex, bgFill) {
   // Outline only when bodyColor is genuinely too close to the chosen
@@ -541,7 +555,7 @@ function bodyMarkup(bodyId, colorHex, bgFill) {
   const lowContrast = dist < 40;
   const baseHex = dist < 15 ? (luma(colorHex) > 128 ? shade(colorHex, -55) : shade(colorHex, 55)) : colorHex;
   const strokeAttr = lowContrast ? ` stroke="${luma(baseHex) > 128 ? shade(baseHex, -40) : shade(baseHex, 40)}" stroke-width="2"` : '';
-  if (OUTFITS.has(bodyId)) return outfitMarkup(bodyId, baseHex);
+  if (OUTFITS.has(bodyId)) return '<g data-outfit="1">' + outfitMarkup(bodyId, baseHex) + '</g>';
   switch (bodyId) {
     case 'suit':
       return `<rect x="284" y="315" width="32" height="35" fill="#0a0a0a"/><path d="M 282 335 L 282 360 Q 200 365 195 580 L 405 580 Q 400 365 318 360 L 318 335 Z" fill="${baseHex}"${strokeAttr}/>`;
@@ -1384,8 +1398,9 @@ function composeDrifter(p, seed, index) {
   const uid = 'd' + (seed ?? 0) + '_' + index;
   const tilt = ((r() - 0.5) * 9).toFixed(2);              // head cocked left / right
   const headScale = (0.94 + r() * 0.14).toFixed(3);          // small-headed to big-headed
-  const bodyScaleX = (0.95 + r() * 0.1).toFixed(3);          // jackets vary only a little in build
-  const slouch = ((r() - 0.5) * 8).toFixed(1);              // body drifts off-centre a little
+  const outfit = /data-outfit="1"/.test(p.body);
+  const bodyScaleX = (outfit ? 0.95 + r() * 0.1 : 0.86 + r() * 0.26).toFixed(3); // jackets vary only a little in build
+  const slouch = ((r() - 0.5) * (outfit ? 8 : 18)).toFixed(1);              // body drifts off-centre a little
   const faceScale = 1.1;                                    // eyes + mouth drawn bigger; anchored at the mouth line so the mouth never slides toward the chin
   const INKS = ['#ff48b0', '#0078bf', '#00a95c', '#ff6c2f', '#765ba7', '#ffb511'];
   const ink2 = INKS[Math.floor(r() * INKS.length)];
@@ -1393,11 +1408,11 @@ function composeDrifter(p, seed, index) {
   const lightLeft = r() < 0.5;
   const face = `<g transform="translate(300 292) scale(${faceScale}) translate(-300 -292)">${p.eyes}<g transform="translate(0 -8)">${p.mouth}</g>${p.tears || ''}</g>`;
   // v10: the head is drawn smaller (0.78x) so the jacket reads; it sits just on the collar
-  const headGrp = `<g transform="translate(300 338) rotate(${tilt}) scale(${(headScale * 0.78).toFixed(3)}) translate(-300 -330)">${p.head}${face}</g>`;
+  const headGrp = (outfit ? `<g transform="translate(300 338) rotate(${tilt}) scale(${(headScale * 0.78).toFixed(3)}) translate(-300 -330)">` : `<g transform="translate(300 330) rotate(${tilt}) scale(${headScale}) translate(-300 -330)">`) + `${p.head}${face}</g>`;
   const bodyGrp = `<g transform="translate(300 0) scale(${bodyScaleX} 1) translate(-300 0)">${p.body}</g>`;
   // split heads: keep the neck/collar out of the gap so the split reads as a clean opening
   const split = /data-split="1"/.test(p.head);
-  const gapClip = split ? `<clipPath id="gc${uid}"><rect x="0" y="0" width="282" height="600"/><rect x="318" y="0" width="282" height="600"/><rect x="0" y="352" width="600" height="248"/></clipPath>` : '';
+  const gapClip = split ? `<clipPath id="gc${uid}"><rect x="0" y="0" width="282" height="600"/><rect x="318" y="0" width="282" height="600"/><rect x="0" y="${outfit ? 352 : 346}" width="600" height="${outfit ? 248 : 254}"/></clipPath>` : '';
   // the whole figure drifts together, so the neck always stays centred under the head
   const character = `<g id="ch${uid}"><g transform="translate(${slouch} 0)">${split ? `<g clip-path="url(#gc${uid})">${bodyGrp}</g>` : bodyGrp}${headGrp}</g></g>`;
   const defs = `<defs>${gapClip}
@@ -1434,7 +1449,7 @@ function generatePiece(index, seed, tier, opts) {
     const altPool = TRAITS.background.filter(b => !ONE_OF_ONE_EXCLUDED_BACKGROUNDS.includes(b.id));
     background = pickByRarity(rng, altPool, t);
   }
-  const body       = pickByRarity(rng, TRAITS.body, t);
+  const body       = dressBody(pickByRarity(rng, TRAITS.body.filter(b => !b.jacket), t), seed, index, t);
   const bodyColor  = pickByRarity(rng, TRAITS.bodyColor, t);
   const size       = pickByRarity(rng, TRAITS.size, t);
   const headShape  = pickByRarity(rng, TRAITS.headShape, t);
@@ -1540,7 +1555,7 @@ function characterName(index, seed) {
 const api = { characterName,
   generatePiece, generateBatch, TRAITS, TIER_FALLBACK,
   mulberry32, weightedPick, pickByRarity, shade,
-  bodyMarkup, headMarkup, eyesMarkup, mouthMarkup, backgroundOverlay, accessoryMarkup, composeDrifter,
+  dressBody, bodyMarkup, headMarkup, eyesMarkup, mouthMarkup, backgroundOverlay, accessoryMarkup, composeDrifter,
   BLACK_HEAD_COLORS, BLACK_BODY_COLORS, DARK_BACKGROUNDS_FOR_BLACK_COMBO
 };
 if (typeof module !== 'undefined' && module.exports) {
