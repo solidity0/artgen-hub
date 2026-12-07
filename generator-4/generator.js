@@ -1165,8 +1165,15 @@ function renderFromTraits(picks, index, seed, opts) {
     body += '<circle cx="' + (headCx - 32) + '" cy="' + (headCy - 12) + '" r="27" fill="url(#eg' + uid + ')"/>';
     body += '<circle cx="' + (headCx + 32) + '" cy="' + (headCy - 12) + '" r="27" fill="url(#eg' + uid + ')"/>';
   }
-  body += '<g transform="translate(' + headCx + ' ' + (headCy - 12) + ') scale(1.06) translate(' + -headCx + ' ' + -(headCy - 12) + ')">' +
-    renderEyes(headCx, headCy - 12, picks.eyes.id, rng, ink, eyeColorHex, uid, dark) + '</g>';
+  // animate (opts.animate): eyes blink now and then and their glow breathes. Timing comes from its own
+  // seeded stream so the still art and every trait stay exactly the same
+  const anim = !!(opts && opts.animate), ar = mulberry32((seed ?? 0) * 31337 + index * 101 + 5);
+  const blinkDur = (3.4 + ar() * 2.8).toFixed(2), blinkAt = (ar() * 3).toFixed(2), bobDur = (2.6 + ar() * 1.4).toFixed(2);
+  const eyesSvg = renderEyes(headCx, headCy - 12, picks.eyes.id, rng, ink, eyeColorHex, uid, dark);
+  const ey = headCy - 12;
+  body += '<g transform="translate(' + headCx + ' ' + ey + ') scale(1.06) translate(' + -headCx + ' ' + -ey + ')">' +
+    (anim ? '<g transform="translate(' + headCx + ' ' + ey + ')"><g><animateTransform attributeName="transform" type="scale" values="1 1;1 1;1 0.08;1 1;1 1" keyTimes="0;0.9;0.94;0.98;1" dur="' + blinkDur + 's" begin="-' + blinkAt + 's" repeatCount="indefinite"/><g transform="translate(' + -headCx + ' ' + -ey + ')">' + eyesSvg + '</g></g></g>' : eyesSvg) + '</g>';
+  if (anim && eyeColorHex) body = body.replace(/(<circle cx="[^"]*" cy="[^"]*" r="27" fill="url\(#eg[^)]*\)")\/>/g, '$1><animate attributeName="opacity" values="0.55;1;0.55" dur="' + (2 + ar() * 1.5).toFixed(2) + 's" repeatCount="indefinite"/></circle>');
   // on a TV head the mouth must sit inside the screen bezel (it used to straddle the bezel line)
   let mouthDy = 44;
   if (headKind === 'tv') {
@@ -1406,7 +1413,7 @@ function renderFromTraits(picks, index, seed, opts) {
   return '<svg id="piece' + uid + '" viewBox="' + -OX + ' 0 ' + SW + ' ' + H + '" width="' + SW + '" height="' + H + '" xmlns="http://www.w3.org/2000/svg">' +
     '<defs>' + defs + '</defs>' +
     '<rect x="' + -OX + '" y="0" width="' + SW + '" height="' + H + '" fill="' + bg.hex + '"/>' + style +
-    back + '<g>' + body + '</g></svg>';
+    back + '<g>' + ((opts && opts.animate) ? '<animateTransform attributeName="transform" type="translate" values="0 0;0 -5;0 0" keySplines="0.45 0 0.55 1;0.45 0 0.55 1" calcMode="spline" dur="' + bobDur + 's" repeatCount="indefinite"/>' : '') + body + '</g></svg>';
 }
 
 // ---------- 1/1-exclusive signature combos ----------
@@ -1648,7 +1655,7 @@ function generatePiece(index, seed, tier, opts) {
 }
 
 // Draws a piece produced with { render: false } (or re-draws any piece).
-function renderPiece(p) { return renderFromTraits(p.picks, p.renderIndex, p.seed, { isOneOfOne: p.isOneOfOne }); }
+function renderPiece(p, o) { return renderFromTraits(p.picks, p.renderIndex, p.seed, { isOneOfOne: p.isOneOfOne, animate: !!(o && o.animate) }); }
 
 function generateBatch(count, seed, tier, opts) {
   const out = [];
