@@ -617,13 +617,17 @@ function hairMarkup(style,cx,cy,headRx,headRy,ink,rng) {
       const bx=cx+Math.cos(a)*headRx*0.7, by=cy+Math.sin(a)*headRy*0.7-10;
       const tx=bx+Math.cos(a)*len+(rng()-0.5)*12;
       const ty=by+len*0.8+(rng()-0.5)*10;
-      const w=4+rng()*3;
-      out+=`<path d="M${bx.toFixed(1)},${by.toFixed(1)} Q${(bx+(rng()-0.5)*20).toFixed(1)},${(by+len*0.4).toFixed(1)} ${tx.toFixed(1)},${ty.toFixed(1)}" stroke="${ink}" stroke-width="${w.toFixed(1)}" fill="none" stroke-linecap="round"/>`;
-      // texture marks
-      for(let j=1;j<4;j++){
-        const py=by+ty*j*0.22;
-        out+=`<path d="${roughLine(bx-w*0.4,py,bx+w*0.4,py,rng,0.5)}" stroke="${ink}" stroke-width="0.6" fill="none" opacity="0.5"/>`;
-      }
+      const w=4+rng()*3, qx=bx+(rng()-0.5)*20, qy=by+len*0.4;
+      // a strand that would cross the mouth or hang below the chin is left out entirely (cutting it
+      // with a mask left stubs and stray dots); rng draws are unchanged so other strands stay put
+      const at=(t)=>[(1-t)*(1-t)*bx+2*(1-t)*t*qx+t*t*tx,(1-t)*(1-t)*by+2*(1-t)*t*qy+t*t*ty];
+      let ok=true;
+      for(let k=0;k<=20&&ok;k++){ const [x,y]=at(k/20);
+        if(((x-cx)/46)**2+((y-(cy+47))/28)**2<1 || (y>cy+headRy+2 && Math.abs(x-cx)<headRx*1.4)) ok=false; }
+      const marks=[];
+      for(let j=1;j<4;j++){ const [mx,my]=at(j*0.22); marks.push(`<path d="${roughLine(mx-w*0.4,my,mx+w*0.4,my,rng,0.5)}" stroke="${ink}" stroke-width="0.6" fill="none" opacity="0.5"/>`); }
+      if(!ok) continue;
+      out+=`<path d="M${bx.toFixed(1)},${by.toFixed(1)} Q${qx.toFixed(1)},${qy.toFixed(1)} ${tx.toFixed(1)},${ty.toFixed(1)}" stroke="${ink}" stroke-width="${w.toFixed(1)}" fill="none" stroke-linecap="round"/>`+marks.join('');
     }
   } else if(style==='bush'){
     for(let i=0;i<22;i++){
@@ -1174,9 +1178,8 @@ function renderFromTraits(picks, index, seed, opts) {
   // an ink-black head on a light scene hides dark-ink features: draw them in a light "chalk" ink on
   // the head (hair is redrawn in that ink, clipped to the head, so strands outside stay dark)
   const faceInk = headFill.id==='ink_black' && !isDark ? '#e6e0d2' : ink;
-  // hair strands (dreads, long hair...) are masked off around the mouth so they never cover it;
-  // dreads also stop at the chin so they don't run down over the neck and body
-  svg+=`<mask id="hm${sid}" maskUnits="userSpaceOnUse" x="${-OX}" y="0" width="${SW}" height="${H}"><rect x="${-OX}" width="${SW}" height="${H}" fill="#fff"/><ellipse cx="${cx}" cy="${cy+48}" rx="36" ry="21" fill="#000"/>${hair.id==='dreads' ? `<rect x="${cx-16}" y="${cy+30}" width="32" height="${bodyRy+4}" fill="#000"/><rect x="${(cx-buildDims(picks.build?picks.build.id:'soft',headRx).Wb-14).toFixed(1)}" y="${(cy+bodyRy-2).toFixed(1)}" width="${(2*buildDims(picks.build?picks.build.id:'soft',headRx).Wb+28).toFixed(1)}" height="${H}" fill="#000"/>` : ''}</mask><g mask="url(#hm${sid})">`;
+  // hair strands (dreads, long hair...) are masked off around the mouth so they never cover it
+  svg+=`<mask id="hm${sid}" maskUnits="userSpaceOnUse" x="${-OX}" y="0" width="${SW}" height="${H}"><rect x="${-OX}" width="${SW}" height="${H}" fill="#fff"/><ellipse cx="${cx}" cy="${cy+48}" rx="36" ry="21" fill="#000"/></mask><g mask="url(#hm${sid})">`;
   svg+=hairMarkup(hair.id, cx, cy, headRx, headRy, ink, mulberry32((seed??0)*100003+index+7));
   if(faceInk!==ink) svg+=`<g clip-path="url(#hw${sid})">`+hairMarkup(hair.id, cx, cy, headRx, headRy, faceInk, mulberry32((seed??0)*100003+index+7))+'</g>';
   svg+='</g>';
