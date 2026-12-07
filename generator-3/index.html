@@ -1571,11 +1571,6 @@ svg+=`<g transform="translate(0 ${-browLift})">` + expressionMod(expression.id, 
   svg+='</g>';
   // brush-weight linework: thicken every stroke in the figure (the crop adds a further 1.33x)
   svg=svg.slice(0,figStart)+svg.slice(figStart).replace(/stroke-width="([\d.]+)"/g,(m,w)=>`stroke-width="${(parseFloat(w)*1.25).toFixed(2)}"`);
-  // animate: the whole figure gently hovers (like Gen 4's robots), on its own seeded timing
-  if (animate) {
-    const hr = mulberry32((seed ?? 0) * 40009 + index * 77 + 13), hd = (2.6 + hr() * 1.6).toFixed(2), hb = (hr() * 2).toFixed(2);
-    svg = svg.slice(0, figStart) + `<g><animateTransform attributeName="transform" type="translate" values="0 0;0 -4;0 0" calcMode="spline" keySplines="0.45 0 0.55 1;0.45 0 0.55 1" dur="${hd}s" begin="-${hb}s" repeatCount="indefinite"/>` + svg.slice(figStart) + '</g>';
-  }
   svg+='</svg>';
   return svg;
 }
