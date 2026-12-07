@@ -465,7 +465,7 @@ function generateOne(index, seed, opts) {
   // v9 riso-print composition (shared with generator.js): tilt / build variety, ink outline,
   // halftone, mis-registered second ink, cast shadow and paper grain
   const tearsAcc = accessory.id === 'tears';
-  const wrap = eyesPart => composeDrifter({ oneEye: eyeShape.id === 'cyclops', wide: build.id === 'wide', bgFill: background.fill, bgOverlay, body: bodyPart, head: headPart, eyes: eyesPart,
+  const wrap = (eyesPart, live) => composeDrifter({ live, oneEye: eyeShape.id === 'cyclops', wide: build.id === 'wide', bgFill: background.fill, bgOverlay, body: bodyPart, head: headPart, eyes: eyesPart,
     mouth: mouthPart, tears: tearsAcc ? accessoryPart : '', overlay: tearsAcc ? '' : accessoryPart }, seed | 0, index);
 
   // svgStatic: ALWAYS motion-free — used for grid thumbnails. Running hundreds
@@ -480,7 +480,7 @@ function generateOne(index, seed, opts) {
   // strings) this roughly halves both generation time and retained memory in
   // the by-far-most-common case of generating with animation off.
   const svgStatic = wrap(eyesStatic);
-  const svg = currentAnimate ? wrap(eyesAnimated) : svgStatic;
+  const svg = currentAnimate ? wrap(eyesAnimated, true) : svgStatic;
 
   return {
     index, svg, svgStatic, isOneOfOne,
@@ -1424,35 +1424,67 @@ render();
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(poke);
 })();
 </script>
+<style>
+.tile .art { position: relative; }
+.tile .art img.live { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity .25s; }
+.tile .art img.live.on { opacity: 1; }
+body.grid-scrolling .tile .art img.live { display: none; }
+</style>
 <script>
 const ANIM_SRC = p => p.svg;
-/* live gallery: with "animate" on, the gallery tiles show the animated SVGs themselves (the motion
-   plays right in the grid, not only in the viewer). Only the tiles on screen exist, so just those
-   few animate. With animate off, tiles go back to the fast cached bitmaps. */
+/* live gallery: with "animate" on, the tiles on screen play the animated pieces (characters and
+   backgrounds). Scrolling stays smooth: while you scroll, tiles show the fast cached bitmaps and the
+   animated layers are switched off; a moment after scrolling stops they fade back in, only for tiles
+   actually on screen (at most MAX_LIVE at once). */
 (function () {
   if (typeof setThumb !== 'function' || typeof VG === 'undefined') return;
-  const urls = new Map();
-  function clearLive() { for (const u of urls.values()) URL.revokeObjectURL(u); urls.clear(); }
-  const rasterThumb = setThumb;
-  setThumb = function (el, i) {
-    if (!currentAnimate) return rasterThumb(el, i);
+  const MAX_LIVE = 12, urls = new Map(); // Gen 1: its hand-printed texture is costly to redraw every frame
+  let scrolling = false, scrollTimer = 0, refreshTimer = 0;
+  function urlFor(i) {
     let u = urls.get(i);
     if (!u) {
       const svg = ANIM_SRC(currentPieces[i]).replace(/^(<svg\b[^>]*?)\swidth="[\d.]+"\s+height="[\d.]+"/, '$1')
         .replace(/^<svg\b/, '<svg width="100%" height="100%" preserveAspectRatio="xMidYMid meet"');
       u = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
       urls.set(i, u);
-      if (urls.size > 300) { const [k, v] = urls.entries().next().value; URL.revokeObjectURL(v); urls.delete(k); }
+      if (urls.size > 200) { const [k, v] = urls.entries().next().value; URL.revokeObjectURL(v); urls.delete(k); }
     }
-    el.firstChild.innerHTML = '<img src="' + u + '" alt="" decoding="async" draggable="false">';
-    el.dataset.ready = '1';
-    return true;
-  };
-  // a new batch, or flipping the toggle, redraws the visible tiles in the right mode
+    return u;
+  }
+  function clearLive() { for (const u of urls.values()) URL.revokeObjectURL(u); urls.clear(); }
+  function refresh() {
+    refreshTimer = 0;
+    const tiles = document.querySelectorAll('#grid .tile');
+    if (!currentAnimate) { tiles.forEach(t => { const l = t.querySelector('img.live'); if (l) l.remove(); }); return; }
+    if (scrolling) return;
+    const vh = window.innerHeight; let live = 0;
+    tiles.forEach(t => {
+      const art = t.firstChild, r = t.getBoundingClientRect(), seen = r.bottom > 0 && r.top < vh;
+      let l = art && art.querySelector('img.live');
+      if (!seen || live >= MAX_LIVE || !art || t.dataset.ready !== '1') { if (l) l.remove(); return; }
+      live++;
+      const i = +t.dataset.idx;
+      if (l && l.dataset.idx == i) return;
+      if (l) l.remove();
+      l = new Image(); l.className = 'live'; l.alt = ''; l.draggable = false; l.dataset.idx = i;
+      l.onload = () => l.classList.add('on');
+      l.src = urlFor(i);
+      art.appendChild(l);
+    });
+  }
+  const later = (ms) => { if (!refreshTimer) refreshTimer = setTimeout(refresh, ms); };
+  window.addEventListener('scroll', () => {
+    if (!currentAnimate) return;
+    if (!scrolling) { scrolling = true; document.body.classList.add('grid-scrolling'); }
+    clearTimeout(scrollTimer);
+    scrollTimer = setTimeout(() => { scrolling = false; document.body.classList.remove('grid-scrolling'); refresh(); }, 180);
+  }, { passive: true });
+  // tiles getting their bitmap (or the grid redrawing) re-checks which tiles should be live
+  new MutationObserver(() => later(120)).observe(document.getElementById('grid'), { childList: true, subtree: true });
   const reset = VG.reset;
   VG.reset = function (n) { clearLive(); return reset.call(VG, n); };
   const tg = document.getElementById('animate-toggle');
-  if (tg) tg.addEventListener('click', () => setTimeout(() => { if (currentPieces.length) VG.reset(currentPieces.length); }, 0));
+  if (tg) tg.addEventListener('click', () => setTimeout(() => { clearLive(); refresh(); }, 0));
 })();
 </script>
 </body>

@@ -539,6 +539,45 @@ function hudFrame(seed, index, ink, glow) {
 // opts: { animate: boolean } — when true, adds inscription-safe SMIL to the glyph.
 // Animation uses a SEPARATE seeded stream (seed*70001+index*9973+1) so toggling
 // never changes which traits are picked — the art is identical, only motion added.
+
+// ---------- living background (animate on) ----------
+// Added only to the animated variant, so the still art is byte-identical. Small dots / stars twinkle,
+// soft clouds and haze drift, and an ambient layer (a slow drifting light and a few rising motes)
+// sits behind the character. Timing comes from its own seeded stream, so no trait ever moves.
+function liveBg(m, seed, index) {
+  const r = mulberry32((((seed ?? 0) * 7717) + (index | 0) * 313 + 9) >>> 0);
+  let tw = 0, dr = 0;
+  const op = (attrs) => { const o = /\bopacity="([\d.]+)"/.exec(attrs); return o ? +o[1] : 1; };
+  m = m.replace(/<circle\b([^>]*?)\/>/g, (all, attrs) => {
+    const rad = /\br="([\d.]+)"/.exec(attrs);
+    if (!rad || +rad[1] > 4.5 || tw >= 70) return all;
+    tw++;
+    const o = op(attrs), d = (1.8 + r() * 3).toFixed(2), b = (r() * 4).toFixed(2);
+    return `<circle${attrs}><animate attributeName="opacity" values="${o};${(o * 0.2).toFixed(2)};${o}" dur="${d}s" begin="-${b}s" repeatCount="indefinite"/></circle>`;
+  });
+  m = m.replace(/<ellipse\b([^>]*?)\/>/g, (all, attrs) => {
+    if (op(attrs) > 0.6 || dr >= 14) return all;
+    dr++;
+    const dx = Math.round((10 + r() * 22) * (r() < 0.5 ? -1 : 1)), d = (12 + r() * 14).toFixed(1), b = (r() * 10).toFixed(1);
+    return `<ellipse${attrs}><animateTransform attributeName="transform" type="translate" values="0 0;${dx} 0;0 0" dur="${d}s" begin="-${b}s" repeatCount="indefinite"/></ellipse>`;
+  });
+  return m;
+}
+function ambientBg(x, y, w, h, uid, seed, index) {
+  const r = mulberry32((((seed ?? 0) * 9907) + (index | 0) * 211 + 3) >>> 0);
+  const id = 'amb' + String(uid).replace(/\W/g, '');
+  let s = `<defs><radialGradient id="${id}"><stop offset="0" stop-color="#ffffff" stop-opacity="0.13"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/></radialGradient></defs>`;
+  s += `<ellipse cx="${(x + w * 0.28).toFixed(1)}" cy="${(y + h * 0.3).toFixed(1)}" rx="${(w * 0.42).toFixed(1)}" ry="${(h * 0.34).toFixed(1)}" fill="url(#${id})">`
+    + `<animateTransform attributeName="transform" type="translate" values="0 0;${(w * 0.42).toFixed(1)} ${(h * 0.12).toFixed(1)};0 0" dur="${(16 + r() * 8).toFixed(1)}s" repeatCount="indefinite"/></ellipse>`;
+  for (let i = 0; i < 9; i++) {
+    const cx = x + r() * w, cy = y + h * (0.55 + r() * 0.45), rise = h * (0.45 + r() * 0.4), d = (7 + r() * 7).toFixed(1), b = (r() * 12).toFixed(1);
+    s += `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${(w * (0.003 + r() * 0.003)).toFixed(2)}" fill="#ffffff" opacity="0">`
+      + `<animate attributeName="opacity" values="0;0.45;0" dur="${d}s" begin="-${b}s" repeatCount="indefinite"/>`
+      + `<animateTransform attributeName="transform" type="translate" values="0 0;${(r() * 30 - 15).toFixed(1)} ${(-rise).toFixed(1)}" dur="${d}s" begin="-${b}s" repeatCount="indefinite"/></circle>`;
+  }
+  return s;
+}
+
 function renderGlyphSVG(picks, index, seed, opts) {
   const { palette, core, fracture, segments, field, glitch, symmetry } = picks;
   const rng = mulberry32((seed ?? 0) * 100003 + index);
@@ -594,7 +633,7 @@ function renderGlyphSVG(picks, index, seed, opts) {
 <radialGradient id="emit${index}" cx="50%" cy="50%" r="52%"><stop offset="0%" stop-color="${hexA(glow,0.2)}"/><stop offset="55%" stop-color="${hexA(glow,0.06)}"/><stop offset="100%" stop-color="${hexA(glow,0)}"/></radialGradient>
 </defs>
 <rect width="600" height="600" fill="${bg}"/>
-${fieldOverlay(rng, field, palette.invert, index)}
+${(fo => animate ? liveBg(fo, seed, index) + ambientBg(0, 0, 600, 600, 'g' + (seed ?? 0) + '_' + index, seed, index) : fo)(fieldOverlay(rng, field, palette.invert, index))}
 <rect width="600" height="600" fill="url(#emit${index})"/>
 ${hudFrame(seed, index, ink, glow)}
 <g transform="translate(300 300) scale(1.2) translate(-300 -300)">
