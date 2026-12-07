@@ -715,23 +715,60 @@ main { padding:24px; max-width:1280px; margin:0 auto; }
 // Added only to the animated variant, so the still art is byte-identical. Small dots / stars twinkle,
 // soft clouds and haze drift, and an ambient layer (a slow drifting light and a few rising motes)
 // sits behind the character. Timing comes from its own seeded stream, so no trait ever moves.
-function liveBg(m, seed, index) {
+function liveBg(m, seed, index, hints) {
+  hints = hints || {};
   const r = mulberry32((((seed ?? 0) * 7717) + (index | 0) * 313 + 9) >>> 0);
-  let tw = 0, dr = 0;
-  const op = (attrs) => { const o = /\bopacity="([\d.]+)"/.exec(attrs); return o ? +o[1] : 1; };
-  m = m.replace(/<circle\b([^>]*?)\/>/g, (all, attrs) => {
-    const rad = /\br="([\d.]+)"/.exec(attrs);
-    if (!rad || +rad[1] > 4.5 || tw >= 70) return all;
-    tw++;
-    const o = op(attrs), d = (1.8 + r() * 3).toFixed(2), b = (r() * 4).toFixed(2);
-    return `<circle${attrs}><animate attributeName="opacity" values="${o};${(o * 0.2).toFixed(2)};${o}" dur="${d}s" begin="-${b}s" repeatCount="indefinite"/></circle>`;
+  let tw = 0, dr = 0, fl = 0, rn = 0;
+  const num = (a, k) => { const x = new RegExp('\\b' + k + '="(-?[\\d.]+)"').exec(a); return x ? +x[1] : NaN; };
+  const op = (a) => { const o = num(a, 'opacity'); return isNaN(o) ? 1 : o; };
+  const lum = (h) => { const n = parseInt(h.slice(1), 16); return 0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255); };
+  const t = (v) => v.toFixed(2);
+  // dots / stars twinkle (or drift down as snow); moons, suns and halos breathe
+  m = m.replace(/<circle\b([^>]*?)\/>/g, (all, a) => {
+    const rad = num(a, 'r'), o = op(a);
+    if (isNaN(rad)) return all;
+    if (rad <= 4.5 && !hints.noTwinkle) {
+      if (tw >= 80) return all;
+      tw++;
+      const d = 1.8 + r() * 3, b = r() * 6;
+      if (hints.fall) {
+        const fd = 5 + r() * 5, fx = (r() - 0.5) * 30;
+        return `<circle${a}><animateTransform attributeName="transform" type="translate" values="0 -60;${t(fx)} 60" dur="${t(fd)}s" begin="-${t(b)}s" repeatCount="indefinite"/><animate attributeName="opacity" values="0;${o};${o};0" keyTimes="0;0.15;0.85;1" dur="${t(fd)}s" begin="-${t(b)}s" repeatCount="indefinite"/></circle>`;
+      }
+      return `<circle${a}><animate attributeName="opacity" values="${o};${t(o * 0.2)};${o}" dur="${t(d)}s" begin="-${t(b)}s" repeatCount="indefinite"/></circle>`;
+    }
+    if (rad >= 12 && rad <= 80) {
+      return `<circle${a}><animate attributeName="r" values="${rad};${t(rad * 1.06)};${rad}" dur="${t(3.5 + r() * 2.5)}s" begin="-${t(r() * 3)}s" repeatCount="indefinite"/></circle>`;
+    }
+    return all;
   });
-  m = m.replace(/<ellipse\b([^>]*?)\/>/g, (all, attrs) => {
-    if (op(attrs) > 0.6 || dr >= 14) return all;
+  // soft clouds / haze / fog drift
+  m = m.replace(/<ellipse\b([^>]*?)\/>/g, (all, a) => {
+    if (op(a) > 0.6 || dr >= 20) return all;
     dr++;
-    const dx = Math.round((10 + r() * 22) * (r() < 0.5 ? -1 : 1)), d = (12 + r() * 14).toFixed(1), b = (r() * 10).toFixed(1);
-    return `<ellipse${attrs}><animateTransform attributeName="transform" type="translate" values="0 0;${dx} 0;0 0" dur="${d}s" begin="-${b}s" repeatCount="indefinite"/></ellipse>`;
+    const dx = Math.round((10 + r() * 22) * (r() < 0.5 ? -1 : 1));
+    return `<ellipse${a}><animateTransform attributeName="transform" type="translate" values="0 0;${dx} 0;0 0" dur="${t(12 + r() * 14)}s" begin="-${t(r() * 10)}s" repeatCount="indefinite"/></ellipse>`;
   });
+  // small lit windows flicker now and then
+  m = m.replace(/<rect\b([^>]*?)\/>/g, (all, a) => {
+    const w = num(a, 'width'), h = num(a, 'height'), f = /\bfill="(#[0-9a-fA-F]{6})"/.exec(a);
+    if (!(w <= 26 && h <= 26) || !f || lum(f[1]) < 140 || fl >= 30) return all;
+    fl++;
+    const o = op(a), k = 0.3 + r() * 0.5;
+    return `<rect${a}><animate attributeName="opacity" values="${o};${o};${t(o * 0.2)};${o};${t(o * 0.35)};${o};${o}" keyTimes="0;${t(k)};${t(k + 0.03)};${t(k + 0.06)};${t(k + 0.09)};${t(k + 0.12)};1" dur="${t(4 + r() * 6)}s" repeatCount="indefinite"/></rect>`;
+  });
+  // rain streaks fall
+  m = m.replace(/<line\b([^>]*?)\/>/g, (all, a) => {
+    if (rn >= 60) return all;
+    rn++;
+    const o = op(a), d = 0.7 + r() * 0.5, b = r() * 2;
+    return `<line${a}><animateTransform attributeName="transform" type="translate" values="9 -40;-9 40" dur="${t(d)}s" begin="-${t(b)}s" repeatCount="indefinite"/><animate attributeName="opacity" values="0;${o};${o};0" keyTimes="0;0.2;0.8;1" dur="${t(d)}s" begin="-${t(b)}s" repeatCount="indefinite"/></line>`;
+  });
+  // rolling waves (smooth T-curves) sway sideways
+  m = m.replace(/<path\b([^>]*?\bd="[^"]*\bT [^"]*"[^>]*?)\/>/g, (all, a) =>
+    `<path${a}><animateTransform attributeName="transform" type="translate" values="0 0;-28 2;0 0" dur="${t(4.5 + r() * 3)}s" begin="-${t(r() * 4)}s" repeatCount="indefinite"/></path>`);
+  // lightning: the bolt strikes, flickers and fades
+  if (hints.flash) m = `<g opacity="0.08"><animate attributeName="opacity" values="0.08;0.08;1;0.25;1;0.08;0.08" keyTimes="0;0.55;0.57;0.6;0.63;0.72;1" dur="${t(4 + r() * 3)}s" repeatCount="indefinite"/>${m}</g>`;
   return m;
 }
 function ambientBg(x, y, w, h, uid, seed, index) {
