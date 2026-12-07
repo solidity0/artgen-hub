@@ -1751,11 +1751,11 @@ ${p.overlay || ''}
 <rect width="600" height="600" filter="url(#gr${uid})" opacity="0.22"/>
 </svg>`;
     const vv = (/<filter id="vv[^]*?<\/filter>/.exec(defs) || [''])[0];
-    const scene = vivid(`<rect width="600" height="600" fill="${p.bgFill}"/>${sceneMotion(p.bgPattern, liveBg(p.bgOverlay, seed, index, bgHints), seed, index)}${ambientBg(0, 0, 600, 600, uid, seed, index)}`);
-    return { char, scene, eyes: `<defs>${vv}</defs>${eyesLayer}` };
+    const scene = `<g filter="url(#vv${uid})"><rect width="600" height="600" fill="${p.bgFill}"/>${sceneMotion(p.bgPattern, liveBg(p.bgOverlay, seed, index, bgHints), seed, index)}${ambientBg(0, 0, 600, 600, uid, seed, index)}</g>`;
+    return { char, scene: `<defs>${vv}</defs>` + scene, eyes: eyesLayer };
   }
   return `<svg width="600" height="600" viewBox="0 0 600 600" xmlns="http://www.w3.org/2000/svg">${defs}
-${p.live ? `<g filter="url(#vv${uid})"><rect width="600" height="600" fill="${p.bgFill}"/></g>${vivid(sceneMotion(p.bgPattern, liveBg(p.bgOverlay, seed, index, bgHints), seed, index) + ambientBg(0, 0, 600, 600, uid, seed, index))}<g filter="url(#vv${uid})">`
+${p.live ? `<g filter="url(#vv${uid})"><rect width="600" height="600" fill="${p.bgFill}"/>${sceneMotion(p.bgPattern, liveBg(p.bgOverlay, seed, index, bgHints), seed, index)}${ambientBg(0, 0, 600, 600, uid, seed, index)}`
   : `<g filter="url(#vv${uid})"><rect width="600" height="600" fill="${p.bgFill}"/>
 ${p.bgOverlay}`}
 <g transform="translate(${lightLeft ? 16 : -16} 10)" filter="url(#sh${uid})">${character.replace(/id="ch[^"]*"/, '')}</g>
