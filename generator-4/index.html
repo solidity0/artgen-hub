@@ -1737,7 +1737,7 @@ function renderFromTraits(picks, index, seed, opts) {
     const cc = picks.companionColor && picks.companionColor.hex;
     const comp = renderCompanion(headCx + 170, groundY, picks.companion.id, rng, cc, ink, dark);
     // the companion hops every few seconds (a bird flutters)
-    body += (opts && opts.animate) ? '<g><animateTransform attributeName="transform" type="translate" values="0 0;0 0;0 -14;0 0;0 -6;0 0" keyTimes="0;0.55;0.65;0.75;0.82;1" calcMode="spline" keySplines="0 0 1 1;0.2 0 0.4 1;0.6 0 0.8 1;0.2 0 0.4 1;0.6 0 0.8 1" dur="' + (2.6 + ((seed ?? 0) % 7) * 0.3).toFixed(1) + 's" repeatCount="indefinite"/>' + comp + '</g>' : comp;
+    body += (opts && opts.animate) ? '<g><animateTransform attributeName="transform" type="translate" values="0 0;0 0;0 -14;0 0;0 -6;0 0" keyTimes="0;0.55;0.65;0.75;0.82;1" calcMode="spline" keySplines="0 0 1 1;0.2 0 0.4 1;0.6 0 0.8 1;0.2 0 0.4 1;0.6 0 0.8 1" dur="' + (2.4 + (((seed ?? 0) * 31 + index * 17) % 11) * 0.18).toFixed(2) + 's" repeatCount="indefinite"/>' + comp + '</g>' : comp;
   }
 
   // Scoped by #piece{uid} — class styles must not leak between the many inline SVGs on the page.
