@@ -687,7 +687,7 @@ function drawEyes(style, jx, skinHex) {
   } else if (style === 'sparkle') {
     xs.forEach(x => {
       s += ellipse(x, y, 10, 12, ink, { stroke: false });
-      s += sparkleStar(x + 3, y - 3, 5, hl);
+      s += _live ? sparkFlash(sparkleStar(x + 3, y - 3, 5, hl), 2 + (Math.abs(x * 7 + y) % 11) / 10, (Math.abs(x * 3) % 13) / 10, 0.4) : sparkleStar(x + 3, y - 3, 5, hl);
     });
   } else if (style === 'hollow') {
     xs.forEach(x => {
@@ -1141,6 +1141,12 @@ function drawVignette() {
 }
 
 // ---------- shared renderer ----------
+
+// crisp spark crackle (animate only): discrete on/off bursts like a lightning strobe, never a smooth fade
+function sparkFlash(inner, d, b, lo) {
+  const v = `${lo};${lo};1;0.1;1;0.3;1;0.15;${lo};${lo}`;
+  return `<g opacity="${lo}"><animate attributeName="opacity" values="${v}" keyTimes="0;0.5;0.53;0.56;0.6;0.63;0.67;0.7;0.76;1" dur="${d.toFixed(2)}s" begin="-${b.toFixed(2)}s" calcMode="discrete" repeatCount="indefinite"/>${inner}</g>`;
+}
 
 // ---------- living background (animate on) ----------
 // Added only to the animated variant, so the still art is byte-identical. Small dots / stars twinkle,
