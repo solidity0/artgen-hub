@@ -1346,8 +1346,12 @@ function composeDrifter(p, seed, index) {
     ? `<clipPath id="el${uid}"><rect x="0" y="0" width="297" height="600"/></clipPath><clipPath id="er${uid}"><rect x="303" y="0" width="297" height="600"/></clipPath>`
       + `<g transform="translate(-18 0)"><g clip-path="url(#el${uid})">${p.eyes}</g></g><g transform="translate(18 0)"><g clip-path="url(#er${uid})">${p.eyes}</g></g>`
     : p.eyes;
-  const face = `<g transform="translate(300 292) scale(${faceScale}) translate(-300 -292)">${eyes}<g transform="translate(0 -8)">${p.mouth}</g>${p.tears || ''}</g>`;
-  const headGrp = `<g transform="translate(300 330) rotate(${tilt}) scale(${headScale}) translate(-300 -330)">${p.head}${face}</g>`;
+  // live (animated gallery / exports): the moving eyes are drawn on a layer above the hand-printed
+  // filters, so the costly texture never has to be redrawn while they move
+  const faceT = `translate(300 292) scale(${faceScale}) translate(-300 -292)`;
+  const face = `<g transform="${faceT}">${p.live ? '' : eyes}<g transform="translate(0 -8)">${p.mouth}</g>${p.tears || ''}</g>`;
+  const headT = `translate(300 330) rotate(${tilt}) scale(${headScale}) translate(-300 -330)`;
+  const headGrp = `<g transform="${headT}">${p.head}${face}</g>`;
   const bodyGrp = `<g transform="translate(300 0) scale(${bodyScaleX} 1) translate(-300 0)">${p.body}</g>`;
   // split heads: keep the neck/collar out of the gap so the split reads as a clean opening
   const split = /data-split="1"/.test(p.head);
@@ -1366,14 +1370,40 @@ function composeDrifter(p, seed, index) {
 <linearGradient id="sg${uid}" x1="${lightLeft ? 0 : 1}" y1="0" x2="${lightLeft ? 1 : 0}" y2="0.25"><stop offset="0.38" stop-color="#000"/><stop offset="0.75" stop-color="#000" stop-opacity="0"/></linearGradient>
 <mask id="hm${uid}" maskUnits="userSpaceOnUse" x="0" y="0" width="600" height="600"><use href="#ch${uid}" filter="url(#wt${uid})"/><rect width="600" height="600" fill="url(#sg${uid})"/></mask>
 </defs>`;
-  return `<svg width="600" height="600" viewBox="0 0 600 600" xmlns="http://www.w3.org/2000/svg">${defs}
+  const eyesLayer = `<g filter="url(#vv${uid})"><g transform="translate(${slouch} 0)"><g transform="${headT}"><g transform="${faceT}">${eyes}</g></g></g></g>`;
+  if (p.live === 'parts') {
+    // gallery tiles: a still base (rasterised once by the page) plus a light overlay of the moving bits
+    const base = `<svg width="600" height="600" viewBox="0 0 600 600" xmlns="http://www.w3.org/2000/svg">${defs}
 <g filter="url(#vv${uid})"><rect width="600" height="600" fill="${p.bgFill}"/>
-${p.live ? liveBg(p.bgOverlay, seed, index) + ambientBg(0, 0, 600, 600, uid, seed, index) : p.bgOverlay}
+${p.bgOverlay}
 <g transform="translate(${lightLeft ? 16 : -16} 10)" filter="url(#sh${uid})">${character.replace(/id="ch[^"]*"/, '')}</g>
 <g transform="translate(${mis[0].toFixed(1)} ${mis[1].toFixed(1)})" filter="url(#tn${uid})" opacity="0.38">${character.replace(/id="ch[^"]*"/, '')}</g>
 <g filter="url(#wb${uid})"><g filter="url(#ol${uid})">${character}</g><rect width="600" height="600" fill="url(#ht${uid})" mask="url(#hm${uid})" opacity="0.3"/></g>
 ${p.overlay || ''}
 </g>
+<rect width="600" height="600" filter="url(#gr${uid})" opacity="0.22"/>
+</svg>`;
+    // stars glint on top of the still stars (kept off the character), light + motes, and the eyes
+    let glints = '';
+    const gr = mulberry32((((seed ?? 0) * 7717) + (index | 0) * 313 + 9) >>> 0);
+    (p.bgOverlay.match(/<circle\b[^>]*\/>/g) || []).slice(0, 60).forEach(c => {
+      const cx = +(/\bcx="([\d.]+)"/.exec(c) || [])[1], cy = +(/\bcy="([\d.]+)"/.exec(c) || [])[1], rr = +(/\br="([\d.]+)"/.exec(c) || [])[1];
+      if (!(rr <= 4.5) || (cx > 170 && cx < 430 && cy > 70)) return;
+      const d = (1.8 + gr() * 3).toFixed(2), bb = (gr() * 4).toFixed(2);
+      glints += `<circle cx="${cx}" cy="${cy}" r="${(rr * 1.5).toFixed(1)}" fill="#ffffff" opacity="0"><animate attributeName="opacity" values="0;0.85;0" dur="${d}s" begin="-${bb}s" repeatCount="indefinite"/></circle>`;
+    });
+    const vv = (/<filter id="vv[^]*?<\/filter>/.exec(defs) || [''])[0];
+    return { base, overlay: `<defs>${vv}</defs>${glints}${ambientBg(0, 0, 600, 600, uid, seed, index)}${eyesLayer}` };
+  }
+  return `<svg width="600" height="600" viewBox="0 0 600 600" xmlns="http://www.w3.org/2000/svg">${defs}
+${p.live ? `<g filter="url(#vv${uid})"><rect width="600" height="600" fill="${p.bgFill}"/></g>${liveBg(p.bgOverlay, seed, index)}${ambientBg(0, 0, 600, 600, uid, seed, index)}<g filter="url(#vv${uid})">`
+  : `<g filter="url(#vv${uid})"><rect width="600" height="600" fill="${p.bgFill}"/>
+${p.bgOverlay}`}
+<g transform="translate(${lightLeft ? 16 : -16} 10)" filter="url(#sh${uid})">${character.replace(/id="ch[^"]*"/, '')}</g>
+<g transform="translate(${mis[0].toFixed(1)} ${mis[1].toFixed(1)})" filter="url(#tn${uid})" opacity="0.38">${character.replace(/id="ch[^"]*"/, '')}</g>
+<g filter="url(#wb${uid})"><g filter="url(#ol${uid})">${character}</g><rect width="600" height="600" fill="url(#ht${uid})" mask="url(#hm${uid})" opacity="0.3"/></g>
+${p.overlay || ''}
+</g>${p.live ? eyesLayer : ''}
 <rect width="600" height="600" filter="url(#gr${uid})" opacity="0.22"/>
 </svg>`;
 }

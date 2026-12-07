@@ -919,10 +919,12 @@ const ANIM_SRC = p => getDisplaySVG(p);
   if (typeof setThumb !== 'function' || typeof VG === 'undefined') return;
   const MAX_LIVE = 30, urls = new Map();
   let scrolling = false, scrollTimer = 0, refreshTimer = 0;
-  function urlFor(i) {
+  async function urlFor(i) {
     let u = urls.get(i);
     if (!u) {
-      const svg = ANIM_SRC(currentPieces[i]).replace(/^(<svg\b[^>]*?)\swidth="[\d.]+"\s+height="[\d.]+"/, '$1')
+      const raw = await (typeof ANIM_TILE === 'function' ? ANIM_TILE : ANIM_SRC)(currentPieces[i]);
+      if (urls.get(i)) return urls.get(i);
+      const svg = raw.replace(/^(<svg\b[^>]*?)\swidth="[\d.]+"\s+height="[\d.]+"/, '$1')
         .replace(/^<svg\b/, '<svg width="100%" height="100%" preserveAspectRatio="xMidYMid meet"');
       u = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
       urls.set(i, u);
@@ -947,8 +949,8 @@ const ANIM_SRC = p => getDisplaySVG(p);
       if (l) l.remove();
       l = new Image(); l.className = 'live'; l.alt = ''; l.draggable = false; l.dataset.idx = i;
       l.onload = () => l.classList.add('on');
-      l.src = urlFor(i);
       art.appendChild(l);
+      urlFor(i).then(u => { if (l.isConnected && l.dataset.idx == i) l.src = u; }).catch(() => l.remove());
     });
   }
   const later = (ms) => { if (!refreshTimer) refreshTimer = setTimeout(refresh, ms); };
