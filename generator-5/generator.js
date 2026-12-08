@@ -621,6 +621,39 @@ function ambientBg(x, y, w, h, uid, seed, index) {
     const headStart = svg.length;
     svg += `<g transform="translate(${HX},${HY}) scale(${HEAD_SCALE}) rotate(${f(tilt)}) translate(${-HX},${-HY})">`;
 
+    /* neck and chest: the head sits on a furry neck that widens into the chest and runs off the bottom of the frame.
+       Own seeded stream, so the head itself is unchanged by it. */
+    {
+      const nr = mulberry32(hashSeed(piece.seed, 'dog-neck'));
+      const bot = HY + 175, w0 = P.rx * 0.6, y0 = HY + P.ry * 0.35, w1 = P.rx * 1.25 + nr() * 10;
+      const side = (sd) => { const pts = []; for (let k = 0; k <= 8; k++) { const u = k / 8; pts.push([HX + sd * (w0 + (w1 - w0) * Math.pow(u, 0.8)) + jit(nr, 1.5), y0 + (bot - y0) * u]); } return pts; };
+      const L = side(-1), R = side(1);
+      svg += `<path d="${closedD(L.concat(R.slice().reverse()))}" fill="${headFill}"/>`;
+      // ruff: fur tufts along both sides of the neck, pointing out and down
+      for (const pts of [L, R]) {
+        const sd = pts === L ? -1 : 1;
+        let d = `M${f(pts[0][0])},${f(pts[0][1])}`;
+        for (let k = 0; k < pts.length - 1; k++) {
+          const [xa, ya] = pts[k], [xb, yb] = pts[k + 1];
+          const m = 1 + (nr() < 0.6 ? 1 : 0);
+          for (let q = 1; q <= m; q++) {
+            const u = q / m, x = xa + (xb - xa) * u, y = ya + (yb - ya) * u, tl = 3 + nr() * 9, dn = 5 + nr() * 8;
+            const tx = x + sd * tl, ty = y + dn - (yb - ya) * 0.35;
+            d += `Q${f(x + sd * tl * 0.3 - (xb - xa) * 0.2)},${f(y - (yb - ya) * 0.3)} ${f(tx)},${f(ty)}Q${f(x + sd * tl * 0.2)},${f(y + dn * 0.2)} ${f(x)},${f(y)}`;
+          }
+        }
+        svg += `<path d="${d}" fill="${headFill}" stroke="${ink}" stroke-width="${f(LW * 0.9)}" stroke-linecap="round" stroke-linejoin="round"/>`;
+      }
+      // chest fur: soft V strokes down the middle, in a tone blended with the coat
+      const tone = mixHex(headFill, solidFace ? featInk : ink, 0.4);
+      let cd = '';
+      for (let k = 0; k < 16; k++) {
+        const x = HX + jit(nr, P.rx * 0.75), y = HY + P.ry + 8 + nr() * (bot - HY - P.ry - 10), len = 6 + nr() * 6, lean = (x < HX ? 1 : -1) * (0.3 + nr() * 0.3);
+        cd += `M${f(x)},${f(y)}l${f(lean * len)},${f(len)}`;
+      }
+      svg += `<path d="${cd}" fill="none" stroke="${tone}" stroke-width="1.3" stroke-linecap="round" opacity=".9"/>`;
+    }
+
     /* ears */
     const earL = earPts(rng, t.ears, P, -1), earR = earPts(rng, t.ears, P, 1);
     const earFill = t.earTone === 'solid' ? ink : fillBase;
@@ -699,6 +732,21 @@ function ambientBg(x, y, w, h, uid, seed, index) {
     svg += `<path d="${headD}" fill="${headFill}"/>`;
     svg += `<g clip-path="url(#hc${uid})">` + coatMarkup(rng, t.coat, P, ink, uid) + (solidFace ? solidFaceDepth(rng, P, hp, featInk) : '') + `</g>`;
     svg += sketch(rng, hp, true, ink, { step: 8 });
+    {
+      const cr = mulberry32(hashSeed(piece.seed, 'dog-cheeks'));
+      let d = '';
+      for (let i = 0; i < hp.length; i++) {
+        const [xa, ya] = hp[i], [xb, yb] = hp[(i + 1) % hp.length], L = Math.hypot(xb - xa, yb - ya), n = Math.max(1, Math.round(L / 10));
+        for (let k = 0; k < n; k++) {
+          const u = (k + 0.5) / n, x = xa + (xb - xa) * u, y = ya + (yb - ya) * u;
+          if (y < HY + P.ry * 0.05 || y > HY + P.ry * 0.78 || Math.abs(x - HX) < P.rx * 0.4) continue;
+          const vx = x - HX, vy = y - HY, vl = Math.hypot(vx, vy), ox = vx / vl, oy = vy / vl, tl = 4 + cr() * 5;
+          // a tuft: out from the line and swept downward
+          d += `M${f(x - ox * 2)},${f(y - oy * 2 - 3)}Q${f(x + ox * tl * 0.6)},${f(y + oy * tl * 0.4)} ${f(x + ox * tl)},${f(y + oy * tl + 4)}`;
+        }
+      }
+      svg += `<path d="${d}" fill="none" stroke="${ink}" stroke-width="${f(LW * 0.8)}" stroke-linecap="round"/>`;
+    }
 
     if (EARS[t.ears].front) svg += twitch(drawEar(earL, -1), earL, -1) + twitch(drawEar(earR, 1), earR, 1);
 
@@ -975,6 +1023,31 @@ function ambientBg(x, y, w, h, uid, seed, index) {
       s += `<path d="${d}" fill="none" stroke="${furTone}" stroke-width="1.2" stroke-linecap="round" opacity=".85"/>`;
     }
 
+    /* shading: soft value shadows so the face has form (sockets, the stop beside the bridge, cheek hollows) */
+    {
+      const lightFace = luma(headFill) > 110, py = HY + P.noseY;
+      const shade = lightFace ? mixHex(headFill, '#000000', 0.32) : mixHex(headFill, featInk, 0.3);
+      s += `<defs><radialGradient id="sh${uid}"><stop offset="0" stop-color="${shade}" stop-opacity="${lightFace ? '.7' : '.5'}"/><stop offset="1" stop-color="${shade}" stop-opacity="0"/></radialGradient></defs>`;
+      const blob = (x, y, rx, ry, rot) => `<ellipse cx="${f(x)}" cy="${f(y)}" rx="${f(rx)}" ry="${f(ry)}" transform="rotate(${f(rot)} ${f(x)} ${f(y)})" fill="url(#sh${uid})"/>`;
+      if (lightFace) {
+        // shadows in the hollows: eye sockets, the stop beside the bridge, under the cheekbones
+        for (const e of eyes) {
+          const sd = e.x < HX ? -1 : 1;
+          s += blob(e.x, e.y - 2, e.r * 2.2, e.r * 1.7, 0);
+          s += blob(HX + sd * 14, (e.y + py) / 2 - 2, 7, (py - e.y) * 0.6, sd * -8);
+          s += blob(HX + sd * (P.rx * 0.58), py + 12, P.rx * 0.22, 14, sd * 25);
+        }
+      } else {
+        // dark coats: catch light on the raised parts instead: brow ridges, top of the muzzle, cheekbones
+        for (const e of eyes) {
+          const sd = e.x < HX ? -1 : 1;
+          s += blob(e.x - sd * 3, e.y - e.r - 16, e.r * 1.6, 6, sd * 12);
+          s += blob(e.x - sd * 8, e.y + e.r + 10, e.r * 1.5, 7, sd * -20);
+        }
+        s += blob(HX, (eyes[0].y + py) / 2 + 2, 7, (py - eyes[0].y) * 0.45, 0);
+      }
+    }
+
     /* eyes */
     // animate: every eye blinks (both together, own seeded rhythm per piece); pupils glance around
     const er = mulberry32(hashSeed(String(uid), 'eyes-anim'));
@@ -1043,6 +1116,14 @@ function ambientBg(x, y, w, h, uid, seed, index) {
             s += sketch(rng, circ(rng, x, y, r), true, featInk, { fill: headFill, w: 1.9 });
             s += look(`<circle cx="${f(x + jit(rng, 1.5))}" cy="${f(y + jit(rng, 1.5))}" r="${f(r * 0.42)}" fill="${col}"/>`);
             break;
+        }
+        {
+          // almond lids: inner corner low toward the nose, outer corner a little higher; heavier upper lid
+          const sd = x < HX ? -1 : 1, R = t.eyes === 'hollow' ? r * 1.15 : r;
+          const ix = x + sd * R * 1.75, iy = y + R * 0.3, ox = x - sd * R * 1.7, oy = y - R * 0.15;
+          s += `<path d="M${f(ix)},${f(iy)}Q${f(x + sd * R * 0.2)},${f(y - R * 1.75)} ${f(ox)},${f(oy)}" fill="none" stroke="${featInk}" stroke-width="2.2" stroke-linecap="round"/>`;
+          s += `<path d="M${f(ix)},${f(iy)}Q${f(x)},${f(y + R * 1.55)} ${f(ox)},${f(oy)}" fill="none" stroke="${featInk}" stroke-width="1.3" stroke-linecap="round" opacity=".8"/>`;
+          s += `<path d="M${f(ix)},${f(iy)}q${f(sd * 2)},${f(5)} ${f(sd * 1)},${f(10)}" fill="none" stroke="${featInk}" stroke-width="1.2" stroke-linecap="round" opacity=".6"/>`;
         }
         if (animate) s = s.slice(0, eyeStart) + blink(s.slice(eyeStart), x, y);
       }
