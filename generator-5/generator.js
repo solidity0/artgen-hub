@@ -121,8 +121,8 @@
     mouth: [
       { id: 'fangs',    name: 'Fangs',    rarity: 'common',   weight: 26 },
       { id: 'snarl',    name: 'Snarl',    rarity: 'common',   weight: 20 },
-      { id: 'stitched', name: 'Stitched', rarity: 'uncommon', weight: 14 },
-      { id: 'teeth',    name: 'Teeth',    rarity: 'uncommon', weight: 12 },
+      { id: 'stitched', name: 'Stitched', rarity: 'uncommon', weight: 14, retired: true }, // removed: kept only so every seed rolls the same
+      { id: 'teeth',    name: 'Teeth',    rarity: 'uncommon', weight: 12, retired: true }, // removed: kept only so every seed rolls the same
       { id: 'drool',    name: 'Drool',    rarity: 'uncommon', weight: 12 },
       { id: 'frown',    name: 'Frown',    rarity: 'uncommon', weight: 8 },
       { id: 'open',     name: 'Howl',     rarity: 'rare',     weight: 8 },
@@ -300,7 +300,7 @@
       else if (allowed.length > 1) {
         const pool = allowed.map(id => findTrait(cat, id)).map(t => ({ t, weight: oneOfOne ? 1 : (t.weight || 1) }));
         picks[cat] = weightedPick(rng, pool).t.id;
-      } else picks[cat] = pickFn(cat).id;
+      } else picks[cat] = (cat === 'vibe' && !oneOfOne ? pickByRarity(rng, cat, 'all') : pickFn(cat)).id; // vibe is the pup's mood, not a rarity: a tier never forces it
     };
     for (const cat of CATEGORY_ORDER) if (!LATE_CATEGORIES.includes(cat)) rollCat(cat);
     // Jaws was added later: it takes over some unlocked mouths from its own stream, so every other pup keeps its mouth
@@ -314,6 +314,12 @@
       const pool = (oneOfOne ? ONE_OF_ONE_PICKERS.eyes.map(id => findTrait('eyes', id)) : TRAITS.eyes)
         .filter(e => e && !e.retired && !e.cute).map(e => ({ t: e, weight: oneOfOne ? 1 : e.weight }));
       picks.eyes = weightedPick(mulberry32(hashSeed(seed, 'visor')), pool).t.id;
+    }
+    // retired mouths (Stitched, Teeth) likewise re-roll from their own stream
+    if ((findTrait('mouth', picks.mouth) || {}).retired) {
+      const pool = (oneOfOne ? ONE_OF_ONE_PICKERS.mouth.map(id => findTrait('mouth', id)) : TRAITS.mouth)
+        .filter(e => e && !e.retired && !e.cute && !e.extra).map(e => ({ t: e, weight: oneOfOne ? 1 : e.weight }));
+      picks.mouth = weightedPick(mulberry32(hashSeed(seed, 'retired-mouth')), pool).t.id;
     }
     // a locked cute-only value (puppy eyes, a smile...) makes the pup cute unless the vibe itself is locked
     const vibeLocked = lockList(locks, 'vibe').length > 0;
@@ -1413,12 +1419,17 @@ function ambientBg(x, y, w, h, uid, seed, index) {
         philtrum(); lips(6); chin(my + 11); mBot = 5;
         break;
       case 'open': {
-        // howl: jaw dropped, dark mouth with the tongue lying in it, canines top and bottom
-        philtrum(); lips(-1); mBot = 14; mHalf = 9;
-        mawMs += `<ellipse cx="${f(nx)}" cy="${f(my + 7)}" rx="9" ry="7" fill="${maw}" stroke="${featInk}" stroke-width="1.3"/>`;
-        ms += canine(nx - 5.5, my + 1.4, 4.5) + canine(nx + 5.5, my + 1.4, 4.5);
-        lowMs += `<ellipse cx="${f(nx)}" cy="${f(my + 11)}" rx="6" ry="2.8" fill="${tongueC}"/>`;
-        lowMs += canine(nx - 5, my + 13, 3.6, true) + canine(nx + 5, my + 13, 3.6, true);
+        // howl: the jaw hangs open. Small front teeth and canines along the top; the tongue lies flat in the floor
+        // of the mouth with its tip curled up, and the lower canines stand at the corners of the jaw, clear of it.
+        philtrum(); lips(-1); mBot = 15; mHalf = 10;
+        mawMs += `<ellipse cx="${f(nx)}" cy="${f(my + 7)}" rx="10" ry="7.5" fill="${maw}"/>`;
+        ms += incisors(my - 0.3, 4, 3.6, 1.8) + canine(nx - 6.6, my + 1.1, 4.6) + canine(nx + 6.6, my + 1.1, 4.6);
+        lowMs += `<path d="M${f(nx - 5.8)},${f(my + 13.6)}Q${f(nx - 6)},${f(my + 9)} ${f(nx)},${f(my + 8.6)}Q${f(nx + 6)},${f(my + 9)} ${f(nx + 5.8)},${f(my + 13.6)}Q${f(nx)},${f(my + 14.8)} ${f(nx - 5.8)},${f(my + 13.6)}Z" fill="${tongueC}"/>`;
+        lowMs += `<path d="M${f(nx)},${f(my + 10)}L${f(nx)},${f(my + 13)}" stroke="#b84a5a" stroke-width="0.9" stroke-linecap="round"/>`;
+        lowMs += canine(nx - 8, my + 11.4, 3.4, true, 1.6) + canine(nx + 8, my + 11.4, 3.4, true, 1.6);
+        lowMs += `<path d="M${f(nx - 10)},${f(my + 7)}Q${f(nx - 9)},${f(my + 14.5)} ${f(nx)},${f(my + 14.6)}Q${f(nx + 9)},${f(my + 14.5)} ${f(nx + 10)},${f(my + 7)}" fill="none" stroke="${featInk}" stroke-width="1.3"/>`;
+        ms += `<path d="M${f(nx - 10)},${f(my + 7)}Q${f(nx - 9)},${f(my - 0.6)} ${f(nx)},${f(my - 0.6)}Q${f(nx + 9)},${f(my - 0.6)} ${f(nx + 10)},${f(my + 7)}" fill="none" stroke="${featInk}" stroke-width="1.3"/>`;
+        chin(my + 17);
         break;
       }
       case 'stitched': {
