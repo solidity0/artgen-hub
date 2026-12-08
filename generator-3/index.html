@@ -156,7 +156,10 @@ main { padding:24px; max-width:1280px; margin:0 auto; }
   .run-row #reset-btn { order: 8; } .run-row #csv-btn { order: 9; } .run-row #download-batch-btn { order: 10; }
   .run-row > :not(.field):not(.btn):not(.chip) { order: 20; }
   /* a little tighter so all nine fit one row */
-  .run-row { gap: 10px; } .run-row .field { gap: 6px; } .run-row .field input { width: 68px; }
+  .run-row { gap: 10px; } .run-row .field { gap: 6px; }
+  /* sized in characters so the numbers fit at any font size (fields grow to 16px text in narrow windows) */
+  .run-row .field input { width: calc(6ch + 18px); font-size: 12px !important; text-align: center; } .run-row #seed-input { width: calc(8ch + 18px); }
+  /* (the 16px field size is only for iPhones, which zoom into smaller fields; on PC it pushed narrow windows onto three rows) */
   .run-row .btn { padding: 10px 14px; letter-spacing: .06em; }
   .run-row { justify-content: center; }
 }
@@ -1168,38 +1171,41 @@ function accessoryMarkup(style,cx,cy,eyeL,eyeR,eyeY,eyeR2,ink,eyeHex,rng,headRy,
 }
 
 // ---------- face expression modifier ----------
-function expressionMod(expr,cx,cy,eyeY,ink,rng) {
+// Brows are centred over each eye (lx / rx) and sit on browY, a short fixed gap above the top of that eye style
+// (they used to sit at a fixed cx±30, off-centre on most heads, and well above the eyes).
+function expressionMod(expr,lx,rx,eyeY,browY,ink,rng) {
   let out='';
+  const f=(v)=>v.toFixed(0);
   if(expr==='menacing'){
-    // heavy brow lines
-    [[cx-30,eyeY-14],[cx+30,eyeY-14]].forEach(([bx,by])=>{
-      out+=`<path d="${roughLine(bx-12,by+4,bx+12,by-4,rng,2)}" stroke="${ink}" stroke-width="2.5" fill="none"/>`;
+    // heavy brow lines, slanting down toward the nose
+    [[lx,1],[rx,-1]].forEach(([bx,dir])=>{
+      out+=`<path d="${roughLine(bx-12,browY-3*dir,bx+12,browY+3*dir,rng,2)}" stroke="${ink}" stroke-width="2.5" fill="none"/>`;
     });
   } else if(expr==='angry'){
-    [[cx-30,eyeY-14],[cx+30,eyeY-14]].forEach(([bx,by],i)=>{
-      const dir=i===0?1:-1;
-      out+=`<path d="${roughLine(bx-12,by-2*dir,bx+12,by+6*dir,rng,2)}" stroke="${ink}" stroke-width="3" fill="none"/>`;
+    [[lx,1],[rx,-1]].forEach(([bx,dir])=>{
+      out+=`<path d="${roughLine(bx-12,browY-4*dir,bx+12,browY+4*dir,rng,2)}" stroke="${ink}" stroke-width="3" fill="none"/>`;
     });
-    // forehead vein
-    out+=`<path d="M${(cx-4).toFixed(0)},${(eyeY-30).toFixed(0)} Q${(cx+8+(rng()-0.5)*4).toFixed(0)},${(eyeY-20).toFixed(0)} ${(cx+2).toFixed(0)},${(eyeY-12).toFixed(0)}" stroke="${ink}" stroke-width="1.5" fill="none"/>`;
+    // forehead vein, centred between the eyes
+    const mx=(lx+rx)/2;
+    out+=`<path d="M${f(mx-4)},${f(browY-16)} Q${f(mx+8+(rng()-0.5)*4)},${f(browY-6)} ${f(mx+2)},${f(browY+2)}" stroke="${ink}" stroke-width="1.5" fill="none"/>`;
   } else if(expr==='dead'){
-    // drooping lines
-    [[cx-30,eyeY],[cx+30,eyeY]].forEach(([bx,by])=>{
-      out+=`<path d="${roughLine(bx-10,by-8,bx+10,by+2,rng,1)}" stroke="${ink}" stroke-width="1.8" fill="none" opacity="0.6"/>`;
+    // drooping lids across the eyes
+    [lx,rx].forEach((bx)=>{
+      out+=`<path d="${roughLine(bx-10,eyeY-8,bx+10,eyeY+2,rng,1)}" stroke="${ink}" stroke-width="1.8" fill="none" opacity="0.6"/>`;
     });
   } else if(expr==='ecstatic'){
-    // arched brows high up
-    [[cx-30,eyeY-18],[cx+30,eyeY-18]].forEach(([bx,by])=>{
-      out+=`<path d="M${(bx-12).toFixed(0)},${(by+4).toFixed(0)} Q${bx},${(by-8).toFixed(0)} ${(bx+12).toFixed(0)},${(by+4).toFixed(0)}" stroke="${ink}" stroke-width="2" fill="none"/>`;
+    // arched brows, raised a little
+    [lx,rx].forEach((bx)=>{
+      out+=`<path d="M${f(bx-12)},${f(browY)} Q${f(bx)},${f(browY-12)} ${f(bx+12)},${f(browY)}" stroke="${ink}" stroke-width="2" fill="none"/>`;
     });
   } else if(expr==='goofy'){
-    // one brow raised
-    out+=`<path d="${roughLine(cx-42,eyeY-10,cx-18,eyeY-16,rng,2)}" stroke="${ink}" stroke-width="2" fill="none"/>`;
-    out+=`<path d="${roughLine(cx+18,eyeY-18,cx+42,eyeY-12,rng,2)}" stroke="${ink}" stroke-width="2" fill="none"/>`;
+    // one brow level, the other raised
+    out+=`<path d="${roughLine(lx-12,browY+2,lx+12,browY-2,rng,2)}" stroke="${ink}" stroke-width="2" fill="none"/>`;
+    out+=`<path d="${roughLine(rx-12,browY-8,rx+12,browY-4,rng,2)}" stroke="${ink}" stroke-width="2" fill="none"/>`;
   } else {
     // neutral brows
-    [[cx-30,eyeY-14],[cx+30,eyeY-14]].forEach(([bx,by])=>{
-      out+=`<path d="${roughLine(bx-12,by,bx+12,by,rng,1)}" stroke="${ink}" stroke-width="2" fill="none"/>`;
+    [lx,rx].forEach((bx)=>{
+      out+=`<path d="${roughLine(bx-12,browY,bx+12,browY,rng,1)}" stroke="${ink}" stroke-width="2" fill="none"/>`;
     });
   }
   return out;
@@ -1577,9 +1583,12 @@ function renderFromTraits(picks, index, seed, opts) {
   svg+=hairMarkup(hair.id, cx, cy, headRx, headRy, ink, mulberry32((seed??0)*100003+index+7));
   if(faceInk!==ink) svg+=`<g clip-path="url(#hw${sid})">`+hairMarkup(hair.id, cx, cy, headRx, headRy, faceInk, mulberry32((seed??0)*100003+index+7))+'</g>';
   svg+='</g>';
-  // brows sit clear above the eye's glow ring (they used to cut into the eye); 'dead' lids stay on the eyes
-const browLift = expression.id === 'dead' ? 0 : eyeR - 1 + (eyeStyle.id === 'hollow_socket' ? 9 : 0); // hollow sockets reach ~9px higher
-svg+=`<g transform="translate(0 ${-browLift})">` + expressionMod(expression.id, cx, cy, eyeY, faceInk, mulberry32((seed??0)*100003+index+8)) + '</g>';
+  // brows: centred over each eye, a 6px gap above the solid top of the eye (measured per eye style:
+  // starburst / round / spiral / x ~12px above centre, large starburst ~16, hollow sockets ~20)
+  const eyeTop = eyeStyle.id === 'hollow_socket' ? 20 : eyeStyle.id === 'starburst_lg' ? 16 : 12;
+  // glasses frames reach eyeR+4 above the eye centre: keep the brows clear of the frame too
+  const browY = eyeY - Math.max(eyeTop + 6, accessory.id === 'glasses' ? eyeR + 4 + 7 : 0);
+  svg+=expressionMod(expression.id, eyeL, eyeR2_pos, eyeY, browY, faceInk, mulberry32((seed??0)*100003+index+8));
   const rngN=mulberry32((seed??0)*100003+index+9);
   const noseType=Math.floor(rngN()*3);
   if(noseType===0){
