@@ -102,13 +102,15 @@
       { id: 'spiral',    name: 'Spiral',    rarity: 'uncommon', weight: 10 },
       { id: 'x_mark',    name: 'X mark',    rarity: 'uncommon', weight: 10 },
       { id: 'starburst', name: 'Starburst', rarity: 'uncommon', weight: 8 },
-      { id: 'visor',     name: 'Visor',     rarity: 'rare',     weight: 6 }
+      { id: 'visor',     name: 'Visor',     rarity: 'rare',     weight: 6 },
+      { id: 'puppy',     name: 'Puppy',     rarity: 'common',   weight: 60, cute: true }
     ],
     brows: [
       { id: 'angry',    name: 'Angry',    rarity: 'common',   weight: 40 },
       { id: 'wrinkles', name: 'Snarl',    rarity: 'uncommon', weight: 25 },
       { id: 'none',     name: 'None',     rarity: 'common',   weight: 20 },
-      { id: 'scarred',  name: 'Scarred',  rarity: 'rare',     weight: 15 }
+      { id: 'scarred',  name: 'Scarred',  rarity: 'rare',     weight: 15 },
+      { id: 'soft',     name: 'Soft',     rarity: 'common',   weight: 60, cute: true }
     ],
     nose: [
       { id: 'triangle', name: 'Triangle', rarity: 'common',   weight: 40 },
@@ -123,7 +125,13 @@
       { id: 'teeth',    name: 'Teeth',    rarity: 'uncommon', weight: 12 },
       { id: 'drool',    name: 'Drool',    rarity: 'uncommon', weight: 12 },
       { id: 'frown',    name: 'Frown',    rarity: 'uncommon', weight: 8 },
-      { id: 'open',     name: 'Howl',     rarity: 'rare',     weight: 8 }
+      { id: 'open',     name: 'Howl',     rarity: 'rare',     weight: 8 },
+      { id: 'smile',    name: 'Smile',    rarity: 'common',   weight: 45, cute: true },
+      { id: 'tongue',   name: 'Tongue out', rarity: 'uncommon', weight: 40, cute: true }
+    ],
+    vibe: [
+      { id: 'feral', name: 'Feral', rarity: 'common',   weight: 68 },
+      { id: 'cute',  name: 'Cute',  rarity: 'uncommon', weight: 32 }
     ],
     // real dog coat colours. Ink keeps the original look: the coat takes the background tone.
     coatColor: [
@@ -153,14 +161,24 @@
   };
 
   const CATEGORY_ORDER = ['background', 'headShape', 'fur', 'ears', 'earTone',
-    'coatColor', 'coat', 'eyeColor', 'eyes', 'brows', 'nose', 'mouth', 'muzzle', 'collar'];
+    'coatColor', 'coat', 'eyeColor', 'eyes', 'brows', 'nose', 'mouth', 'muzzle', 'collar', 'vibe'];
   // newer categories roll after all the original ones (and after repair), so every seed keeps its original traits
-  const LATE_CATEGORIES = ['coatColor', 'collar'];
+  const LATE_CATEGORIES = ['coatColor', 'collar', 'vibe'];
+  // what a cute pup's face is made of (id: weight). Cute pups re-roll these from their own stream; locks always win.
+  const CUTE_POOL = {
+    eyes:   { puppy: 60, dot: 15, ring: 15 },
+    brows:  { soft: 65, none: 35 },
+    mouth:  { smile: 45, tongue: 40, open: 15 },
+    nose:   { button: 40, triangle: 40, hollow_o: 20 },
+    coat:   { plain: 38, spots: 26, blaze: 16, hatch_shade: 10, solid_face: 10 },
+    eyeColor: { ink: 42, orange: 20, blue: 18, green: 12, violet: 8 },   // warm, soft eyes: no red
+    collar: { none: 40, leather: 38, chain: 14, spiked: 8 }
+  };
 
   const CATEGORY_META = {
     background: 'Background', headShape: 'Head', fur: 'Fur',
     ears: 'Ears', earTone: 'Ear tone', coat: 'Coat', eyeColor: 'Eye color', eyes: 'Eyes',
-    brows: 'Brows', nose: 'Nose', mouth: 'Mouth', muzzle: 'Muzzle', coatColor: 'Coat color', collar: 'Collar'
+    brows: 'Brows', nose: 'Nose', mouth: 'Mouth', muzzle: 'Muzzle', coatColor: 'Coat color', collar: 'Collar', vibe: 'Vibe'
   };
 
   /* 1/1-exclusive values — never in regular pools, only via the 1/1 pickers */
@@ -194,7 +212,8 @@
     mouth:      ['fangs', 'snarl', 'open', 'stitched', 'drool', 'frown', 'teeth'],
     muzzle:     ['clean', 'whisker_dots', 'jowls', 'snout_line'],
     coatColor:  ['ink', 'black', 'brown', 'tan', 'chocolate', 'red', 'cream', 'white', 'blue_grey'],
-    collar:     ['leather', 'spiked', 'chain', 'barbed']
+    collar:     ['leather', 'spiked', 'chain', 'barbed'],
+    vibe:       ['feral', 'cute']
   };
 
   const TIER_FALLBACK = {
@@ -217,7 +236,7 @@
   }
 
   function pickByRarity(rng, cat, tier, exclude) {
-    let pool = TRAITS[cat].filter(t => !exclude || !exclude.includes(t.id));
+    let pool = TRAITS[cat].filter(t => !t.cute && (!exclude || !exclude.includes(t.id)));
     if (tier && tier !== 'all') {
       for (const tr of TIER_FALLBACK[tier]) {
         const sub = pool.filter(t => t.rarity === tr);
@@ -284,7 +303,18 @@
     };
     for (const cat of CATEGORY_ORDER) if (!LATE_CATEGORIES.includes(cat)) rollCat(cat);
     repair(rng, picks, locks, pickFn);
+    // a locked cute-only value (puppy eyes, a smile...) makes the pup cute unless the vibe itself is locked
+    const vibeLocked = lockList(locks, 'vibe').length > 0;
     for (const cat of LATE_CATEGORIES) rollCat(cat);
+    if (!vibeLocked && Object.keys(CUTE_POOL).some(c => lockList(locks, c).some(id => (findTrait(c, id) || {}).cute))) picks.vibe = 'cute';
+    if (picks.vibe === 'cute') {
+      const cr = mulberry32(hashSeed(seed, 'cute'));
+      for (const c of Object.keys(CUTE_POOL)) {
+        if (lockList(locks, c).length) continue;
+        const pool = Object.entries(CUTE_POOL[c]).map(([id, w]) => ({ t: findTrait(c, id), weight: oneOfOne ? 1 : w })).filter(p => p.t);
+        picks[c] = weightedPick(cr, pool).t.id;
+      }
+    }
     return picks;
   }
 
@@ -340,7 +370,7 @@
         let pool = [];
         for (const tr of TIER_FALLBACK[opts.tier]) { pool = TRAITS[cat].filter(t => t.rarity === tr); if (pool.length) break; }
         n = pool.length;
-      } else n = TRAITS[cat].length;
+      } else n = TRAITS[cat].filter(t => !t.cute).length;
       space *= n;
       if (space > 1e12) return Infinity;
     }
@@ -1079,7 +1109,7 @@ function ambientBg(x, y, w, h, uid, seed, index) {
     const eyes = [-1, 1].map(side => ({
       x: HX + side * (ex + jit(rng, 3)), y: HY + P.eyeY + jit(rng, 3), r: 10 + jit(rng, 2)
     }));
-    const glow = (x, y, r) => !eyeHex ? '' : animate
+    const glow = (x, y, r) => !eyeHex || t.vibe === 'cute' ? '' : animate
       ? `<circle cx="${f(x)}" cy="${f(y)}" r="${f(r + 4)}" fill="url(#eg${uid})" opacity=".75"><animate attributeName="opacity" values=".4;.95;.4" dur="${pulseDur}s" repeatCount="indefinite"/></circle>`
       : `<circle cx="${f(x)}" cy="${f(y)}" r="${f(r)}" fill="${eyeHex}" opacity=".75" filter="url(#gl${uid})"/>`;
 
@@ -1151,6 +1181,11 @@ function ambientBg(x, y, w, h, uid, seed, index) {
       }
     }
 
+    if (t.vibe === 'cute') for (const e of eyes) {
+      const sd = e.x < HX ? -1 : 1;
+      s += `<ellipse cx="${f(e.x + sd * 6)}" cy="${f(e.y + e.r + 13)}" rx="9" ry="5" fill="#ff7d8e" opacity=".32"/>`;
+    }
+
     /* eyes */
     // animate: every eye blinks (both together, own seeded rhythm per piece); pupils glance around
     const er = mulberry32(hashSeed(String(uid), 'eyes-anim'));
@@ -1215,12 +1250,19 @@ function ambientBg(x, y, w, h, uid, seed, index) {
             s += `<path d="M${f(bx - 2.4)},${f(y + r - 1)}L${f(bx - 1.6)},${f(y + r + len)}Q${f(bx)},${f(y + r + len + 6)} ${f(bx + 1.6)},${f(y + r + len)}L${f(bx + 2.4)},${f(y + r - 1)}Z" fill="#c0001a"/>`;
             break;
           }
+          case 'puppy': {
+            // big round shiny puppy eyes: dark iris (or the eye colour), large pupil, two catch-lights
+            const R = r * 1.3, iris = eyeHex || '#3a2416';
+            s += sketch(rng, circ(rng, x, y, R), true, featInk, { fill: iris, w: 1.8, ghost: false });
+            s += look(`<circle cx="${f(x)}" cy="${f(y + 0.5)}" r="${f(R * 0.62)}" fill="#0b0908"/><circle cx="${f(x - R * 0.32)}" cy="${f(y - R * 0.36)}" r="${f(R * 0.3)}" fill="#ffffff"/><circle cx="${f(x + R * 0.3)}" cy="${f(y + R * 0.3)}" r="${f(R * 0.13)}" fill="#ffffff" opacity=".9"/>`);
+            break;
+          }
           case 'third_eye':
             s += sketch(rng, circ(rng, x, y, r), true, featInk, { fill: headFill, w: 1.9 });
             s += look(`<circle cx="${f(x + jit(rng, 1.5))}" cy="${f(y + jit(rng, 1.5))}" r="${f(r * 0.42)}" fill="${col}"/>`);
             break;
         }
-        {
+        if (t.eyes !== 'puppy') {
           // almond lids: inner corner low toward the nose, outer corner a little higher; heavier upper lid
           const sd = x < HX ? -1 : 1, R = t.eyes === 'hollow' ? r * 1.15 : r;
           const ix = x + sd * R * 1.75, iy = y + R * 0.3, ox = x - sd * R * 1.7, oy = y - R * 0.15;
@@ -1273,6 +1315,16 @@ function ambientBg(x, y, w, h, uid, seed, index) {
       const e = eyes[0], x0 = e.x + 8, y0 = e.y - 30, x1 = e.x - 10, y1 = e.y + 26;
       lines.push([[x0, y0], [x1, y1]]);
       for (let k = 1; k < 5; k++) { const t2 = k / 5, px = x0 + (x1 - x0) * t2, py = y0 + (y1 - y0) * t2; lines.push([[px - 5, py - 2], [px + 5, py + 2]]); }
+    }
+    if (t.brows === 'soft') {
+      for (const e of eyes) {
+        const side = e.x < HX ? -1 : 1, bx = e.x - side * 1, by = e.y - e.r * (t.eyes === 'puppy' ? 1.3 : 1) - 12, rot = -side * 16 + jit(br, 3), a = rot * Math.PI / 180;
+        const pip = ellipsePts(br, bx, by, 9.5, 4.8, 10, 0.06).map(([x, y]) => { const dx = x - bx, dy = y - by; return [bx + dx * Math.cos(a) - dy * Math.sin(a), by + dx * Math.sin(a) + dy * Math.cos(a)]; });
+        browM += `<path d="${closedD(pip)}" fill="${browTone}" opacity=".85"/>`;
+        let hairs = '';
+        for (let k = 0; k < 6; k++) { const u = -0.8 + k * 0.32, x = bx + Math.cos(a) * u * 9.5, y = by + Math.sin(a) * u * 9.5 - 2; hairs += `M${f(x)},${f(y)}l${f(side * 1.2)},${f(-3.5 - br() * 2)}`; }
+        browM += `<path d="${hairs}" fill="none" stroke="${browHair}" stroke-width="1.1" stroke-linecap="round" opacity=".85"/>`;
+      }
     }
     if (t.brows === 'wrinkles') {
       // snarl: the nose bridge bunches up into short curved folds, and the inner brows pull down and in
@@ -1340,6 +1392,20 @@ function ambientBg(x, y, w, h, uid, seed, index) {
       case 'stitched': {
         mlines.push([[nx - 15, my + 5], [nx + 15, my + 4]]);
         for (let i = -2; i <= 2; i++) mlines.push([[nx + i * 6, my], [nx + i * 6 + jit(rng, 1), my + 9]]);
+        break;
+      }
+      case 'smile':
+        // happy dog mouth: the lip line curls up at both corners
+        mlines.push([[nx, ny + 7], [nx, my]]);
+        mlines.push([[nx - 15, my - 4], [nx - 9, my + 3], [nx - 3, my + 2], [nx, my]]);
+        mlines.push([[nx + 15, my - 4], [nx + 9, my + 3], [nx + 3, my + 2], [nx, my]]);
+        break;
+      case 'tongue': {
+        // open happy pant with a pink tongue hanging out
+        mlines.push([[nx, ny + 7], [nx, my]]);
+        ms += sketch(rng, [[nx - 15, my - 3], [nx + 15, my - 3], [nx + 9, my + 9], [nx - 9, my + 9]], true, featInk, { fill: '#1a0d0f', w: 1.6, ghost: false });
+        ms += `<path d="M${f(nx - 7)},${f(my + 3)}L${f(nx - 7)},${f(my + 13)}Q${f(nx)},${f(my + 21)} ${f(nx + 7)},${f(my + 13)}L${f(nx + 7)},${f(my + 3)}Z" fill="#e8707f" stroke="${featInk}" stroke-width="1.2" stroke-linejoin="round"/>`;
+        ms += `<path d="M${f(nx)},${f(my + 5)}L${f(nx)},${f(my + 13)}" stroke="#b84a5a" stroke-width="1" stroke-linecap="round"/>`;
         break;
       }
       case 'teeth': {
