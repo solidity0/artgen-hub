@@ -1761,7 +1761,7 @@ function ambientBg(x, y, w, h, uid, seed, index) {
     const mStroke = (d) => (halo && d ? `<path d="${d}" fill="none" stroke="${headFill}" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>` : '')
       + (d ? `<path d="${d}" fill="none" stroke="${featInk}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>` : '');
     s += `<g transform="translate(${f(nx)},${f(ny)}) scale(${FS}) translate(${f(-nx)},${f(-ny)})">`;
-    // animate: the lower jaw drops and closes like a real dog's: the upper lip and teeth stay put, the chin, lower
+    // animate (every open or close takes at least 0.4s, so nothing flaps): the lower jaw drops and closes like a real dog's: the upper lip and teeth stay put, the chin, lower
     // teeth and tongue move down and the dark mouth opens between them. Cute pups pant or yawn softly; feral pups
     // snap, chomp or growl. Each pup gets its own style and timing.
     let jawCav = '', jawAnim = '', shut = '', reveal = null;
@@ -1770,11 +1770,11 @@ function ambientBg(x, y, w, h, uid, seed, index) {
       const kinds = t.vibe === 'cute' ? ['pant', 'pant', 'calm'] : ['snap', 'chomp', 'growl', 'calm'];
       const kind = kinds[Math.floor(ar() * kinds.length)];
       const M = {
-        pant:  { v: [0, 0, 1, 1, 0], k: [0, 0.2, 0.45, 0.75, 1], dur: 0.8 + ar() * 0.4, amp: 0.45, spline: true },
+        pant:  { v: [0, 0, 1, 1, 0], k: [0, 0.15, 0.45, 0.7, 1], dur: 2.2 + ar() * 0.6, amp: 0.45, spline: true },
         calm:  { v: [0, 0, 1, 1, 0, 0], k: [0, 0.45, 0.55, 0.7, 0.8, 1], dur: 4.5 + ar() * 2, amp: 0.6, spline: true },
-        snap:  { v: [0, 0, 1, 1, 0, 0], k: [0, 0.5, 0.62, 0.76, 0.8, 1], dur: 3 + ar() * 1.5, amp: 1 },
-        chomp: { v: [0, 0.9, 0, 1, 0, 0], k: [0, 0.08, 0.15, 0.24, 0.31, 1], dur: 2.4 + ar() * 1.2, amp: 0.9 },
-        growl: { v: [0, 0, 0.55, 0.4, 0.6, 0.38, 0.58, 0.4, 0, 0], k: [0, 0.3, 0.36, 0.42, 0.48, 0.54, 0.6, 0.66, 0.72, 1], dur: 2.6 + ar() * 1.2, amp: 1 }
+        snap:  { v: [0, 0, 1, 1, 0, 0], k: [0, 0.4, 0.55, 0.7, 0.8, 1], dur: 4 + ar() * 1.5, amp: 1 },
+        chomp: { v: [0, 0.9, 0, 1, 0, 0], k: [0, 0.12, 0.24, 0.38, 0.5, 1], dur: 4 + ar() * 1.5, amp: 0.9, spline: true },
+        growl: { v: [0, 0, 0.55, 0.4, 0.6, 0.38, 0.58, 0.4, 0, 0], k: [0, 0.2, 0.32, 0.4, 0.48, 0.56, 0.64, 0.72, 0.84, 1], dur: 4.5 + ar() * 1.5, amp: 1 }
       }[kind];
       const at = f(ar() * M.dur), dur = f(M.dur), kt = M.k.join(';');
       const spl = M.spline ? ` calcMode="spline" keySplines="${M.k.slice(1).map(() => '0.45 0 0.55 1').join(';')}"` : '';
