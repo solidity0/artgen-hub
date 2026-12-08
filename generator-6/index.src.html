@@ -1525,7 +1525,8 @@ if (typeof svgToPngBlob === 'function') {
   async function pngOf(p) {
     let svg = typeof ensureSVG === 'function' ? ensureSVG(p) : null;
     if (typeof svg !== 'string') svg = p.svg;
-    return svgToPngBlob(svg, 1200);
+    // SVG-grade sharpness for Photos: a 3000×3000 render (zooms in cleanly on any phone), 1200 if the device can't
+    try { return await svgToPngBlob(svg, 3000); } catch (e) { return svgToPngBlob(svg, 1200); }
   }
   // Phones only allow the share sheet straight from a tap, with nothing slow in between. So the PNG of the piece in
   // the viewer is made as soon as it opens; the tap then hands it to the share sheet instantly (→ Save Image → Photos).
