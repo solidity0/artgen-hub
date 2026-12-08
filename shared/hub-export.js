@@ -370,7 +370,33 @@ if (typeof svgToPngBlob === 'function') {
     fileSave(blob, name); return 'downloaded';
   };
   const animOn = () => { try { return !!currentAnimate; } catch (e) { return false; } };
+  const pngName = (p) => getFileSafeName() + '-' + p.index + '.png';
+  async function pngOf(p) {
+    let svg = typeof ensureSVG === 'function' ? ensureSVG(p) : null;
+    if (typeof svg !== 'string') svg = p.svg;
+    return svgToPngBlob(svg, 1200);
+  }
+  // Phones only allow the share sheet straight from a tap, with nothing slow in between. So the PNG of the piece in
+  // the viewer is made as soon as it opens; the tap then hands it to the share sheet instantly (→ Save Image → Photos).
+  let ready = null;
+  function prepare(p) {
+    if (!p || !isPhone() || !navigator.canShare || animOn()) { ready = null; return; }
+    if (ready && ready.p === p) return;
+    const r = { p, blob: null }; ready = r;
+    pngOf(p).then(b => { r.blob = b; }).catch(() => {});
+  }
+  if (typeof openLightbox === 'function') {
+    const _open = openLightbox;
+    window.openLightbox = function (idx) { const out = _open.apply(this, arguments); try { prepare(currentPieces[idx]); } catch (e) {} return out; };
+  }
   window.downloadPNG = async function (p) {
+    if (!animOn() && ready && ready.p === p && ready.blob) {
+      const file = new File([ready.blob], pngName(p), { type: 'image/png' });
+      if (navigator.canShare({ files: [file] })) {
+        try { await navigator.share({ files: [file] }); say('Saved — check Photos'); return; }
+        catch (e) { if (e && e.name === 'AbortError') return; offerCard(ready.blob, pngName(p)); return; }
+      }
+    }
     try {
       let blob, name;
       if (animOn()) {
@@ -379,10 +405,8 @@ if (typeof svgToPngBlob === 'function') {
         blob = await hubAnimatedGif(svg, { onProgress: r => say('Making animated GIF… ' + Math.round(r * 100) + '%', true) });
         name = getFileSafeName() + '-' + p.index + '.gif';
       } else {
-        let svg = typeof ensureSVG === 'function' ? ensureSVG(p) : null;
-        if (typeof svg !== 'string') svg = p.svg;
-        blob = await svgToPngBlob(svg, 1200);
-        name = getFileSafeName() + '-' + p.index + '.png';
+        blob = await pngOf(p);
+        name = pngName(p);
       }
       const r = await hubSaveImage(blob, name, animOn());
       if (r === 'shared') say('Saved — check Photos');
@@ -395,6 +419,9 @@ if (typeof svgToPngBlob === 'function') {
     const b = document.getElementById('lb-download-png'); if (!b) return;
     const t = animOn() ? (isPhone() ? 'Save GIF to Photos' : 'Download GIF') : (isPhone() ? 'Save to Photos' : 'Download PNG');
     if (b.textContent !== t) b.textContent = t;
+    // on phones the SVG button only ever makes a file (Photos can't hold SVGs): say so
+    const v = document.getElementById('lb-download');
+    if (v && isPhone() && v.textContent !== 'SVG file (Files app)') v.textContent = 'SVG file (Files app)';
   }
   document.addEventListener('click', () => setTimeout(relabel, 0), true);
   document.addEventListener('keydown', () => setTimeout(relabel, 0), true);
