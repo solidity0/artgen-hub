@@ -317,7 +317,7 @@ function label(id){ return String(id).replace(/_/g,' '); }
 
 function buildControls(){
   document.getElementById('controls').innerHTML = G.CATEGORY_ORDER.map(key => {
-    const chips = GTRAITS[key].map(t => {
+    const chips = GTRAITS[key].filter(t => !t.retired).map(t => {
       const dot = t.hex ? `<span class="dot" style="background:${t.hex}"></span>` : '';
       const rdot = `<span class="dot" style="background:${rarityColor(t.rarity)}" title="${t.rarity}"></span>`;
       return `<button class="chip" data-key="${key}" data-id="${t.id}">${dot}${rdot}${label(t.id)}</button>`;
