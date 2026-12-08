@@ -384,6 +384,25 @@ main { padding:24px; max-width:1280px; margin:0 auto; }
       { id: 'frown',    name: 'Frown',    rarity: 'uncommon', weight: 8 },
       { id: 'open',     name: 'Howl',     rarity: 'rare',     weight: 8 }
     ],
+    // real dog coat colours. Ink keeps the original look: the coat takes the background tone.
+    coatColor: [
+      { id: 'ink',       name: 'Ink',        hex: null,      rarity: 'common',   weight: 22 },
+      { id: 'black',     name: 'Black',      hex: '#1f1d1c', rarity: 'common',   weight: 14 },
+      { id: 'brown',     name: 'Brown',      hex: '#6b4226', rarity: 'common',   weight: 16 },
+      { id: 'tan',       name: 'Tan',        hex: '#b8895a', rarity: 'common',   weight: 12 },
+      { id: 'chocolate', name: 'Chocolate',  hex: '#47291b', rarity: 'uncommon', weight: 10 },
+      { id: 'red',       name: 'Red',        hex: '#94431e', rarity: 'uncommon', weight: 8 },
+      { id: 'cream',     name: 'Cream',      hex: '#e4d6b6', rarity: 'uncommon', weight: 8 },
+      { id: 'white',     name: 'White',      hex: '#eeebe4', rarity: 'uncommon', weight: 6 },
+      { id: 'blue_grey', name: 'Blue grey',  hex: '#6c757c', rarity: 'rare',     weight: 4 }
+    ],
+    collar: [
+      { id: 'none',    name: 'None',        rarity: 'common',   weight: 48 },
+      { id: 'leather', name: 'Leather tag', rarity: 'common',   weight: 18 },
+      { id: 'spiked',  name: 'Spiked',      rarity: 'uncommon', weight: 14 },
+      { id: 'chain',   name: 'Chain',       rarity: 'uncommon', weight: 12 },
+      { id: 'barbed',  name: 'Barbed wire', rarity: 'rare',     weight: 8 }
+    ],
     muzzle: [
       { id: 'clean',        name: 'Clean',        rarity: 'common',   weight: 45 },
       { id: 'whisker_dots', name: 'Whisker dots', rarity: 'common',   weight: 25 },
@@ -393,12 +412,14 @@ main { padding:24px; max-width:1280px; margin:0 auto; }
   };
 
   const CATEGORY_ORDER = ['background', 'headShape', 'fur', 'ears', 'earTone',
-    'coat', 'eyeColor', 'eyes', 'brows', 'nose', 'mouth', 'muzzle'];
+    'coatColor', 'coat', 'eyeColor', 'eyes', 'brows', 'nose', 'mouth', 'muzzle', 'collar'];
+  // newer categories roll after all the original ones (and after repair), so every seed keeps its original traits
+  const LATE_CATEGORIES = ['coatColor', 'collar'];
 
   const CATEGORY_META = {
     background: 'Background', headShape: 'Head', fur: 'Fur',
     ears: 'Ears', earTone: 'Ear tone', coat: 'Coat', eyeColor: 'Eye color', eyes: 'Eyes',
-    brows: 'Brows', nose: 'Nose', mouth: 'Mouth', muzzle: 'Muzzle'
+    brows: 'Brows', nose: 'Nose', mouth: 'Mouth', muzzle: 'Muzzle', coatColor: 'Coat color', collar: 'Collar'
   };
 
   /* 1/1-exclusive values — never in regular pools, only via the 1/1 pickers */
@@ -430,7 +451,9 @@ main { padding:24px; max-width:1280px; margin:0 auto; }
     brows:      ['none', 'wrinkles', 'angry', 'scarred'],
     nose:       ['triangle', 'button', 'hollow_o', 'skull'],
     mouth:      ['fangs', 'snarl', 'open', 'stitched', 'drool', 'frown', 'teeth'],
-    muzzle:     ['clean', 'whisker_dots', 'jowls', 'snout_line']
+    muzzle:     ['clean', 'whisker_dots', 'jowls', 'snout_line'],
+    coatColor:  ['ink', 'black', 'brown', 'tan', 'chocolate', 'red', 'cream', 'white', 'blue_grey'],
+    collar:     ['leather', 'spiked', 'chain', 'barbed']
   };
 
   const TIER_FALLBACK = {
@@ -510,15 +533,18 @@ main { padding:24px; max-width:1280px; margin:0 auto; }
     const tier = opts.tier || 'all';
     const pickFn = (cat, exclude) => oneOfOne ? pickOneOfOne(rng, cat, exclude) : pickByRarity(rng, cat, tier, exclude);
     const picks = {};
-    for (const cat of CATEGORY_ORDER) {
+    const rollCat = (cat) => {
       const allowed = lockList(locks, cat).filter(id => findTrait(cat, id) && (oneOfOne || !isExclusive(cat, id)));
       if (allowed.length === 1) picks[cat] = allowed[0];
       else if (allowed.length > 1) {
         const pool = allowed.map(id => findTrait(cat, id)).map(t => ({ t, weight: oneOfOne ? 1 : (t.weight || 1) }));
         picks[cat] = weightedPick(rng, pool).t.id;
       } else picks[cat] = pickFn(cat).id;
-    }
-    return repair(rng, picks, locks, pickFn);
+    };
+    for (const cat of CATEGORY_ORDER) if (!LATE_CATEGORIES.includes(cat)) rollCat(cat);
+    repair(rng, picks, locks, pickFn);
+    for (const cat of LATE_CATEGORIES) rollCat(cat);
+    return picks;
   }
 
   function isExclusive(cat, id) { return !!(ONE_OF_ONE_EXCLUSIVES[cat] || []).find(t => t.id === id); }
@@ -737,6 +763,17 @@ main { padding:24px; max-width:1280px; margin:0 auto; }
     return E.pts.map(p => [ax + (side === -1 ? p[0] : -p[0]) * sc + jit(rng, 3), ay + p[1] * sc + jit(rng, 3)]);
   }
 
+  // where a ray from the head centre at angle a crosses the head outline
+  function rayHit(pts, a) {
+    const dx = Math.cos(a), dy = Math.sin(a); let best = null, bt = Infinity;
+    for (let i = 0; i < pts.length; i++) {
+      const [x0, y0] = pts[i], [x1, y1] = pts[(i + 1) % pts.length], ex = x1 - x0, ey = y1 - y0, den = dx * ey - dy * ex;
+      if (Math.abs(den) < 1e-9) continue;
+      const tt = ((x0 - HX) * ey - (y0 - HY) * ex) / den, u = ((x0 - HX) * dy - (y0 - HY) * dx) / den;
+      if (tt > 0 && u >= 0 && u <= 1 && tt < bt) { bt = tt; best = [HX + dx * tt, HY + dy * tt]; }
+    }
+    return best;
+  }
   function hatchLines(rng, x0, y0, x1, y1, spacing, angleDeg, ink, w, op) {
     const t = Math.tan(angleDeg * Math.PI / 180);
     let s = '';
@@ -855,9 +892,18 @@ function ambientBg(x, y, w, h, uid, seed, index) {
     const solidFace = t.coat === 'solid_face';
     // coloured (1/1) backgrounds: head/ear fills use a neutral paper tone, never the background colour
     const fillBase = bg.exclusive ? (darkBg ? '#141414' : '#f3f3f1') : bgBase;
-    const headFill = solidFace ? ink : fillBase;
-    // solid face: features flip to the neutral opposite of the ink, never the background colour
-    const featInk = solidFace ? (darkBg ? '#141414' : '#f3f3f1') : ink;
+    // coat colour: Ink keeps the original look (the coat takes the background tone); real colours fill head, ears and neck.
+    // Solid face on a coloured coat is a real dark mask (muzzle, bridge and round the eyes, like a mastiff or pug);
+    // the features are then drawn for that mask.
+    const cc = findTrait('coatColor', t.coatColor || 'ink'), classic = !cc || !cc.hex;
+    const coatHex = classic ? fillBase : cc.hex;
+    const masked = solidFace && !classic, maskHex = mixHex(coatHex, '#000000', 0.82);
+    const headFill = solidFace && classic ? ink : coatHex;
+    const neckFill = headFill;
+    const faceFill = masked ? maskHex : headFill;
+    // features flip to whatever reads on the face: light on dark coats, dark on light ones
+    const featInk = classic ? (solidFace ? (darkBg ? '#141414' : '#f3f3f1') : ink) : (luma(faceFill) < 128 ? '#ecebe6' : '#141414');
+    const coatInk = classic ? ink : (luma(headFill) < 128 ? '#ecebe6' : '#141414');
     const eyeT = findTrait('eyeColor', t.eyeColor);
     let eyeHex = eyeT && eyeT.hex;
     if (eyeHex && t.eyeColor === 'white' && !darkBg && !solidFace) eyeHex = '#aab4ff';
@@ -887,7 +933,7 @@ function ambientBg(x, y, w, h, uid, seed, index) {
       const bot = HY + 175, w0 = P.rx * 0.6, y0 = HY + P.ry * 0.35, w1 = P.rx * 1.25 + nr() * 10;
       const side = (sd) => { const pts = []; for (let k = 0; k <= 8; k++) { const u = k / 8; pts.push([HX + sd * (w0 + (w1 - w0) * Math.pow(u, 0.8)) + jit(nr, 1.5), y0 + (bot - y0) * u]); } return pts; };
       const L = side(-1), R = side(1);
-      svg += `<path d="${closedD(L.concat(R.slice().reverse()))}" fill="${headFill}"/>`;
+      svg += `<path d="${closedD(L.concat(R.slice().reverse()))}" fill="${neckFill}"/>`;
       // ruff: fur tufts along both sides of the neck, pointing out and down
       for (const pts of [L, R]) {
         const sd = pts === L ? -1 : 1;
@@ -901,10 +947,11 @@ function ambientBg(x, y, w, h, uid, seed, index) {
             d += `Q${f(x + sd * tl * 0.3 - (xb - xa) * 0.2)},${f(y - (yb - ya) * 0.3)} ${f(tx)},${f(ty)}Q${f(x + sd * tl * 0.2)},${f(y + dn * 0.2)} ${f(x)},${f(y)}`;
           }
         }
-        svg += `<path d="${d}" fill="${headFill}" stroke="${ink}" stroke-width="${f(LW * 0.9)}" stroke-linecap="round" stroke-linejoin="round"/>`;
+        svg += `<path d="${d}" fill="${neckFill}" stroke="${ink}" stroke-width="${f(LW * 0.9)}" stroke-linecap="round" stroke-linejoin="round"/>`;
       }
+      if (t.collar && t.collar !== 'none') svg += collarMarkup(mulberry32(hashSeed(piece.seed, 'dog-collar')), t.collar, P, w0, w1, y0, bot, ink);
       // chest fur: soft V strokes down the middle, in a tone blended with the coat
-      const tone = mixHex(headFill, solidFace ? featInk : ink, 0.4);
+      const tone = mixHex(neckFill, classic ? (solidFace ? featInk : ink) : coatInk, 0.4);
       let cd = '';
       for (let k = 0; k < 16; k++) {
         const x = HX + jit(nr, P.rx * 0.75), y = HY + P.ry + 8 + nr() * (bot - HY - P.ry - 10), len = 6 + nr() * 6, lean = (x < HX ? 1 : -1) * (0.3 + nr() * 0.3);
@@ -915,7 +962,7 @@ function ambientBg(x, y, w, h, uid, seed, index) {
 
     /* ears */
     const earL = earPts(rng, t.ears, P, -1), earR = earPts(rng, t.ears, P, 1);
-    const earFill = t.earTone === 'solid' ? ink : fillBase;
+    const earFill = t.earTone === 'solid' ? (classic ? ink : mixHex(coatHex, '#000000', 0.5)) : coatHex;
     const drawEar = (pts, side) => {
       let s = sketch(rng, pts, true, ink, { fill: earFill });
       if (t.earTone === 'hatched') {
@@ -989,7 +1036,7 @@ function ambientBg(x, y, w, h, uid, seed, index) {
 
     /* head */
     svg += `<path d="${headD}" fill="${headFill}"/>`;
-    svg += `<g clip-path="url(#hc${uid})">` + coatMarkup(rng, t.coat, P, ink, uid) + (solidFace ? solidFaceDepth(rng, P, hp, featInk) : '') + `</g>`;
+    svg += `<g clip-path="url(#hc${uid})">` + coatMarkup(rng, t.coat, P, coatInk, uid) + (solidFace ? ((d) => masked ? maskMarkup(P, maskHex, uid) : d)(solidFaceDepth(rng, P, hp, featInk)) : '') + `</g>`;
     svg += sketch(rng, hp, true, ink, { step: 8 });
     {
       const cr = mulberry32(hashSeed(piece.seed, 'dog-cheeks'));
@@ -1014,21 +1061,73 @@ function ambientBg(x, y, w, h, uid, seed, index) {
       for (let i = 0; i < n; i++) {
         const side = i % 2 ? 1 : -1;
         const a = -Math.PI / 2 + side * (0.25 + rng() * 0.9);
-        const x0 = HX + Math.cos(a) * P.rx * 0.95, y0 = HY + Math.sin(a) * P.ry * 0.95;
-        const len = 50 + rng() * 60;
-        const x2 = x0 + side * (14 + rng() * 26), y2 = y0 + len;
-        const cx = x0 + side * (30 + rng() * 20), cy = y0 + len * 0.25;
-        svg += `<path d="M${f(x0)},${f(y0)}Q${f(cx)},${f(cy)} ${f(x2)},${f(y2)}" fill="none" stroke="${ink}" stroke-width="${f(2.6 + rng() * 1.2)}" stroke-linecap="round"/>`;
+        rng(); rng(); rng(); rng(); // same draws as before, so the rest of the face keeps its layout
+        // a clump of 3 wisps that starts on the outline and sweeps down along it, just outside the line
+        const sr = mulberry32(hashSeed(piece.seed, 'dog-shaggy' + i));
+        const p0 = rayHit(hp, a), p1 = rayHit(hp, a + side * (0.35 + sr() * 0.2));
+        if (!p0 || !p1) continue;
+        for (let w = 0; w < 3; w++) {
+          const o = 3 + w * 3 + sr() * 2, v0 = [p0[0] - HX, p0[1] - HY], l0 = Math.hypot(v0[0], v0[1]), v1 = [p1[0] - HX, p1[1] - HY], l1 = Math.hypot(v1[0], v1[1]);
+          const sx = p0[0] + v0[0] / l0 * 1, sy = p0[1] + v0[1] / l0 * 1, ex = p1[0] + v1[0] / l1 * (o + 4), ey = p1[1] + v1[1] / l1 * (o + 4) + 6 + sr() * 6;
+          const mx = (sx + ex) / 2 + (v0[0] / l0 + v1[0] / l1) * (o + 3), my = (sy + ey) / 2 + (v0[1] / l0 + v1[1] / l1) * (o + 3);
+          svg += `<path d="M${f(sx)},${f(sy)}Q${f(mx)},${f(my)} ${f(ex)},${f(ey)}" fill="none" stroke="${ink}" stroke-width="${f(2.2 - w * 0.4)}" stroke-linecap="round"/>`;
+        }
       }
     }
 
-    svg += featureMarkup(rng, t, P, ink, featInk, headFill, eyeHex, uid, animate);
+    svg += featureMarkup(rng, t, P, ink, featInk, faceFill, eyeHex, uid, animate);
     svg += `</g>`;
     // compensate the head scale, then boost weights so lines read bold; a small seeded per-stroke
     // variation mimics uneven pen pressure
     const prng = mulberry32(hashSeed(piece.seed, 'pressure'));
     svg = svg.slice(0, headStart) + svg.slice(headStart).replace(/ stroke-width="([\d.]+)"/g, (m, w) => ` stroke-width="${f(parseFloat(w) * LINE_BOOST * (0.88 + prng() * 0.24) / HEAD_SCALE)}"`);
     return svg + `</svg>`;
+  }
+
+  // dark face mask: round both eyes and down the bridge into the muzzle, soft-edged where it meets the coat
+  function maskMarkup(P, hex, uid) {
+    const ey = HY + P.eyeY, ex = P.rx * 0.38, py = HY + P.noseY;
+    const pts = [[HX - ex - 22, ey - 6], [HX - ex, ey - 20], [HX - 8, ey - 12], [HX + 8, ey - 12], [HX + ex, ey - 20], [HX + ex + 22, ey - 6],
+      [HX + ex + 16, ey + 16], [HX + 34, py - 4], [HX + 40, py + 24], [HX + 26, py + 52], [HX - 26, py + 52], [HX - 40, py + 24], [HX - 34, py - 4], [HX - ex - 16, ey + 16]];
+    let d = 'M' + pts.map(p => p[0].toFixed(1) + ',' + p[1].toFixed(1)).join('L') + 'Z';
+    return `<defs><filter id="mk${uid}" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="2.2"/></filter></defs><path d="${d}" fill="${hex}" filter="url(#mk${uid})" stroke="${hex}" stroke-width="6" stroke-linejoin="round"/>`;
+  }
+  function collarMarkup(r, style, P, w0, w1, y0, bot, ink) {
+    const y = HY + P.ry * 0.9 + 10, sag = 9, u = (y - y0) / (bot - y0), w = (w0 + (w1 - w0) * Math.pow(u, 0.8)) - 1;
+    const at = (k) => { const x = HX - w + 2 * w * k; return [x, y + sag * (1 - Math.pow(2 * k - 1, 2))]; }; // k: 0..1 across the neck
+    const band = (h) => { const top = [], btm = []; for (let i = 0; i <= 16; i++) { const [x, yy] = at(i / 16); top.push([x, yy - h / 2]); btm.push([x, yy + h / 2]); } return closedD(top.concat(btm.reverse())); };
+    let s = '';
+    if (style === 'leather') {
+      s += `<path d="${band(10)}" fill="#7a3a1c" stroke="#1a0f08" stroke-width="1.6" stroke-linejoin="round"/>`;
+      let st = ''; for (let i = 0; i < 16; i++) { const [xa, ya] = at(i / 16 + 0.01), [xb, yb] = at(i / 16 + 0.04); st += `M${f(xa)},${f(ya - 2.5)}L${f(xb)},${f(yb - 2.5)}M${f(xa)},${f(ya + 2.5)}L${f(xb)},${f(yb + 2.5)}`; }
+      s += `<path d="${st}" stroke="#d9a877" stroke-width=".9" opacity=".8"/>`;
+      const [cx, cy] = at(0.5 + (r() - 0.5) * 0.1);
+      s += `<path d="M${f(cx)},${f(cy + 4)}l0,5" stroke="#9aa0a4" stroke-width="1.6"/><circle cx="${f(cx)}" cy="${f(cy + 15)}" r="7" fill="#d6b24a" stroke="#3a2a08" stroke-width="1.4"/><circle cx="${f(cx - 2)}" cy="${f(cy + 13)}" r="2" fill="#fff3c4" opacity=".7"/>`;
+    } else if (style === 'spiked') {
+      s += `<path d="${band(11)}" fill="#1b1b1d" stroke="#000" stroke-width="1.4" stroke-linejoin="round"/>`;
+      for (let i = 1; i < 10; i++) {
+        const k = i / 10, [x, yy] = at(k), [x2, y2] = at(k + 0.01), ang = Math.atan2(y2 - yy, x2 - x), nx = Math.sin(ang), ny = -Math.cos(ang);
+        const L = 9 + r() * 2, bw = 3.6;
+        s += `<path d="M${f(x - Math.cos(ang) * bw)},${f(yy - Math.sin(ang) * bw)}L${f(x - nx * -L)},${f(yy - ny * -L)}L${f(x + Math.cos(ang) * bw)},${f(yy + Math.sin(ang) * bw)}Z" fill="#d3d7da" stroke="#2a2c2e" stroke-width="1" stroke-linejoin="round" transform="rotate(180 ${f(x)} ${f(yy)})"/>`;
+      }
+    } else if (style === 'chain') {
+      for (let i = 0; i <= 13; i++) {
+        const [x, yy] = at(i / 13), [x2, y2] = at(Math.min(1, i / 13 + 0.01)), ang = Math.atan2(y2 - yy, x2 - x) * 180 / Math.PI;
+        s += i % 2 ? `<ellipse cx="${f(x)}" cy="${f(yy)}" rx="2.2" ry="5" transform="rotate(${f(ang + 90)} ${f(x)} ${f(yy)})" fill="none" stroke="#b6bcc0" stroke-width="2.4"/>`
+                   : `<ellipse cx="${f(x)}" cy="${f(yy)}" rx="5.6" ry="3.4" transform="rotate(${f(ang)} ${f(x)} ${f(yy)})" fill="none" stroke="#c7ccd0" stroke-width="2.4"/>`;
+      }
+      s = `<g stroke-linecap="round">${s}</g>`;
+    } else if (style === 'barbed') {
+      // two twisted strands with barbs, a little rust and blood where it bites in
+      let a = '', b = '';
+      for (let i = 0; i <= 40; i++) { const k = i / 40, [x, yy] = at(k); a += (i ? 'L' : 'M') + f(x) + ',' + f(yy + Math.sin(k * 44) * 2.4); b += (i ? 'L' : 'M') + f(x) + ',' + f(yy - Math.sin(k * 44) * 2.4); }
+      s += `<path d="${a}" fill="none" stroke="#8c9094" stroke-width="1.8"/><path d="${b}" fill="none" stroke="#6f7376" stroke-width="1.8"/>`;
+      let barbs = '';
+      for (let i = 1; i < 8; i++) { const [x, yy] = at(i / 8 + (r() - 0.5) * 0.03); barbs += `M${f(x - 4)},${f(yy - 5)}L${f(x + 4)},${f(yy + 5)}M${f(x + 4)},${f(yy - 5)}L${f(x - 4)},${f(yy + 5)}`; }
+      s += `<path d="${barbs}" stroke="#a3a7aa" stroke-width="1.5" stroke-linecap="round"/>`;
+      for (let i = 0; i < 3; i++) { const [x, yy] = at(0.15 + r() * 0.7), len = 5 + r() * 7; s += `<path d="M${f(x - 1.4)},${f(yy + 3)}L${f(x - 0.9)},${f(yy + 3 + len)}Q${f(x)},${f(yy + 6 + len)} ${f(x + 0.9)},${f(yy + 3 + len)}L${f(x + 1.4)},${f(yy + 3)}Z" fill="#a0081a" opacity=".85"/>`; }
+    }
+    return s;
   }
 
   function backgroundMarkup(rng, id, base, ink, uid, animate) {
@@ -1456,7 +1555,7 @@ function ambientBg(x, y, w, h, uid, seed, index) {
     const FS = 1.3; // face-feature scale (mouth + nose)
     const mlines = []; let ms = '';
     const my = ny + 12;
-    const tooth = headFill === ink ? '#f4f4f2' : (headFill === featInk ? '#f4f4f2' : headFill);
+    const tooth = luma(headFill) > 170 ? headFill : '#f2eee4';
     const fangPair = (y0, len) => sketch(rng, [[nx - 10, y0], [nx - 7, y0 + len], [nx - 4, y0 + 1]], true, featInk, { fill: tooth, w: 1.3, ghost: false, step: 3 }) +
       sketch(rng, [[nx + 4, y0 + 1], [nx + 7, y0 + len], [nx + 10, y0]], true, featInk, { fill: tooth, w: 1.3, ghost: false, step: 3 });
     switch (t.mouth) {
