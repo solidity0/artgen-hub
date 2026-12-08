@@ -1156,9 +1156,6 @@ function ambientBg(x, y, w, h, uid, seed, index) {
     const dur = (5 + r() * 3).toFixed(2), at = (r() * 5).toFixed(2), a = amp.toFixed(1), t = (amp * 0.4).toFixed(1);
     return '<g><animateTransform attributeName="transform" type="translate" values="0 0;0 0;0 -' + a + ';0 -' + a + ';0 0;0 0;0 -' + t + ';0 0;0 0" keyTimes="0;0.3;0.36;0.5;0.56;0.72;0.75;0.78;1" dur="' + dur + 's" begin="-' + at + 's" repeatCount="indefinite"/>' + markup + '</g>';
   }
-  // brow pips read as markings, so they take the face's marking colour: ink on a plain face, the light
-  // feature ink on a solid (dark) face (light pips on a dark face, like a Rottweiler)
-  function solidFaceInk(featInk, ink, headFill) { return headFill === ink ? featInk : ink; }
   // dog nose seen from the front: wide leather pad, flat-ish top, rounded down to a point at the groove,
   // two comma nostrils and a centre groove. solid: filled; otherwise an outlined nose.
   function dogNose(rng, x, y, w, h, ink, paper, solid) {
@@ -1170,6 +1167,11 @@ function ambientBg(x, y, w, h, uid, seed, index) {
     s += `<path d="M${f(x)},${f(y + h * 0.12)}L${f(x)},${f(y + h * 0.7)}" stroke="${hole}" stroke-width="1.1" stroke-linecap="round"/>`;
     if (solid) s += `<ellipse cx="${f(x - w * 0.35)}" cy="${f(y - h * 0.5)}" rx="${f(w * 0.25)}" ry="${f(h * 0.13)}" fill="${paper}" opacity=".45"/>`;
     return s;
+  }
+  function mixHex(a, b, k) {
+    const p = (h) => /^#[0-9a-f]{6}$/i.test(h) ? [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)) : null;
+    const A = p(a), B = p(b); if (!A || !B) return b;
+    return '#' + A.map((v, i) => Math.round(v + (B[i] - v) * k).toString(16).padStart(2, '0')).join('');
   }
   function featureMarkup(rng, t, P, ink, featInk, headFill, eyeHex, uid, animate) {
     // seeded SMIL motion (lightbox / export only): glow pulse + spinning spiral/starburst
@@ -1206,6 +1208,30 @@ function ambientBg(x, y, w, h, uid, seed, index) {
         s += `<path d="${wob(dr, [[px + sd * 9, eyTop], [px + sd * 11, (eyTop + py - 13) / 2], [px + sd * 13, py - 13]], false, 0.6, 5)}" fill="none" stroke="${featInk}" stroke-width="1.4" stroke-linecap="round" opacity=".7"/>`;
       // centre crease where the two pads meet under the nose
       s += `<path d="${wob(dr, [[px, py + 14], [px, py + 22]], false, 0.4, 4)}" fill="none" stroke="${featInk}" stroke-width="1.2" stroke-linecap="round" opacity=".5"/>`;
+    }
+
+    /* facial fur: short strokes in a blended tone over the cheeks around the snout, a few up the forehead and a
+       tuft under the chin. Own seeded stream; kept off the eyes and out of the snout. */
+    {
+      const fr = mulberry32(hashSeed(String(uid), 'dog-fur')), furTone = mixHex(headFill, featInk, 0.42);
+      const px = HX, py = HY + P.noseY;
+      const offEyes = (x, y) => eyes.every(e => Math.hypot(x - e.x, y - e.y) > e.r + 9);
+      let d = '';
+      for (const sd of [-1, 1]) {
+        let placed = 0;
+        for (let tries = 0; placed < 16 && tries < 120; tries++) {
+          const x = px + sd * (30 + fr() * (P.rx * 0.62 - 26)), y = eyes[0].y + 8 + fr() * (py + 36 - eyes[0].y - 8);
+          if (!offEyes(x, y) || (Math.abs(x - px) < 38 && y > py - 16)) continue;
+          // strokes lean outward and down, like fur brushed back from the snout
+          const len = 4 + fr() * 4, ang = Math.PI / 2 - sd * (0.7 + fr() * 0.5);
+          d += `M${f(x)},${f(y)}l${f(Math.cos(ang) * len)},${f(Math.sin(ang) * len)}`;
+          placed++;
+        }
+      }
+      const top = Math.min(eyes[0].y, eyes[1].y) - 28;
+      for (let k = 0; k < 5; k++) { const x = px + (k - 2) * 4.5 + jit(fr, 1.2), y = top + jit(fr, 4); d += `M${f(x)},${f(y + 8)}l${f(jit(fr, 1.5))},${f(-5 - fr() * 3)}`; }
+      for (let k = 0; k < 6; k++) { const x = px + (k - 2.5) * 4 + jit(fr, 1), y = py + 42 + jit(fr, 1.5); d += `M${f(x)},${f(y)}l${f(jit(fr, 1.5))},${f(3 + fr() * 3)}`; }
+      s += `<path d="${d}" fill="none" stroke="${furTone}" stroke-width="1.2" stroke-linecap="round" opacity=".85"/>`;
     }
 
     /* eyes */
@@ -1294,15 +1320,25 @@ function ambientBg(x, y, w, h, uid, seed, index) {
        along the top. Snarl: the skin of the nose bridge bunches into wrinkles. Own seeded stream, so the rest of the
        face keeps its layout. */
     const br = mulberry32(hashSeed(String(uid), 'dog-brows'));
-    const pipCol = solidFaceInk(featInk, ink, headFill);
+    // tones a little off the head colour, so brows and fur blend into the face instead of sitting on it
+    const browTone = mixHex(headFill, featInk, 0.22), browHair = mixHex(headFill, featInk, 0.5);
     let browM = '';
     if (t.brows === 'angry' || t.brows === 'scarred') {
       for (const e of eyes) {
-        const side = e.x < HX ? -1 : 1, bx = e.x - side * 2, by = e.y - e.r - 12, rot = side * 20 + jit(br, 4);
-        const pip = ellipsePts(br, bx, by, 10.5 + br() * 1.5, 5.4 + br() * 1, 10, 0.07)
-          .map(([x, y]) => { const a = rot * Math.PI / 180, dx = x - bx, dy = y - by; return [bx + dx * Math.cos(a) - dy * Math.sin(a), by + dx * Math.sin(a) + dy * Math.cos(a)]; });
-        if (halo) browM += `<path d="${closedD(pip)}" fill="none" stroke="${headFill}" stroke-width="5" stroke-linejoin="round"/>`;
-        browM += `<path d="${wob(br, pip, true, 0.6, 4)}" fill="${pipCol}" stroke="${pipCol}" stroke-width="1" stroke-linejoin="round"/>`;
+        const side = e.x < HX ? -1 : 1, bx = e.x - side * 2, by = e.y - e.r - 12, rot = side * 20 + jit(br, 4), a = rot * Math.PI / 180;
+        const rx = 11 + br() * 1.5, ry = 5.6 + br();
+        const pip = ellipsePts(br, bx, by, rx, ry, 10, 0.07)
+          .map(([x, y]) => { const dx = x - bx, dy = y - by; return [bx + dx * Math.cos(a) - dy * Math.sin(a), by + dx * Math.sin(a) + dy * Math.cos(a)]; });
+        browM += `<path d="${closedD(pip)}" fill="${browTone}" opacity=".9"/>`;
+        // brow hairs: short strokes laid along the patch, growing out from the nose side and lifting at the tips
+        let hairs = '';
+        for (let k = 0; k < 9; k++) {
+          const u = -0.95 + k * 0.24 + jit(br, 0.05), v = jit(br, 0.55);
+          const x = bx + Math.cos(a) * u * rx - Math.sin(a) * v * ry, y = by + Math.sin(a) * u * rx + Math.cos(a) * v * ry;
+          const len = 4.5 + br() * 3, ang = a + (side < 0 ? Math.PI : 0) - side * 0.35 + jit(br, 0.2);
+          hairs += `M${f(x)},${f(y)}l${f(-side * Math.abs(Math.cos(ang)) * len)},${f(-Math.abs(Math.sin(ang)) * len - 1)}`;
+        }
+        browM += `<path d="${hairs}" fill="none" stroke="${browHair}" stroke-width="1.2" stroke-linecap="round" opacity=".9"/>`;
       }
     }
     const lines = [];
@@ -1322,8 +1358,7 @@ function ambientBg(x, y, w, h, uid, seed, index) {
         d += wob(br, [[HX - w, y + 2], [HX - w * 0.4, y - 2], [HX + w * 0.4, y - 2], [HX + w, y + 2]], false, 0.5, 4);
       }
       for (const e of eyes) { const side = e.x < HX ? -1 : 1; d += wob(br, [[e.x + side * 6, e.y - e.r - 9], [e.x - side * 9, e.y - e.r - 4]], false, 0.5, 4); }
-      if (halo) browM += `<path d="${d}" fill="none" stroke="${headFill}" stroke-width="5" stroke-linecap="round"/>`;
-      browM += `<path d="${d}" fill="none" stroke="${featInk}" stroke-width="1.6" stroke-linecap="round"/>`;
+      browM += `<path d="${d}" fill="none" stroke="${browHair}" stroke-width="1.6" stroke-linecap="round"/>`;
     }
 
     /* muzzle */
@@ -1419,6 +1454,19 @@ function ambientBg(x, y, w, h, uid, seed, index) {
     if (halo && mD) s += `<path d="${mD}" fill="none" stroke="${headFill}" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>`;
     if (mD) s += `<path d="${mD}" fill="none" stroke="${featInk}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>`;
     s += ms + ns + `</g>`;
+    {
+      const wr = mulberry32(hashSeed(String(uid), 'dog-lips'));
+      let lips = '', wh = '';
+      for (const sd of [-1, 1]) {
+        lips += wob(wr, [[nx + sd * 16, ny + 18], [nx + sd * 24, ny + 22], [nx + sd * 31, ny + 20]], false, 0.4, 4);
+        for (let k = 0; k < 3; k++) {
+          const x0 = nx + sd * (17 + k * 5), y0 = ny + 6 + k * 3.5, len = 26 + wr() * 14, dip = (k - 0.6) * 7 + jit(wr, 3);
+          wh += `M${f(x0)},${f(y0)}Q${f(x0 + sd * len * 0.55)},${f(y0 + dip * 0.3 - 3)} ${f(x0 + sd * len)},${f(y0 + dip)}`;
+        }
+      }
+      s += `<path d="${lips}" fill="none" stroke="${featInk}" stroke-width="1.5" stroke-linecap="round" opacity=".8"/>`;
+      s += `<path d="${wh}" fill="none" stroke="${featInk}" stroke-width=".8" stroke-linecap="round" opacity=".55"/>`;
+    }
     return s;
   }
 
