@@ -723,9 +723,9 @@ main { padding:24px; max-width:1280px; margin:0 auto; }
   // main line + faint ghost pass, like a pen going over it twice
   function sketch(rng, pts, closed, ink, o) {
     o = o || {};
-    const w = o.w || LW, amt = o.amt == null ? 1.2 : o.amt, step = o.step || 7;
+    const w = o.w || LW, amt = o.amt == null ? 0.7 : o.amt * 0.6, step = o.step || 7;
     let s = `<path d="${wob(rng, pts, closed, amt, step)}" fill="${o.fill || 'none'}" stroke="${ink}" stroke-width="${f(w)}" stroke-linecap="round" stroke-linejoin="round"${o.opacity ? ` opacity="${o.opacity}"` : ''}/>`;
-    if (o.ghost !== false) {
+    if (o.ghost === true) {
       // faint ghost pass for the scrawled feel; kept close and light so it doesn't read as blur at tile size
       s += `<path d="${wob(rng, pts, closed, amt * 1.25, step * 1.3)}" fill="none" stroke="${ink}" stroke-width="${f(w * 0.4)}" stroke-linecap="round" opacity=".12"/>`;
     }
@@ -928,9 +928,9 @@ function ambientBg(x, y, w, h, uid, seed, index) {
     const cc = findTrait('coatColor', t.coatColor || 'ink'), classic = !cc || !cc.hex;
     const coatHex = classic ? fillBase : cc.hex;
     const masked = solidFace && !classic, maskHex = mixHex(coatHex, '#000000', 0.82);
-    const headFill = solidFace && classic ? ink : coatHex;
-    const neckFill = headFill;
-    const faceFill = masked ? maskHex : headFill;
+    const headFill = solidFace ? (classic ? ink : mixHex(coatHex, '#000000', 0.2)) : coatHex;
+    const neckFill = masked ? coatHex : headFill;
+    const faceFill = headFill; void maskHex;
     // features flip to whatever reads on the face: light on dark coats, dark on light ones
     const featInk = classic ? (solidFace ? (darkBg ? '#141414' : '#f3f3f1') : ink) : (luma(faceFill) < 128 ? '#ecebe6' : '#141414');
     const coatInk = classic ? ink : (luma(headFill) < 128 ? '#ecebe6' : '#141414');
@@ -970,9 +970,9 @@ function ambientBg(x, y, w, h, uid, seed, index) {
         let d = `M${f(pts[0][0])},${f(pts[0][1])}`;
         for (let k = 0; k < pts.length - 1; k++) {
           const [xa, ya] = pts[k], [xb, yb] = pts[k + 1];
-          const m = 1 + (nr() < 0.6 ? 1 : 0);
+          const m = 1 + (nr() < 0.6 ? 1 : 1);
           for (let q = 1; q <= m; q++) {
-            const u = q / m, x = xa + (xb - xa) * u, y = ya + (yb - ya) * u, tl = 3 + nr() * 9, dn = 5 + nr() * 8;
+            const u = q / m, x = xa + (xb - xa) * u, y = ya + (yb - ya) * u, tl = 5 + nr() * 4, dn = 7 + nr() * 4;
             const tx = x + sd * tl, ty = y + dn - (yb - ya) * 0.35;
             d += `Q${f(x + sd * tl * 0.3 - (xb - xa) * 0.2)},${f(y - (yb - ya) * 0.3)} ${f(tx)},${f(ty)}Q${f(x + sd * tl * 0.2)},${f(y + dn * 0.2)} ${f(x)},${f(y)}`;
           }
@@ -982,11 +982,11 @@ function ambientBg(x, y, w, h, uid, seed, index) {
       // chest fur: soft V strokes down the middle, in a tone blended with the coat
       const tone = mixHex(neckFill, classic ? (solidFace ? featInk : ink) : coatInk, 0.4);
       let cd = '';
-      for (let k = 0; k < 16; k++) {
+      for (let k = 0; k < 9; k++) {
         const x = HX + jit(nr, P.rx * 0.75), y = HY + P.ry + 8 + nr() * (bot - HY - P.ry - 10), len = 6 + nr() * 6, lean = (x < HX ? 1 : -1) * (0.3 + nr() * 0.3);
         cd += `M${f(x)},${f(y)}l${f(lean * len)},${f(len)}`;
       }
-      svg += `<path d="${cd}" fill="none" stroke="${tone}" stroke-width="1.3" stroke-linecap="round" opacity=".9"/>`;
+      svg += `<path d="${cd}" fill="none" stroke="${tone}" stroke-width="1.2" stroke-linecap="round" opacity=".55"/>`;
       // collar goes over the chest fur
       if (t.collar && t.collar !== 'none') svg += collarMarkup(mulberry32(hashSeed(piece.seed, 'dog-collar')), t.collar, P, w0, w1, y0, bot, ink);
     }
@@ -1017,6 +1017,7 @@ function ambientBg(x, y, w, h, uid, seed, index) {
         for (let k = 1; k < pts.length - 1; k++) {
           const [x0, y0] = pts[k], [x1, y1] = pts[k + 1];
           for (let m = 0; m < 2; m++) {
+            if (m) { dr(); dr(); dr(); dr(); continue; }
             const tt = 0.25 + m * 0.45 + dr() * 0.1, x = x0 + (x1 - x0) * tt, y = y0 + (y1 - y0) * tt;
             const vx = x - cx, vy = y - cy, L = Math.hypot(vx, vy) || 1, len = 4 + dr() * 4;
             ticks += `M${f(x - vx / L * 1.5)},${f(y - vy / L * 1.5)}l${f(vx / L * len + jit(dr, 1.2))},${f(vy / L * len + jit(dr, 1.2))}`;
@@ -1052,7 +1053,8 @@ function ambientBg(x, y, w, h, uid, seed, index) {
       let d = '';
       for (let i = 0; i < n; i++) {
         const a = -Math.PI * 0.8 + (i / (n - 1)) * Math.PI * 0.6 + jit(rng, 0.05); // crown only: spikes out the sides read as cat whiskers
-        const r0 = 0.75, r1 = 1.14 + rng() * 0.16;
+        const r0 = 0.75, r1 = 1 + (0.14 + rng() * 0.16) * 0.6;
+        if (i % 2) { jit(rng, 0.04); continue; }
         d += `M${f(HX + Math.cos(a) * P.rx * r0)},${f(HY + Math.sin(a) * P.ry * r0)}L${f(HX + Math.cos(a + jit(rng, 0.04)) * P.rx * r1)},${f(HY + Math.sin(a) * P.ry * r1 - (t.headShape === 'pointed' ? 18 * Math.max(0, -Math.sin(a)) * (1 - Math.abs(Math.cos(a))) : 0))}`;
       }
       svg += `<path d="${d}" fill="none" stroke="${ink}" stroke-width="1.6" stroke-linecap="round"/>`;
@@ -1067,17 +1069,17 @@ function ambientBg(x, y, w, h, uid, seed, index) {
 
     /* head */
     svg += `<path d="${headD}" fill="${headFill}"/>`;
-    svg += `<g clip-path="url(#hc${uid})">` + coatMarkup(rng, t.coat, P, coatInk, uid) + (solidFace ? ((d) => masked ? maskMarkup(P, maskHex, uid) : d)(solidFaceDepth(rng, P, hp, featInk)) : '') + `</g>`;
+    svg += `<g clip-path="url(#hc${uid})">` + coatMarkup(rng, t.coat, P, coatInk, uid) + (solidFace ? ((d) => masked ? '' : d)(solidFaceDepth(rng, P, hp, featInk)) : '') + `</g>`;
     svg += sketch(rng, hp, true, ink, { step: 8 });
     {
       const cr = mulberry32(hashSeed(piece.seed, 'dog-cheeks'));
       let d = '';
       for (let i = 0; i < hp.length; i++) {
-        const [xa, ya] = hp[i], [xb, yb] = hp[(i + 1) % hp.length], L = Math.hypot(xb - xa, yb - ya), n = Math.max(1, Math.round(L / 10));
+        const [xa, ya] = hp[i], [xb, yb] = hp[(i + 1) % hp.length], L = Math.hypot(xb - xa, yb - ya), n = Math.max(1, Math.round(L / (t.fur === 'shaggy' ? 9 : 13)));
         for (let k = 0; k < n; k++) {
           const u = (k + 0.5) / n, x = xa + (xb - xa) * u, y = ya + (yb - ya) * u;
-          if (y < HY + P.ry * 0.05 || y > HY + P.ry * 0.78 || Math.abs(x - HX) < P.rx * 0.4) continue;
-          const vx = x - HX, vy = y - HY, vl = Math.hypot(vx, vy), ox = vx / vl, oy = vy / vl, tl = 4 + cr() * 5;
+          if (y < HY + P.ry * (t.fur === 'shaggy' ? -0.4 : 0.05) || y > HY + P.ry * 0.78 || Math.abs(x - HX) < P.rx * 0.4) continue;
+          const vx = x - HX, vy = y - HY, vl = Math.hypot(vx, vy), ox = vx / vl, oy = vy / vl, tl = (t.fur === 'shaggy' ? 7 : 4) + cr() * 3;
           // a tuft: out from the line and swept downward
           d += `M${f(x - ox * 2)},${f(y - oy * 2 - 3)}Q${f(x + ox * tl * 0.6)},${f(y + oy * tl * 0.4)} ${f(x + ox * tl)},${f(y + oy * tl + 4)}`;
         }
@@ -1092,20 +1094,21 @@ function ambientBg(x, y, w, h, uid, seed, index) {
       for (let i = 0; i < n; i++) {
         const side = i % 2 ? 1 : -1;
         const a = -Math.PI / 2 + side * (0.25 + rng() * 0.9);
-        rng(); rng(); rng(); rng(); // same draws as before, so the rest of the face keeps its layout
-        // a clump of 3 wisps that starts on the outline and sweeps down along it, just outside the line
-        const sr = mulberry32(hashSeed(piece.seed, 'dog-shaggy' + i));
-        const p0 = rayHit(hp, a), p1 = rayHit(hp, a + side * (0.35 + sr() * 0.2));
-        if (!p0 || !p1) continue;
-        for (let w = 0; w < 3; w++) {
-          const o = 3 + w * 3 + sr() * 2, v0 = [p0[0] - HX, p0[1] - HY], l0 = Math.hypot(v0[0], v0[1]), v1 = [p1[0] - HX, p1[1] - HY], l1 = Math.hypot(v1[0], v1[1]);
-          const sx = p0[0] + v0[0] / l0 * 1, sy = p0[1] + v0[1] / l0 * 1, ex = p1[0] + v1[0] / l1 * (o + 4), ey = p1[1] + v1[1] / l1 * (o + 4) + 6 + sr() * 6;
-          const mx = (sx + ex) / 2 + (v0[0] / l0 + v1[0] / l1) * (o + 3), my = (sy + ey) / 2 + (v0[1] / l0 + v1[1] / l1) * (o + 3);
-          svg += `<path d="M${f(sx)},${f(sy)}Q${f(mx)},${f(my)} ${f(ex)},${f(ey)}" fill="none" stroke="${ink}" stroke-width="${f(2.2 - w * 0.4)}" stroke-linecap="round"/>`;
-        }
+        rng(); rng(); rng(); rng(); void a; // same draws as before, so the rest of the face keeps its layout
       }
     }
 
+    if (t.fur === 'shaggy') {
+      // topknot: a few soft curls sitting on the crown, rooted on the outline
+      const tr = mulberry32(hashSeed(piece.seed, 'dog-topknot'));
+      let d = '';
+      for (let k = 0; k < 7; k++) {
+        const a = -Math.PI / 2 + (k - 3) * 0.16 + jit(tr, 0.04), p = rayHit(hp, a); if (!p) continue;
+        const len = 9 + tr() * 6, sd = k < 3 ? -1 : 1;
+        d += `M${f(p[0])},${f(p[1] + 3)}q${f(sd * 2)},${f(-len * 0.8)} ${f(sd * len * 0.55)},${f(-len * 0.7)}`;
+      }
+      svg += `<path d="${d}" fill="none" stroke="${ink}" stroke-width="${f(LW * 0.85)}" stroke-linecap="round"/>`;
+    }
     svg += featureMarkup(rng, t, P, ink, featInk, faceFill, eyeHex, uid, animate);
     svg += `</g>`;
     // compensate the head scale, then boost weights so lines read bold; a small seeded per-stroke
@@ -1130,7 +1133,6 @@ function ambientBg(x, y, w, h, uid, seed, index) {
     let s = '';
     // the back of the collar showing above the front band at both sides, where it wraps round the neck
     const back = (col, h) => { let d = ''; for (const sd of [-1, 1]) { const x0 = HX + sd * w, x1 = HX + sd * (w - 14); d += 'M' + f(x0) + ',' + f(y - h * 0.3) + 'Q' + f(HX + sd * (w - 6)) + ',' + f(y - h * 1.1) + ' ' + f(x1) + ',' + f(y - h * 0.9); } return '<path d="' + d + '" fill="none" stroke="' + col + '" stroke-width="' + f(h * 0.7) + '" stroke-linecap="round" opacity=".85"/>'; };
-    if (style === 'leather') s += back('#4a2210', 10); else if (style === 'spiked') s += back('#0d0d0e', 11); else if (style === 'chain') s += back('#7d8286', 6); else if (style === 'barbed') s += back('#5b5f62', 5);
     if (style === 'leather') {
       s += `<path d="${band(10)}" fill="#7a3a1c" stroke="#1a0f08" stroke-width="1.6" stroke-linejoin="round"/>`;
       let st = ''; for (let i = 0; i < 16; i++) { const [xa, ya] = at(i / 16 + 0.01), [xb, yb] = at(i / 16 + 0.04); st += `M${f(xa)},${f(ya - 2.5)}L${f(xb)},${f(yb - 2.5)}M${f(xa)},${f(ya + 2.5)}L${f(xb)},${f(yb + 2.5)}`; }
@@ -1400,7 +1402,7 @@ function ambientBg(x, y, w, h, uid, seed, index) {
       let d = '';
       for (const sd of [-1, 1]) {
         let placed = 0;
-        for (let tries = 0; placed < 16 && tries < 120; tries++) {
+        for (let tries = 0; placed < 8 && tries < 120; tries++) {
           const x = px + sd * (30 + fr() * (P.rx * 0.62 - 26)), y = eyes[0].y + 8 + fr() * (py + 36 - eyes[0].y - 8);
           if (!offEyes(x, y) || (Math.abs(x - px) < 38 && y > py - 16)) continue;
           // strokes lean outward and down, like fur brushed back from the snout
@@ -1412,7 +1414,7 @@ function ambientBg(x, y, w, h, uid, seed, index) {
       const top = Math.min(eyes[0].y, eyes[1].y) - 28;
       for (let k = 0; k < 5; k++) { const x = px + (k - 2) * 4.5 + jit(fr, 1.2), y = top + jit(fr, 4); d += `M${f(x)},${f(y + 8)}l${f(jit(fr, 1.5))},${f(-5 - fr() * 3)}`; }
       for (let k = 0; k < 6; k++) { const x = px + (k - 2.5) * 4 + jit(fr, 1), y = py + 50 + jit(fr, 1.5); d += `M${f(x)},${f(y)}l${f(jit(fr, 1.5))},${f(3 + fr() * 3)}`; }
-      s += `<path d="${d}" fill="none" stroke="${furTone}" stroke-width="1.2" stroke-linecap="round" opacity=".85"/>`;
+      s += `<path d="${d}" fill="none" stroke="${furTone}" stroke-width="1.1" stroke-linecap="round" opacity=".55"/>`;
     }
 
     /* shading: soft value shadows so the face has form (sockets, the stop beside the bridge, cheek hollows) */
@@ -1462,64 +1464,55 @@ function ambientBg(x, y, w, h, uid, seed, index) {
         if (halo) s += `<circle cx="${f(x)}" cy="${f(y)}" r="${f(r + 7)}" fill="${headFill}"/>`;
         s += glow(x, y, r * (t.eyes === 'hollow' ? 1.3 : 1.45));
         const eyeStart = s.length;
+        // every eye is a real eye: a coloured iris with a darker rim, a pupil and two catch-lights. Each style adds its
+        // own twist on top (spiral or starburst iris, slit pupil, a dead clouded eye, a black eye, a bloody tear).
+        const iris = eyeHex || '#6b4a24';
+        const realEye = (R, ir, o) => {
+          o = o || {};
+          let e = sketch(rng, circ(rng, x, y, R), true, featInk, { fill: ir, w: 1.8, ghost: false });
+          e += `<circle cx="${f(x)}" cy="${f(y)}" r="${f(R * 0.9)}" fill="none" stroke="#000000" stroke-opacity=".35" stroke-width="${f(R * 0.18)}"/>`;
+          if (o.inner) e += o.inner;
+          let p = o.pupil === 'slit'
+            ? `<ellipse cx="${f(x)}" cy="${f(y)}" rx="${f(R * 0.16)}" ry="${f(R * 0.72)}" fill="#0b0908"${animate ? `><animate attributeName="rx" values="${f(R * 0.16)};${f(R * 0.16)};${f(R * 0.38)};${f(R * 0.16)}" keyTimes="0;0.5;0.7;1" dur="${lookDur}s" repeatCount="indefinite"/></ellipse>` : '/>'}`
+            : (o.pupil === 0 ? '' : `<circle cx="${f(x)}" cy="${f(y + 0.4)}" r="${f(R * (o.pupil || 0.5))}" fill="#0b0908"${o.dim ? ' opacity=".45"' : ''}/>`);
+          if (o.pin) p += `<circle cx="${f(x)}" cy="${f(y)}" r="${f(R * 0.22)}" fill="${o.pin}"/>`;
+          p += `<circle cx="${f(x - R * 0.32)}" cy="${f(y - R * 0.36)}" r="${f(R * (o.dim ? 0.16 : 0.26))}" fill="#ffffff"${o.dim ? ' opacity=".6"' : ''}/><circle cx="${f(x + R * 0.3)}" cy="${f(y + R * 0.3)}" r="${f(R * 0.11)}" fill="#ffffff" opacity=".85"/>`;
+          return e + (o.pupil === 'slit' ? p : look(p));
+        };
         switch (t.eyes) {
-          case 'ring':
-            s += sketch(rng, circ(rng, x, y, r), true, featInk, { fill: headFill, w: 1.9 });
-            s += look(`<circle cx="${f(x + jit(rng, 1.5))}" cy="${f(y + jit(rng, 1.5))}" r="${f(r * 0.42)}" fill="${col}"/>`);
-            break;
-          case 'dot':
-            s += sketch(rng, circ(rng, x, y, r * 0.75, 9), true, featInk, { fill: col, w: 1.6, ghost: false });
-            break;
+          case 'ring': s += realEye(r * 1.15, iris, { pupil: 0.5 }); break;
+          case 'dot': s += realEye(r * 0.95, iris, { pupil: 0.68 }); break;
+          case 'third_eye': s += realEye(r * 1.15, iris, { pupil: 0.5 }); break;
+          case 'slit': s += realEye(r * 1.15, iris, { pupil: 'slit' }); break;
+          case 'hollow': s += realEye(r * 1.15, '#0d0b0a', { pupil: 0, pin: eyeHex || '#c9a060' }); break;
           case 'spiral': {
-            s += sketch(rng, circ(rng, x, y, r), true, featInk, { fill: headFill, w: 1.8, ghost: false });
-            const pts = [];
-            for (let k = 0; k < 30; k++) { const a = k * 0.62, rr = (k / 30) * r * 0.85; pts.push([x + Math.cos(a) * rr, y + Math.sin(a) * rr]); }
-            s += spin(`<path d="${wob(rng, pts, false, 0.4, 3)}" fill="none" stroke="${col}" stroke-width="1.5" stroke-linecap="round"/>`, x, y);
-            break;
-          }
-          case 'x_mark': {
-            s += sketch(rng, circ(rng, x, y, r), true, featInk, { fill: headFill, w: 1.8, ghost: false });
-            const k = r * 0.55;
-            s += `<path d="M${f(x - k)},${f(y - k)}L${f(x + k)},${f(y + k)}M${f(x + k)},${f(y - k)}L${f(x - k)},${f(y + k)}" stroke="${col}" stroke-width="2.4" stroke-linecap="round"/>`;
+            const R = r * 1.15, pts = [];
+            for (let k = 0; k < 30; k++) { const a = k * 0.62, rr = R * 0.3 + (k / 30) * R * 0.55; pts.push([x + Math.cos(a) * rr, y + Math.sin(a) * rr]); }
+            s += realEye(R, iris, { pupil: 0.28, inner: spin(`<path d="${wob(rng, pts, false, 0.3, 3)}" fill="none" stroke="${mixHex(iris, '#000000', 0.5)}" stroke-width="1.3" stroke-linecap="round"/>`, x, y) });
             break;
           }
           case 'starburst': {
-            s += sketch(rng, circ(rng, x, y, r), true, featInk, { fill: headFill, w: 1.8, ghost: false });
-            let d = '';
-            for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4 + jit(rng, 0.15); d += `M${f(x + Math.cos(a) * r * 0.2)},${f(y + Math.sin(a) * r * 0.2)}L${f(x + Math.cos(a) * r * 0.85)},${f(y + Math.sin(a) * r * 0.85)}`; }
-            { const uh = [...String(uid)].reduce((a, c) => (a * 31 + c.charCodeAt(0)) | 0, 0), ray = spin(`<path d="${d}" stroke="${col}" stroke-width="1.6" stroke-linecap="round"/>`, x, y); s += animate ? sparkFlash(ray, 1.6 + (Math.abs(x * 7 + y * 3 + uh) % 13) / 10, (Math.abs(x * 3 + uh) % 17) / 10, 0.55) : ray; }
+            const R = r * 1.15; let d = '';
+            for (let k = 0; k < 10; k++) { const a = k * Math.PI / 5 + jit(rng, 0.12); d += `M${f(x + Math.cos(a) * R * 0.32)},${f(y + Math.sin(a) * R * 0.32)}L${f(x + Math.cos(a) * R * 0.8)},${f(y + Math.sin(a) * R * 0.8)}`; }
+            const uh = [...String(uid)].reduce((a, c) => (a * 31 + c.charCodeAt(0)) | 0, 0), ray = spin(`<path d="${d}" stroke="${mixHex(iris, '#ffffff', 0.55)}" stroke-width="1.2" stroke-linecap="round"/>`, x, y);
+            s += realEye(R, iris, { pupil: 0.3, inner: animate ? sparkFlash(ray, 1.6 + (Math.abs(x * 7 + y * 3 + uh) % 13) / 10, (Math.abs(x * 3 + uh) % 17) / 10, 0.55) : ray });
             break;
           }
-          case 'hollow':
-            // an empty black socket with a single burning pinprick
-            s += sketch(rng, circ(rng, x, y, r * 1.15), true, featInk, { fill: featInk, w: 1.8, ghost: false });
-            s += `<circle cx="${f(x + jit(rng, 1.2))}" cy="${f(y + 1)}" r="${f(r * 0.24)}" fill="${eyeHex || headFill}"/>`;
-            break;
-          case 'slit': {
-            // almond eye with a vertical predator slit
-            const al = [[x - r * 1.3, y], [x - r * 0.4, y - r * 0.8], [x + r * 0.4, y - r * 0.8], [x + r * 1.3, y], [x + r * 0.4, y + r * 0.8], [x - r * 0.4, y + r * 0.8]];
-            s += sketch(rng, al, true, featInk, { fill: eyeHex || headFill, w: 1.8, ghost: false });
-            s += `<ellipse cx="${f(x)}" cy="${f(y)}" rx="${f(r * 0.18)}" ry="${f(r * 0.7)}" fill="${featInk === headFill ? ink : (eyeHex ? '#0a0a0a' : featInk)}"${animate ? `><animate attributeName="rx" values="${f(r * 0.18)};${f(r * 0.18)};${f(r * 0.42)};${f(r * 0.18)}" keyTimes="0;0.5;0.7;1" dur="${lookDur}s" repeatCount="indefinite"/></ellipse>` : '/>'}`;
+          case 'x_mark': {
+            // a dead, clouded eye with the X scratched over it
+            const R = r * 1.15, k = R * 0.5;
+            s += realEye(R, mixHex(iris, '#d9dde0', 0.68), { pupil: 0.3, dim: true });
+            s += `<path d="M${f(x - k)},${f(y - k)}L${f(x + k)},${f(y + k)}M${f(x + k)},${f(y - k)}L${f(x - k)},${f(y + k)}" stroke="${eyeHex || '#3a2a1c'}" stroke-width="2.2" stroke-linecap="round"/>`;
             break;
           }
           case 'bleeding': {
-            s += sketch(rng, circ(rng, x, y, r), true, featInk, { fill: headFill, w: 1.9 });
-            s += `<circle cx="${f(x + jit(rng, 1.5))}" cy="${f(y + jit(rng, 1.5))}" r="${f(r * 0.42)}" fill="${col}"/>`;
+            const R = r * 1.15;
+            s += realEye(R, iris, { pupil: 0.5 });
             const len = 16 + rng() * 18, bx = x + jit(rng, 3);
-            s += `<path d="M${f(bx - 2.4)},${f(y + r - 1)}L${f(bx - 1.6)},${f(y + r + len)}Q${f(bx)},${f(y + r + len + 6)} ${f(bx + 1.6)},${f(y + r + len)}L${f(bx + 2.4)},${f(y + r - 1)}Z" fill="#c0001a"/>`;
+            s += `<path d="M${f(bx - 2.4)},${f(y + R - 1)}L${f(bx - 1.6)},${f(y + R + len)}Q${f(bx)},${f(y + R + len + 6)} ${f(bx + 1.6)},${f(y + R + len)}L${f(bx + 2.4)},${f(y + R - 1)}Z" fill="#c0001a"/>`;
             break;
           }
-          case 'puppy': {
-            // big round shiny puppy eyes: dark iris (or the eye colour), large pupil, two catch-lights
-            const R = r * 1.3, iris = eyeHex || '#3a2416';
-            s += sketch(rng, circ(rng, x, y, R), true, featInk, { fill: iris, w: 1.8, ghost: false });
-            s += look(`<circle cx="${f(x)}" cy="${f(y + 0.5)}" r="${f(R * 0.62)}" fill="#0b0908"/><circle cx="${f(x - R * 0.32)}" cy="${f(y - R * 0.36)}" r="${f(R * 0.3)}" fill="#ffffff"/><circle cx="${f(x + R * 0.3)}" cy="${f(y + R * 0.3)}" r="${f(R * 0.13)}" fill="#ffffff" opacity=".9"/>`);
-            break;
-          }
-          case 'third_eye':
-            s += sketch(rng, circ(rng, x, y, r), true, featInk, { fill: headFill, w: 1.9 });
-            s += look(`<circle cx="${f(x + jit(rng, 1.5))}" cy="${f(y + jit(rng, 1.5))}" r="${f(r * 0.42)}" fill="${col}"/>`);
-            break;
+          case 'puppy': s += realEye(r * 1.3, eyeHex || '#3a2416', { pupil: 0.62 }); break;
         }
         if (t.eyes !== 'puppy') {
           // almond lids: inner corner low toward the nose, outer corner a little higher; heavier upper lid
