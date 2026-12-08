@@ -385,6 +385,7 @@ main { padding:24px; max-width:1280px; margin:0 auto; }
       { id: 'drool',    name: 'Drool',    rarity: 'uncommon', weight: 12 },
       { id: 'frown',    name: 'Frown',    rarity: 'uncommon', weight: 8 },
       { id: 'open',     name: 'Howl',     rarity: 'rare',     weight: 8 },
+      { id: 'jaws',     name: 'Jaws',     rarity: 'rare',     weight: 9, extra: true },
       { id: 'smile',    name: 'Smile',    rarity: 'common',   weight: 45, cute: true },
       { id: 'tongue',   name: 'Tongue out', rarity: 'uncommon', weight: 40, cute: true }
     ],
@@ -495,7 +496,7 @@ main { padding:24px; max-width:1280px; margin:0 auto; }
   }
 
   function pickByRarity(rng, cat, tier, exclude) {
-    let pool = TRAITS[cat].filter(t => !t.cute && (!exclude || !exclude.includes(t.id)));
+    let pool = TRAITS[cat].filter(t => !t.cute && !t.extra && (!exclude || !exclude.includes(t.id)));
     if (tier && tier !== 'all') {
       for (const tr of TIER_FALLBACK[tier]) {
         const sub = pool.filter(t => t.rarity === tr);
@@ -561,6 +562,11 @@ main { padding:24px; max-width:1280px; margin:0 auto; }
       } else picks[cat] = pickFn(cat).id;
     };
     for (const cat of CATEGORY_ORDER) if (!LATE_CATEGORIES.includes(cat)) rollCat(cat);
+    // Jaws was added later: it takes over some unlocked mouths from its own stream, so every other pup keeps its mouth
+    if (!lockList(locks, 'mouth').length) {
+      const jp = oneOfOne ? 0.125 : tier === 'all' ? 0.08 : tier === 'rare' ? 0.5 : 0;
+      if (mulberry32(hashSeed(seed, 'jaws'))() < jp) picks.mouth = 'jaws';
+    }
     repair(rng, picks, locks, pickFn);
     // a locked cute-only value (puppy eyes, a smile...) makes the pup cute unless the vibe itself is locked
     const vibeLocked = lockList(locks, 'vibe').length > 0;
@@ -1673,6 +1679,23 @@ function ambientBg(x, y, w, h, uid, seed, index) {
         ms += `<path d="M${f(nx - 13)},${f(my + 0.5)}Q${f(nx)},${f(my - 1.2)} ${f(nx + 13)},${f(my + 0.5)}" fill="none" stroke="${gum}" stroke-width="1.6"/>`;
         for (let i = -3; i <= 3; i++) mlines.push([[nx + i * 3.8, my + 0.5], [nx + i * 3.8, my + 8.5]]);
         mlines.push([[nx - 13, my + 4.4], [nx + 13, my + 4.4]]);
+        break;
+      }
+      case 'jaws': {
+        // bear-trap jaws: a dark maw with a row of jagged teeth hanging from the top and a row rising from the bottom
+        philtrum();
+        const L = nx - 15, R = nx + 15, topY = (x) => { const u = (x - L) / (R - L); return my - 6 * u * (1 - u); };
+        ms += `<path d="M${f(L)},${f(my)}Q${f(nx)},${f(my - 3)} ${f(R)},${f(my)}L${f(R - 3)},${f(my + 11)}Q${f(nx)},${f(my + 13)} ${f(L + 3)},${f(my + 11)}Z" fill="${maw}"/>`;
+        let up = `M${f(L + 0.8)},${f(topY(L + 0.8))}`; const nU = 6, wU = (R - L - 1.6) / nU;
+        for (let i = 0; i < nU; i++) { const x0 = L + 0.8 + i * wU; up += `L${f(x0 + wU / 2)},${f(my + 6)}L${f(x0 + wU)},${f(topY(x0 + wU))}`; }
+        ms += `<path d="${up}Z" fill="${tooth}" stroke-linejoin="round"/>`;
+        const bot = (x) => { const u = (x - L - 3) / (R - L - 6); return my + 11 + 2 * 4 * u * (1 - u) * 0.5; };
+        let dn = `M${f(L + 3.6)},${f(bot(L + 3.6))}`; const nD = 5, wD = (R - L - 7.2) / nD;
+        for (let i = 0; i < nD; i++) { const x0 = L + 3.6 + i * wD; dn += `L${f(x0 + wD / 2)},${f(my + 5)}L${f(x0 + wD)},${f(bot(x0 + wD))}`; }
+        ms += `<path d="${dn}Z" fill="${tooth}" stroke-linejoin="round"/>`;
+        ms += `<path d="M${f(L)},${f(my)}Q${f(nx)},${f(my - 3)} ${f(R)},${f(my)}L${f(R - 3)},${f(my + 11)}Q${f(nx)},${f(my + 13)} ${f(L + 3)},${f(my + 11)}Z" fill="none" stroke="${featInk}" stroke-width="1.5" stroke-linejoin="round"/>`;
+        for (const sd of [-1, 1]) mlines.push([[nx + sd * 15, my], [nx + sd * 18, my + 3], [nx + sd * 17, my + 7]]);
+        chin(my + 15);
         break;
       }
       case 'smile':
