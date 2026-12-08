@@ -206,7 +206,9 @@ this folder is a synced copy — change it there and copy the four files here.
     zip as they go (straight to disk via the save dialog on desktop Chrome / Edge), ZIP64 past 4 GB or 65,535
     files. A details panel shows chain, supply, 1/1s, metadata format, contents, size, a progress bar and time
     left; tap the status pill to reopen it, or cancel.
-- **Saving a single PNG on a phone** opens the share sheet — pick *Save Image* to put it in Photos / Gallery.
+- **Saving a single piece** — the lightbox button saves a 1200×1200 PNG, or an animated GIF (540×540, ~6 s loop)
+  when Animate is on. On phones it reads *Save to Photos* and opens the share sheet — pick *Save Image* to put it in
+  Photos / Gallery (a GIF shows a small card first, since sharing needs a fresh tap). SVGs are files, not photos.
 - The download code lives in `shared/hub-export.js`; after editing it run `node shared/sync.js`, which copies it
   into every `generator-N/index.src.html` and rebuilds each page.
 
