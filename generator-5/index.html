@@ -699,10 +699,10 @@ main { padding:24px; max-width:1280px; margin:0 auto; }
   }
 
   const HEAD = {
-    round:   { rx: 76, ry: 72, eyeY: -10, noseY: 30 },
-    long:    { rx: 64, ry: 86, eyeY: -20, noseY: 38 },
-    square:  { rx: 82, ry: 72, eyeY: -14, noseY: 28 },
-    pointed: { rx: 80, ry: 74, eyeY: -12, noseY: 32 }
+    round:   { rx: 76, ry: 72, eyeY: -12, noseY: 38 },
+    long:    { rx: 64, ry: 86, eyeY: -22, noseY: 46 },
+    square:  { rx: 82, ry: 72, eyeY: -16, noseY: 36 },
+    pointed: { rx: 80, ry: 74, eyeY: -14, noseY: 40 }
   };
 
   function headPts(rng, shape) {
@@ -723,7 +723,7 @@ main { padding:24px; max-width:1280px; margin:0 auto; }
 
   /* ------------------------------------------------------------- EARS */
   const EARS = {
-    perky:        { front: false, ax: 0.64, ay: 0.70, pts: [[20, 14], [4, -46], [-8, -66], [-18, -50], [-28, 8]] },
+    perky:        { front: false, ax: 0.72, ay: 0.66, pts: [[20, 14], [0, -44], [-20, -64], [-28, -46], [-30, 8]] },
     folded:       { front: false, ax: 0.70, ay: 0.66, pts: [[20, 12], [8, -20], [-12, -28], [-34, -18], [-48, 4], [-46, 20], [-32, 10], [-18, 8]] },
     rose:         { front: false, ax: 0.78, ay: 0.58, pts: [[18, 12], [2, -18], [-24, -24], [-44, -10], [-52, 6], [-32, 2], [-16, 10]] },
     floppy_long:  { front: true,  ax: 0.66, ay: 0.64, pts: [[14, -8], [-20, -12], [-40, 20], [-44, 78], [-30, 104], [-14, 96], [-6, 50], [4, 14]] },
@@ -940,7 +940,7 @@ function ambientBg(x, y, w, h, uid, seed, index) {
       const n = 16 + Math.floor(rng() * 8);
       let d = '';
       for (let i = 0; i < n; i++) {
-        const a = -Math.PI * 0.94 + (i / (n - 1)) * Math.PI * 0.88 + jit(rng, 0.05);
+        const a = -Math.PI * 0.8 + (i / (n - 1)) * Math.PI * 0.6 + jit(rng, 0.05); // crown only: spikes out the sides read as cat whiskers
         const r0 = 0.75, r1 = 1.14 + rng() * 0.16;
         d += `M${f(HX + Math.cos(a) * P.rx * r0)},${f(HY + Math.sin(a) * P.ry * r0)}L${f(HX + Math.cos(a + jit(rng, 0.04)) * P.rx * r1)},${f(HY + Math.sin(a) * P.ry * r1 - (t.headShape === 'pointed' ? 18 * Math.max(0, -Math.sin(a)) * (1 - Math.abs(Math.cos(a))) : 0))}`;
       }
@@ -1196,7 +1196,7 @@ function ambientBg(x, y, w, h, uid, seed, index) {
     {
       const dr = mulberry32(hashSeed(String(uid), 'dog-snout'));
       const px = HX, py = HY + P.noseY, k = 1 + jit(dr, 0.06);
-      const pad = [[-13, -13], [-27, -7], [-36, 6], [-35, 24], [-24, 38], [0, 43], [24, 38], [35, 24], [36, 6], [27, -7], [13, -13]]
+      const pad = [[-13, -13], [-26, -7], [-34, 8], [-34, 28], [-25, 44], [0, 50], [25, 44], [34, 28], [34, 8], [26, -7], [13, -13]]
         .map(([x, y]) => [px + x * k + jit(dr, 1.2), py + y + jit(dr, 1.2)]);
       const mask = t.muzzle === 'snout_line';
       s += `<path d="${closedD(pad)}" fill="${mask ? featInk : headFill}"/>`;
@@ -1230,7 +1230,7 @@ function ambientBg(x, y, w, h, uid, seed, index) {
       }
       const top = Math.min(eyes[0].y, eyes[1].y) - 28;
       for (let k = 0; k < 5; k++) { const x = px + (k - 2) * 4.5 + jit(fr, 1.2), y = top + jit(fr, 4); d += `M${f(x)},${f(y + 8)}l${f(jit(fr, 1.5))},${f(-5 - fr() * 3)}`; }
-      for (let k = 0; k < 6; k++) { const x = px + (k - 2.5) * 4 + jit(fr, 1), y = py + 42 + jit(fr, 1.5); d += `M${f(x)},${f(y)}l${f(jit(fr, 1.5))},${f(3 + fr() * 3)}`; }
+      for (let k = 0; k < 6; k++) { const x = px + (k - 2.5) * 4 + jit(fr, 1), y = py + 50 + jit(fr, 1.5); d += `M${f(x)},${f(y)}l${f(jit(fr, 1.5))},${f(3 + fr() * 3)}`; }
       s += `<path d="${d}" fill="none" stroke="${furTone}" stroke-width="1.2" stroke-linecap="round" opacity=".85"/>`;
     }
 
@@ -1459,13 +1459,14 @@ function ambientBg(x, y, w, h, uid, seed, index) {
       let lips = '', wh = '';
       for (const sd of [-1, 1]) {
         lips += wob(wr, [[nx + sd * 16, ny + 18], [nx + sd * 24, ny + 22], [nx + sd * 31, ny + 20]], false, 0.4, 4);
-        for (let k = 0; k < 3; k++) {
-          const x0 = nx + sd * (17 + k * 5), y0 = ny + 6 + k * 3.5, len = 26 + wr() * 14, dip = (k - 0.6) * 7 + jit(wr, 3);
-          wh += `M${f(x0)},${f(y0)}Q${f(x0 + sd * len * 0.55)},${f(y0 + dip * 0.3 - 3)} ${f(x0 + sd * len)},${f(y0 + dip)}`;
+        for (let k = 0; k < 4; k++) {
+          const x0 = nx + sd * (15 + k * 4.5 + jit(wr, 1)), y0 = ny + 4 + (k % 2) * 5 + jit(wr, 1);
+          wh += `M${f(x0)},${f(y0)}m-.01,0a1.1,1.1 0 1,0 .02,0`;
+          if (k % 2 === 0 || wr() < 0.4) { const len = 7 + wr() * 5, ang = jit(wr, 0.35) - 0.15; wh += `M${f(x0)},${f(y0)}l${f(sd * Math.cos(ang) * len)},${f(Math.sin(ang) * len)}`; }
         }
       }
       s += `<path d="${lips}" fill="none" stroke="${featInk}" stroke-width="1.5" stroke-linecap="round" opacity=".8"/>`;
-      s += `<path d="${wh}" fill="none" stroke="${featInk}" stroke-width=".8" stroke-linecap="round" opacity=".55"/>`;
+      s += `<path d="${wh}" fill="none" stroke="${featInk}" stroke-width="1" stroke-linecap="round" opacity=".7"/>`;
     }
     return s;
   }
