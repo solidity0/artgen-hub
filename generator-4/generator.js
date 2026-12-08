@@ -1307,12 +1307,14 @@ function renderFromTraits(picks, index, seed, opts) {
   body += renderMouth(headCx, headCy + mouthDy, picks.mouth.id, rng, eyeColorHex || '#5fe1ff');
   if (scary) {
     // heavy brow plates slanting down to the nose: the angry glare
-    const by = headCy - 12 - 26;
+    // plates sit ~6px clear of the camera-lens eyes (bezel r≈20 after the 1.06 eye scale); they used to rest on them
+    const by = headCy - 12 - 32, browStart = body.length;
     for (const sd of [-1, 1]) {
-      const outer = [headCx + sd * 52, by - 8], inner = [headCx + sd * 12, by + 8];
+      const outer = [headCx + sd * 52, by - 8], inner = [headCx + sd * 12, by + 2];
       body += '<path d="M ' + outer[0] + ' ' + outer[1] + ' L ' + inner[0] + ' ' + inner[1] + ' L ' + inner[0] + ' ' + (inner[1] + 6) + ' L ' + outer[0] + ' ' + (outer[1] + 7) + ' Z" fill="' + ink + '" stroke="' + ink + '" stroke-width="3" stroke-linejoin="round"/>';
       body += '<circle cx="' + (outer[0] - sd * 6) + '" cy="' + (outer[1] + 3.5) + '" r="1.6" fill="' + (dark ? '#1c1c1c' : '#ffffff') + '" opacity=".6"/>';
     }
+    if (anim) body = body.slice(0, browStart) + liveBrows(body.slice(browStart), mulberry32((seed ?? 0) * 31337 + index * 101 + 77), 4);
     // oil dripping from a corner of the mouth
     const dx = headCx + (fear() < 0.5 ? -18 : 20), dy = headCy + 47, dl = 14 + fear() * 16;
     body += '<path d="M ' + (dx - 3) + ' ' + dy + ' Q ' + (dx - 2) + ' ' + (dy + dl * 0.7) + ' ' + (dx - 4) + ' ' + (dy + dl) + ' Q ' + dx + ' ' + (dy + dl + 8) + ' ' + (dx + 4) + ' ' + (dy + dl) + ' Q ' + (dx + 2) + ' ' + (dy + dl * 0.7) + ' ' + (dx + 3) + ' ' + dy + ' Z" fill="#141414"/>' +
@@ -1832,6 +1834,13 @@ const api = { characterName,
   ONE_OF_ONE_SIGNATURE_COMBOS, SIGNATURE_TRAIT_KEYS, resolveSignatureCombo,
   maybeSignatureCombo, matchesAnySignature, breakSignatureMatch
 };
+
+// animate only: brows come alive - they lift, hold, settle, and give a small twitch later in the cycle.
+// Timing comes from its own seeded stream, so stills and every other animation stay exactly the same.
+function liveBrows(markup, r, amp) {
+  const dur = (5 + r() * 3).toFixed(2), at = (r() * 5).toFixed(2), a = amp.toFixed(1), t = (amp * 0.4).toFixed(1);
+  return '<g><animateTransform attributeName="transform" type="translate" values="0 0;0 0;0 -' + a + ';0 -' + a + ';0 0;0 0;0 -' + t + ';0 0;0 0" keyTimes="0;0.3;0.36;0.5;0.56;0.72;0.75;0.78;1" dur="' + dur + 's" begin="-' + at + 's" repeatCount="indefinite"/>' + markup + '</g>';
+}
 // Browser detection: check for a real DOM rather than inferring Node from
 // "no module var" — some sandboxed preview environments define a stray
 // `module` object for their own bundling, which would otherwise misdirect

@@ -954,6 +954,13 @@ function expressionMod(expr,lx,rx,eyeY,browY,ink,rng) {
   return out;
 }
 
+
+// animate only: brows come alive - they lift, hold, settle, and give a small twitch later in the cycle.
+// Timing comes from its own seeded stream, so stills and every other animation stay exactly the same.
+function liveBrows(markup, r, amp) {
+  const dur = (5 + r() * 3).toFixed(2), at = (r() * 5).toFixed(2), a = amp.toFixed(1), t = (amp * 0.4).toFixed(1);
+  return '<g><animateTransform attributeName="transform" type="translate" values="0 0;0 0;0 -' + a + ';0 -' + a + ';0 0;0 0;0 -' + t + ';0 0;0 0" keyTimes="0;0.3;0.36;0.5;0.56;0.72;0.75;0.78;1" dur="' + dur + 's" begin="-' + at + 's" repeatCount="indefinite"/>' + markup + '</g>';
+}
 // ---------- mouth markup ----------
 function mouthMarkup(style,cx,cy,ink,rng) {
   const my=cy+46;
@@ -1331,7 +1338,8 @@ function renderFromTraits(picks, index, seed, opts) {
   const eyeTop = eyeStyle.id === 'hollow_socket' ? 20 : eyeStyle.id === 'starburst_lg' ? 16 : 12;
   // glasses frames reach eyeR+4 above the eye centre: keep the brows clear of the frame too
   const browY = eyeY - Math.max(eyeTop + 6, accessory.id === 'glasses' ? eyeR + 4 + 7 : 0);
-  svg+=expressionMod(expression.id, eyeL, eyeR2_pos, eyeY, browY, faceInk, mulberry32((seed??0)*100003+index+8));
+  { const brows = expressionMod(expression.id, eyeL, eyeR2_pos, eyeY, browY, faceInk, mulberry32((seed??0)*100003+index+8));
+    svg += animate && expression.id !== 'dead' ? liveBrows(brows, mulberry32((seed??0)*100003+index+4441), 3.5) : brows; }
   const rngN=mulberry32((seed??0)*100003+index+9);
   const noseType=Math.floor(rngN()*3);
   if(noseType===0){

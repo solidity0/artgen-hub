@@ -167,6 +167,7 @@ main { padding:24px; max-width:1280px; margin:0 auto; }
 @media (hover:hover) and (max-width:1259px), (pointer:fine) and (max-width:1259px) {
   .run-row::after { content: ""; order: 7; flex-basis: 100%; height: 0; margin-top: -10px; }
 }</style>
+<style>/* status line ("24 generated · seed …") centred under the centred controls */ .status-row { justify-content:center; text-align:center; }</style>
 </head>
 <body>
 <header>
@@ -1211,6 +1212,13 @@ function expressionMod(expr,lx,rx,eyeY,browY,ink,rng) {
   return out;
 }
 
+
+// animate only: brows come alive - they lift, hold, settle, and give a small twitch later in the cycle.
+// Timing comes from its own seeded stream, so stills and every other animation stay exactly the same.
+function liveBrows(markup, r, amp) {
+  const dur = (5 + r() * 3).toFixed(2), at = (r() * 5).toFixed(2), a = amp.toFixed(1), t = (amp * 0.4).toFixed(1);
+  return '<g><animateTransform attributeName="transform" type="translate" values="0 0;0 0;0 -' + a + ';0 -' + a + ';0 0;0 0;0 -' + t + ';0 0;0 0" keyTimes="0;0.3;0.36;0.5;0.56;0.72;0.75;0.78;1" dur="' + dur + 's" begin="-' + at + 's" repeatCount="indefinite"/>' + markup + '</g>';
+}
 // ---------- mouth markup ----------
 function mouthMarkup(style,cx,cy,ink,rng) {
   const my=cy+46;
@@ -1588,7 +1596,8 @@ function renderFromTraits(picks, index, seed, opts) {
   const eyeTop = eyeStyle.id === 'hollow_socket' ? 20 : eyeStyle.id === 'starburst_lg' ? 16 : 12;
   // glasses frames reach eyeR+4 above the eye centre: keep the brows clear of the frame too
   const browY = eyeY - Math.max(eyeTop + 6, accessory.id === 'glasses' ? eyeR + 4 + 7 : 0);
-  svg+=expressionMod(expression.id, eyeL, eyeR2_pos, eyeY, browY, faceInk, mulberry32((seed??0)*100003+index+8));
+  { const brows = expressionMod(expression.id, eyeL, eyeR2_pos, eyeY, browY, faceInk, mulberry32((seed??0)*100003+index+8));
+    svg += animate && expression.id !== 'dead' ? liveBrows(brows, mulberry32((seed??0)*100003+index+4441), 3.5) : brows; }
   const rngN=mulberry32((seed??0)*100003+index+9);
   const noseType=Math.floor(rngN()*3);
   if(noseType===0){
@@ -2903,6 +2912,25 @@ const ANIM_SRC = p => getDisplaySVG(p);
       ANIM_VIEW(p).then(svg => { if (svg && lbIdx === idx) { const prev = document.getElementById('lb-preview'); prev.innerHTML = svg; } }).catch(() => {});
     };
   }
+})();
+</script>
+<script>
+// Back gesture / back button closes the viewer instead of leaving the page (it used to jump back to the hub).
+// Opening the viewer adds one history entry; Back pops it and closes the viewer. Closing it any other way
+// (✕, Esc, tapping outside) removes that entry again, so the next Back still goes where you expect.
+(function () {
+  var lb = document.getElementById('lightbox');
+  if (!lb || !window.history || !history.pushState) return;
+  var isOpen = function () { return lb.classList.contains('open'); };
+  var wasOpen = isOpen();
+  new MutationObserver(function () {
+    var open = isOpen();
+    if (open === wasOpen) return;           // browsing between pieces keeps it open: no new entries
+    wasOpen = open;
+    if (open) { if (!(history.state && history.state.viewer)) history.pushState({ viewer: true }, ''); }
+    else if (history.state && history.state.viewer) history.back();
+  }).observe(lb, { attributes: true, attributeFilter: ['class'] });
+  window.addEventListener('popstate', function () { if (isOpen()) closeLightbox(); });
 })();
 </script>
 </body>

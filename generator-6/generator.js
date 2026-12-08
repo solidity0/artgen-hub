@@ -576,6 +576,13 @@ function drawBrows(eyeStyle, jx, skinHex, covered) {
     line(`M${xs[1]-12} ${EYE_Y+inner} L${xs[1]+15} ${EYE_Y+outer}`, ink, 6);
 }
 
+
+// animate only: brows come alive - they lift, hold, settle, and give a small twitch later in the cycle.
+// Timing comes from its own seeded stream, so stills and every other animation stay exactly the same.
+function liveBrows(markup, r, amp) {
+  const dur = (5 + r() * 3).toFixed(2), at = (r() * 5).toFixed(2), a = amp.toFixed(1), t = (amp * 0.4).toFixed(1);
+  return '<g><animateTransform attributeName="transform" type="translate" values="0 0;0 0;0 -' + a + ';0 -' + a + ';0 0;0 0;0 -' + t + ';0 0;0 0" keyTimes="0;0.3;0.36;0.5;0.56;0.72;0.75;0.78;1" dur="' + dur + 's" begin="-' + at + 's" repeatCount="indefinite"/>' + markup + '</g>';
+}
 // Horror mouths. A small seeded offset keeps them from sitting on exactly the
 // same spot on every face.
 const CAVITY = '#1a0406', BLOOD = '#a3000f', TOOTH = '#f2ecd8';
@@ -1288,11 +1295,13 @@ function renderFromTraits(picks, index, seed, opts) {
   if (horned) body += hairStyle.id === 'afro' ? '<g transform="translate(0 -16)">' + drawAccessory(accId, 0, skinTone.hex) + '</g>' : drawAccessory(accId, 0, skinTone.hex);
   body += drawHairFront(hairStyle.id, hairColor, gradId, capped);
   const covered = capped || hairStyle.id === 'durag';
-  if (!capped) body += drawBrows(eyeStyle.id, jx, skinTone.hex, covered);
+  const browR = animate ? mulberry32((seed ?? 0) * 70001 + index * 9973 + 41) : null;
+  const brows = () => animate ? liveBrows(drawBrows(eyeStyle.id, jx, skinTone.hex, covered), browR, covered ? 2 : 4) : drawBrows(eyeStyle.id, jx, skinTone.hex, covered);
+  if (!capped) body += brows();
   body += drawScars(scars && scars.id, skinTone.hex, jx);
   // the cap sits 6px higher so its brim edge leaves a visible strip for the brows above the eyes
   if (accId !== 'chain' && !horned) body += capped ? '<g transform="translate(0 -6)">' + drawAccessory(accId, jx, skinTone.hex) + '</g>' : drawAccessory(accId, jx, skinTone.hex);
-  if (capped) body += drawBrows(eyeStyle.id, jx, skinTone.hex, covered); // over the brim edge, never hidden under it
+  if (capped) body += brows(); // over the brim edge, never hidden under it
 
   let blinkAnim = '';
   if (animate) {
