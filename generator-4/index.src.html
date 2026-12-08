@@ -370,7 +370,7 @@ function render() {
   const usedBody = new Set(), usedPair = new Set(), usedCombos = new Set(), usedVals = {};
   const VARY_KEY = ['headShape', 'bodyShape', 'companion'];
   const opts = { locks, render: false };
-  let i = 1;
+  let i = 1, tierRepeats = 0;
   genBtn.disabled = count > 5000;
   function chunk() {
     if (myRun !== _renderRun) return; // a newer Generate click took over
@@ -379,9 +379,11 @@ function render() {
       const isOneOfOne = i <= oneOfOneCount;
       if (!isOneOfOne) {
         // regular pieces are unique within the batch too (a rarity tier narrows the pools, which made repeats likely):
-        // a repeat re-rolls deterministically and after 30 tries drops the tier bias; attempt 0 is the original draw
-        let p = null;
-        for (let k = 0; k < 60; k++) { p = G.generatePiece(i + k * 10000000, seed, k >= 30 ? 'any' : currentTier, { ...opts, isOneOfOne }); if (!usedCombos.has(JSON.stringify(p.traits))) break; }
+        // a repeat re-rolls deterministically, always inside the chosen tier (a rare piece never borrows common traits);
+        // only if 300 tries find nothing new does it keep a repeat, and the page says so. Attempt 0 is the original draw
+        let p = null, fresh = false;
+        for (let k = 0; k < 300; k++) { p = G.generatePiece(i + k * 10000000, seed, currentTier, { ...opts, isOneOfOne }); if (!usedCombos.has(JSON.stringify(p.traits))) { fresh = true; break; } }
+        if (!fresh) tierRepeats++;
         usedCombos.add(JSON.stringify(p.traits)); p.index = i; pieces.push(p); continue;
       }
       // body colour first (unused colour, then unused colour+background pair);
@@ -419,6 +421,7 @@ function render() {
       genBtn.disabled = false;
       currentPieces = pieces;
       renderGrid();
+      if (tierRepeats) showToast(currentTier + ' tier ran out of new combos: ' + tierRepeats + ' piece' + (tierRepeats > 1 ? 's repeat' : ' repeats') + ' a combo so every piece stays ' + currentTier);
     }
   }
   status.textContent = 'Generating ' + formatWithCommas(count) + ' pieces…';

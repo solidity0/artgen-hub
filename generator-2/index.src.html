@@ -570,14 +570,17 @@ function render() {
   }
 
   // every regular piece is unique within the batch too, like any real collection. A rarity tier narrows the trait
-  // pools, which made exact repeats likely: a repeat re-rolls deterministically, and after 30 tries that one
-  // piece drops the tier bias. Attempt 0 is the same draw as before, so pieces that never collided are unchanged.
+  // pools, which made exact repeats likely: a repeat re-rolls deterministically, always inside the chosen tier (a rare
+  // piece never borrows common traits). Only if 300 tries find nothing new does it keep a repeat, and the page says so.
+  // Attempt 0 is the same draw as before, so pieces that never collided are unchanged.
+  let tierRepeats = 0;
   function generateRegular(pieceIndex, seed) {
-    let p = null;
-    for (let attempt = 0; attempt < 60; attempt++) {
-      p = generateOne(pieceIndex + attempt * 10000000, seed, attempt >= 30 ? { tierOverride: 'any' } : undefined);
-      if (!usedOneOfOneCombos.has(JSON.stringify(p.traits))) break;
+    let p = null, fresh = false;
+    for (let attempt = 0; attempt < 300; attempt++) {
+      p = generateOne(pieceIndex + attempt * 10000000, seed);
+      if (!usedOneOfOneCombos.has(JSON.stringify(p.traits))) { fresh = true; break; }
     }
+    if (!fresh) tierRepeats++;
     usedOneOfOneCombos.add(JSON.stringify(p.traits));
     p.index = pieceIndex;
     return p;
@@ -599,6 +602,7 @@ function render() {
     } else {
       _isRendering = false;
       if (count > 2000) document.getElementById('status-label').textContent = baseLabel;
+      if (tierRepeats) showToast(currentTier + ' tier ran out of new combos: ' + tierRepeats + ' piece' + (tierRepeats > 1 ? 's repeat' : ' repeats') + ' a combo so every piece stays ' + currentTier);
     }
   }
   requestAnimationFrame(processChunk);
