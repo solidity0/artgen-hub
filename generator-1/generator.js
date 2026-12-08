@@ -1415,6 +1415,8 @@ function composeDrifter(p, seed, index) {
   const faceScale = 1.1;                                    // eyes + mouth drawn bigger; anchored at the mouth line so the mouth never slides toward the chin
   const INKS = ['#ff48b0', '#0078bf', '#00a95c', '#ff6c2f', '#765ba7', '#ffb511'];
   const ink2 = INKS[Math.floor(r() * INKS.length)];
+  // full animated SVG: colours are pre-lifted (vivid) instead of using the vv filter, so the tint ink is lifted too
+  const tnInk = p.live === true ? vividHex(ink2) : ink2;
   const mis = [(1.5 + r() * 3) * (r() < 0.5 ? -1 : 1), (1 + r() * 2.5) * (r() < 0.5 ? -1 : 1)];
   const lightLeft = r() < 0.5;
   // split heads: each eye moves out with its own half of the head and is trimmed at the split, so an eye
@@ -1441,7 +1443,7 @@ function composeDrifter(p, seed, index) {
 <filter id="ol${uid}" x="-10%" y="-10%" width="120%" height="120%"><feMorphology in="SourceAlpha" operator="dilate" radius="4" result="d"/><feTurbulence type="fractalNoise" baseFrequency="0.05" numOctaves="1" seed="${(index % 53) + 7}" result="n"/><feDisplacementMap in="d" in2="n" scale="4" xChannelSelector="R" yChannelSelector="G" result="dw"/><feFlood flood-color="#17120f"/><feComposite in2="dw" operator="in" result="ink"/><feMerge><feMergeNode in="ink"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
 <filter id="sh${uid}" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur in="SourceAlpha" stdDeviation="7"/><feComponentTransfer><feFuncA type="linear" slope="0.32"/></feComponentTransfer></filter>
 <filter id="wt${uid}"><feColorMatrix type="matrix" values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 1 0"/></filter>
-<filter id="tn${uid}"><feColorMatrix type="matrix" values="0 0 0 0 ${parseInt(ink2.slice(1, 3), 16) / 255}  0 0 0 0 ${parseInt(ink2.slice(3, 5), 16) / 255}  0 0 0 0 ${parseInt(ink2.slice(5, 7), 16) / 255}  0 0 0 1 0"/></filter>
+<filter id="tn${uid}"><feColorMatrix type="matrix" values="0 0 0 0 ${parseInt(tnInk.slice(1, 3), 16) / 255}  0 0 0 0 ${parseInt(tnInk.slice(3, 5), 16) / 255}  0 0 0 0 ${parseInt(tnInk.slice(5, 7), 16) / 255}  0 0 0 1 0"/></filter>
 <filter id="gr${uid}" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="3" seed="${(index % 97) + 1}"/><feColorMatrix type="matrix" values="0 0 0 0 0.09  0 0 0 0 0.07  0 0 0 0 0.06  0 0 0 -1.4 0.95"/></filter>
 <filter id="vv${uid}" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB"><feColorMatrix type="saturate" values="1.22"/><feComponentTransfer><feFuncR type="linear" slope="1.09" intercept="-0.03"/><feFuncG type="linear" slope="1.09" intercept="-0.03"/><feFuncB type="linear" slope="1.09" intercept="-0.03"/></feComponentTransfer></filter>
 <pattern id="ht${uid}" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(28)"><circle cx="3.5" cy="3.5" r="1.55" fill="#17120f"/></pattern>
@@ -1449,7 +1451,6 @@ function composeDrifter(p, seed, index) {
 <mask id="hm${uid}" maskUnits="userSpaceOnUse" x="0" y="0" width="600" height="600"><use href="#ch${uid}" filter="url(#wt${uid})"/><rect width="600" height="600" fill="url(#sg${uid})"/></mask>
 </defs>`;
   const bgHints = { fall: p.bgPattern === 'snow' };
-  const eyesLayer = `<g filter="url(#vv${uid})"><g transform="translate(${slouch} 0)"><g transform="${headT}"><g transform="${faceT}">${eyes}</g></g></g></g>`;
   if (p.live === 'parts') {
     // gallery tiles: the character (with its print texture) is rasterised once on a transparent
     // background by the page; the scene behind it and the eyes on top stay live and cheap to animate
@@ -1469,15 +1470,26 @@ ${p.overlay || ''}
     const wb = (/<filter id="wb[^]*?<\/filter>/.exec(defs) || [''])[0];
     return { char, scene, eyes: `<defs>${wb}</defs><g filter="url(#wb${uid})">` + vivid(`<g transform="translate(${slouch} 0)"><g transform="${headT}"><g transform="${faceT}">${eyes}</g></g></g>`) + '</g>' };
   }
-  return `<svg width="600" height="600" viewBox="0 0 600 600" xmlns="http://www.w3.org/2000/svg">${defs}
-${p.live ? `<g filter="url(#vv${uid})"><rect width="600" height="600" fill="${p.bgFill}"/>${sceneMotion(p.bgPattern, liveBg(p.bgOverlay, seed, index, bgHints), seed, index)}${ambientBg(0, 0, 600, 600, uid, seed, index)}`
-  : `<g filter="url(#vv${uid})"><rect width="600" height="600" fill="${p.bgFill}"/>
-${p.bgOverlay}`}
-<g transform="translate(${lightLeft ? 16 : -16} 10)" filter="url(#sh${uid})">${character.replace(/id="ch[^"]*"/, '')}</g>
+  const body3 = `<g transform="translate(${lightLeft ? 16 : -16} 10)" filter="url(#sh${uid})">${character.replace(/id="ch[^"]*"/, '')}</g>
 <g transform="translate(${mis[0].toFixed(1)} ${mis[1].toFixed(1)})" filter="url(#tn${uid})" opacity="0.38">${character.replace(/id="ch[^"]*"/, '')}</g>
 <g filter="url(#wb${uid})"><g filter="url(#ol${uid})">${character}</g><rect width="600" height="600" fill="url(#ht${uid})" mask="url(#hm${uid})" opacity="0.3"/></g>
-${p.overlay || ''}
-</g>${p.live ? eyesLayer : ''}
+${p.overlay || ''}`;
+  if (p.live) {
+    // full animated SVG (viewer fallback, SVG / OpenSea exports): the vv colour lift is baked into the colours
+    // (exact sRGB maths) instead of a filter. Safari skips that filter in inline / animated SVG, which made the
+    // animated art look duller than the still art there; baked colours look the same in every browser.
+    return `<svg width="600" height="600" viewBox="0 0 600 600" xmlns="http://www.w3.org/2000/svg">${vivid(defs)}
+<g><rect width="600" height="600" fill="${vivid(p.bgFill)}"/>${vivid(sceneMotion(p.bgPattern, liveBg(p.bgOverlay, seed, index, bgHints), seed, index) + ambientBg(0, 0, 600, 600, uid, seed, index))}
+${vivid(body3)}
+</g>${vivid(`<g transform="translate(${slouch} 0)"><g transform="${headT}"><g transform="${faceT}">${eyes}</g></g></g>`)}
+<rect width="600" height="600" filter="url(#gr${uid})" opacity="0.22"/>
+</svg>`;
+  }
+  return `<svg width="600" height="600" viewBox="0 0 600 600" xmlns="http://www.w3.org/2000/svg">${defs}
+<g filter="url(#vv${uid})"><rect width="600" height="600" fill="${p.bgFill}"/>
+${p.bgOverlay}
+${body3}
+</g>
 <rect width="600" height="600" filter="url(#gr${uid})" opacity="0.22"/>
 </svg>`;
 }
