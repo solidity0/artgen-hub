@@ -194,7 +194,7 @@
       { id: 'gold', name: 'Gold', hex: '#ffd23f', rarity: 'rare', exclusive: true }
     ],
     eyes: [
-      { id: 'third_eye', name: 'Third eye', rarity: 'rare', exclusive: true }
+      { id: 'third_eye', name: 'Third eye', rarity: 'rare', exclusive: true, retired: true } // removed: kept only so every seed rolls the same
     ]
   };
 
@@ -309,8 +309,8 @@
       if (mulberry32(hashSeed(seed, 'jaws'))() < jp) picks.mouth = 'jaws';
     }
     repair(rng, picks, locks, pickFn);
-    // the visor was retired: a pup that rolls it gets a real eye from its own stream, everything else stays put
-    if (picks.eyes === 'visor') {
+    // retired eyes (visor, the 1/1 third eye): a pup that rolls one gets a real eye from its own stream, everything else stays put
+    if ((findTrait('eyes', picks.eyes) || {}).retired) {
       const pool = (oneOfOne ? ONE_OF_ONE_PICKERS.eyes.map(id => findTrait('eyes', id)) : TRAITS.eyes)
         .filter(e => e && !e.retired && !e.cute).map(e => ({ t: e, weight: oneOfOne ? 1 : e.weight }));
       picks.eyes = weightedPick(mulberry32(hashSeed(seed, 'visor')), pool).t.id;
@@ -1291,14 +1291,6 @@ function ambientBg(x, y, w, h, uid, seed, index) {
         }
         if (animate) s = s.slice(0, eyeStart) + blink(s.slice(eyeStart), x, y);
       }
-    }
-
-    // 1/1 third eye: a vertical glowing eye in the middle of the forehead
-    if (t.eyes === 'third_eye') {
-      const x = HX, y = Math.min(eyes[0].y, eyes[1].y) - 30, r = 9;
-      s += glow(x, y, r * 1.8);
-      s += sketch(rng, [[x, y - r * 1.4], [x + r * 0.8, y - r * 0.4], [x + r * 0.8, y + r * 0.4], [x, y + r * 1.4], [x - r * 0.8, y + r * 0.4], [x - r * 0.8, y - r * 0.4]], true, featInk, { fill: headFill, w: 1.8, ghost: false });
-      s += `<ellipse cx="${f(x)}" cy="${f(y)}" rx="${f(r * 0.35)}" ry="${f(r * 0.7)}" fill="${col}"/>`;
     }
 
     /* brows: real dog brows. Dogs have no brow hair line; they have brow "pips" (the tan spots of a Rottweiler or
