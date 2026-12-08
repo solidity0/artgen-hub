@@ -137,7 +137,7 @@ burning eyes, fangs, scars and blood on dark textured backgrounds.
 | headShape · fur | 4 · 4 (smooth, spiky, shaggy, tuft) |
 | ears · earTone | 5 (floppy long/short, perky, folded, rose) · 3 |
 | coat | 8 — plain, spots, scars, eye patch, hatch shade, blaze, blood, solid face |
-| eyeColor · eyes · brows | 7 · 8 (hollow, ring, dot, slit, bleeding, spiral, x mark, starburst; 1/1 third eye; cute: puppy) · 4 (angry, snarl, none, scarred) |
+| eyeColor · eyes · brows | 7 · 8 (hollow, ring, dot, slit, bleeding, spiral, x mark, starburst; cute: puppy) · 4 (angry, snarl, none, scarred) |
 | nose · mouth · muzzle | 4 (incl. skull) · 6 (fangs, snarl, drool, frown, howl, jaws; cute: smile, tongue out) · 4 |
 
 Curated 1/1 pickers, 1/1-exclusive values and batch-wide dedup.

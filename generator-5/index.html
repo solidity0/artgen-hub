@@ -452,7 +452,7 @@ main { padding:24px; max-width:1280px; margin:0 auto; }
       { id: 'gold', name: 'Gold', hex: '#ffd23f', rarity: 'rare', exclusive: true }
     ],
     eyes: [
-      { id: 'third_eye', name: 'Third eye', rarity: 'rare', exclusive: true }
+      { id: 'third_eye', name: 'Third eye', rarity: 'rare', exclusive: true, retired: true } // removed: kept only so every seed rolls the same
     ]
   };
 
@@ -567,8 +567,8 @@ main { padding:24px; max-width:1280px; margin:0 auto; }
       if (mulberry32(hashSeed(seed, 'jaws'))() < jp) picks.mouth = 'jaws';
     }
     repair(rng, picks, locks, pickFn);
-    // the visor was retired: a pup that rolls it gets a real eye from its own stream, everything else stays put
-    if (picks.eyes === 'visor') {
+    // retired eyes (visor, the 1/1 third eye): a pup that rolls one gets a real eye from its own stream, everything else stays put
+    if ((findTrait('eyes', picks.eyes) || {}).retired) {
       const pool = (oneOfOne ? ONE_OF_ONE_PICKERS.eyes.map(id => findTrait('eyes', id)) : TRAITS.eyes)
         .filter(e => e && !e.retired && !e.cute).map(e => ({ t: e, weight: oneOfOne ? 1 : e.weight }));
       picks.eyes = weightedPick(mulberry32(hashSeed(seed, 'visor')), pool).t.id;
@@ -1551,14 +1551,6 @@ function ambientBg(x, y, w, h, uid, seed, index) {
       }
     }
 
-    // 1/1 third eye: a vertical glowing eye in the middle of the forehead
-    if (t.eyes === 'third_eye') {
-      const x = HX, y = Math.min(eyes[0].y, eyes[1].y) - 30, r = 9;
-      s += glow(x, y, r * 1.8);
-      s += sketch(rng, [[x, y - r * 1.4], [x + r * 0.8, y - r * 0.4], [x + r * 0.8, y + r * 0.4], [x, y + r * 1.4], [x - r * 0.8, y + r * 0.4], [x - r * 0.8, y - r * 0.4]], true, featInk, { fill: headFill, w: 1.8, ghost: false });
-      s += `<ellipse cx="${f(x)}" cy="${f(y)}" rx="${f(r * 0.35)}" ry="${f(r * 0.7)}" fill="${col}"/>`;
-    }
-
     /* brows: real dog brows. Dogs have no brow hair line; they have brow "pips" (the tan spots of a Rottweiler or
        Doberman) over a muscle that lifts the inner brow. Angry: the pips tilt down toward the nose with a few fur ticks
        along the top. Snarl: the skin of the nose bridge bunches into wrinkles. Own seeded stream, so the rest of the
@@ -1962,7 +1954,7 @@ function buildControls(){
     }).join('');
     return `<div class="trait-group"><div class="trait-label">${G.CATEGORY_META[key]}</div><div class="chip-row"><button class="chip active" data-key="${key}" data-id="">random</button>${chips}</div></div>`;
   }).join('');
-  const parts = Object.keys(G.ONE_OF_ONE_EXCLUSIVES).map(k => G.ONE_OF_ONE_EXCLUSIVES[k].map(t => t.name.toLowerCase()).join(', ') + ' ' + G.CATEGORY_META[k].toLowerCase());
+  const parts = Object.keys(G.ONE_OF_ONE_EXCLUSIVES).map(k => G.ONE_OF_ONE_EXCLUSIVES[k].filter(t => !t.retired).map(t => t.name.toLowerCase()).join(', ') + ' ' + G.CATEGORY_META[k].toLowerCase());
   document.getElementById('excl-note').textContent = '1/1-only values (not lockable): ' + parts.join('; ') + '.';
 }
 
