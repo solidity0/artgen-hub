@@ -1009,9 +1009,21 @@ function ambientBg(x, y, w, h, uid, seed, index) {
         const dr = mulberry32(hashSeed(piece.seed, 'ear-detail' + side));
         const cx = pts.reduce((a, p) => a + p[0], 0) / pts.length, cy = pts.reduce((a, p) => a + p[1], 0) / pts.length;
         const solidEar = t.earTone === 'solid', contrast = ink === '#ecebe6' ? '#141414' : '#ecebe6', line = solidEar ? contrast : ink;
-        const inner = pts.map(p => [cx + (p[0] - cx) * 0.58, cy + (p[1] - cy) * 0.58]);
-        s += `<path d="${closedD(inner)}" fill="${line}" opacity="${solidEar ? '.3' : '.22'}"/>`;
-        s += `<path d="${wob(dr, inner, true, 1, 6)}" fill="none" stroke="${line}" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" opacity=".9" stroke-dasharray="${f(16 + dr() * 12)} ${f(3 + dr() * 4)}"/>`;
+        const inner = pts.map(p => [cx + (p[0] - cx) * 0.6, cy + (p[1] - cy) * 0.6 + 3]);
+        dr(); dr(); void line;
+        if (t.ears === 'perky' || t.ears === 'rose') {
+          // the inside of an upright ear: warm skin tone, darker deep in the base, pale fur tufts growing in from the edge
+          const skin = mixHex(earFill, t.vibe === 'cute' ? '#eaa2a6' : '#b67c78', 0.55);
+          s += `<path d="${closedD(inner)}" fill="${skin}"/>`;
+          const deep = pts.map(p => [cx + (p[0] - cx) * 0.32, cy + (p[1] - cy) * 0.32 + 8]);
+          s += `<path d="${closedD(deep)}" fill="${mixHex(skin, '#000000', 0.3)}" opacity=".55"/>`;
+          let tufts = '';
+          for (let k = 1; k < inner.length - 1; k++) { const [x, y] = inner[k], vx = cx - x, vy = cy + 6 - y, L = Math.hypot(vx, vy) || 1; tufts += `M${f(x)},${f(y)}l${f(vx / L * 7)},${f(vy / L * 7 + 2)}`; }
+          s += `<path d="${tufts}" fill="none" stroke="${mixHex(earFill, '#f4efe6', 0.6)}" stroke-width="1.3" stroke-linecap="round" opacity=".85"/>`;
+        } else {
+          // an ear flap seen from the front: just a soft shadow where it folds
+          s += `<path d="${closedD(inner)}" fill="${mixHex(earFill, '#000000', 0.35)}" opacity=".3"/>`;
+        }
         // fur ticks: short strokes pointing outward along the ear's outer edge
         let ticks = '';
         for (let k = 1; k < pts.length - 1; k++) {
@@ -1374,6 +1386,7 @@ function ambientBg(x, y, w, h, uid, seed, index) {
       ? `<circle cx="${f(x)}" cy="${f(y)}" r="${f(r + 4)}" fill="url(#eg${uid})" opacity=".75"><animate attributeName="opacity" values=".4;.95;.4" dur="${pulseDur}s" repeatCount="indefinite"/></circle>`
       : `<circle cx="${f(x)}" cy="${f(y)}" r="${f(r)}" fill="${eyeHex}" opacity=".75" filter="url(#gl${uid})"/>`;
 
+    let muzzleFill = headFill, muzzleInk = featInk;
     /* snout: cheek pads around the nose and mouth, and the bridge running up between the eyes. It reaches a little
        past the jaw line, the way a dog's muzzle sticks out from the head. Own seeded stream. */
     {
@@ -1381,9 +1394,8 @@ function ambientBg(x, y, w, h, uid, seed, index) {
       const px = HX, py = HY + P.noseY, k = 1 + jit(dr, 0.06);
       const pad = [[-13, -13], [-26, -7], [-34, 8], [-34, 28], [-25, 44], [0, 50], [25, 44], [34, 28], [34, 8], [26, -7], [13, -13]]
         .map(([x, y]) => [px + x * k + jit(dr, 1.2), py + y + jit(dr, 1.2)]);
-      const mask = t.muzzle === 'snout_line';
-      s += `<path d="${closedD(pad)}" fill="${mask ? featInk : headFill}"/>`;
-      if (mask) s += `<clipPath id="mz${uid}"><path d="${closedD(pad)}"/></clipPath><g clip-path="url(#mz${uid})">${hatchLines(dr, px - 40, py - 20, px + 40, py + 48, 4.5, 35, headFill, 1, 0.35)}</g>`;
+      if (t.muzzle === 'snout_line') { muzzleFill = luma(headFill) < 128 ? mixHex(headFill, '#efe9dc', 0.8) : mixHex(headFill, '#1c1714', 0.78); muzzleInk = luma(muzzleFill) < 128 ? '#ecebe6' : '#141414'; }
+      s += `<path d="${closedD(pad)}" fill="${muzzleFill}"/>`;
       s += `<path d="${wob(dr, pad.slice(1, -1), false, 0.9, 6)}" fill="none" stroke="${featInk}" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>`;
       // bridge: the stop between the eyes down to the nose
       const eyTop = Math.max(eyes[0].y, eyes[1].y) + 2;
@@ -1590,6 +1602,8 @@ function ambientBg(x, y, w, h, uid, seed, index) {
       browM += `<path d="${d}" fill="none" stroke="${browHair}" stroke-width="1.6" stroke-linecap="round"/>`;
     }
 
+    // everything from here on sits on the muzzle, so it is drawn in the muzzle's ink
+    const faceInk = featInk; featInk = muzzleInk;
     /* muzzle */
     const ny = HY + P.noseY + jit(rng, 2), nx = HX + jit(rng, 2);
     if (t.muzzle === 'whisker_dots') {
@@ -1604,65 +1618,74 @@ function ambientBg(x, y, w, h, uid, seed, index) {
     const FS = 1.3; // face-feature scale (mouth + nose)
     const mlines = []; let ms = '';
     const my = ny + 12;
-    const tooth = luma(headFill) > 170 ? headFill : '#f2eee4';
-    const fangPair = (y0, len) => sketch(rng, [[nx - 10, y0], [nx - 7, y0 + len], [nx - 4, y0 + 1]], true, featInk, { fill: tooth, w: 1.3, ghost: false, step: 3 }) +
-      sketch(rng, [[nx + 4, y0 + 1], [nx + 7, y0 + len], [nx + 10, y0]], true, featInk, { fill: tooth, w: 1.3, ghost: false, step: 3 });
+    const tooth = '#f2eee4', gum = '#9a3a48', maw = '#1f0b0d', tongueC = '#e2707e';
+    const lips = (dy) => { for (const sd of [-1, 1]) mlines.push([[nx, my], [nx + sd * 5, my + 3.5 + dy * 0.3], [nx + sd * 11, my + 3 + dy * 0.7], [nx + sd * 16, my - 1 + dy]]); };
+    const philtrum = () => mlines.push([[nx, ny + 7], [nx, my]]);
+    const chin = (y) => mlines.push([[nx - 7, y], [nx, y + 2], [nx + 7, y]]);
+    const canine = (x, y0, len, up) => { const d = up ? -1 : 1, lean = x < nx ? 0.8 : -0.8;
+      return `<path d="M${f(x - 2.6)},${f(y0)}Q${f(x - 2)},${f(y0 + d * len * 0.7)} ${f(x + lean)},${f(y0 + d * len)}Q${f(x + 1.8)},${f(y0 + d * len * 0.5)} ${f(x + 2.6)},${f(y0)}Z" fill="${tooth}" stroke="${featInk}" stroke-width="1" stroke-linejoin="round"/>`; };
+    const incisors = (y0, n, half, h, up) => { let o = ''; for (let i = 0; i < n; i++) { const x = nx - half + (i + 0.5) * (2 * half / n); o += `<rect x="${f(x - half / n + 0.4)}" y="${f(up ? y0 - h : y0)}" width="${f(2 * half / n - 0.8)}" height="${f(h)}" rx="0.8" fill="${tooth}"/>`; } return o; };
     switch (t.mouth) {
       case 'fangs':
-        mlines.push([[nx, ny + 7], [nx, my + 3]]);
-        mlines.push([[nx - 15, my + 1], [nx - 7, my + 4], [nx, my + 3], [nx + 7, my + 4], [nx + 15, my + 1]]);
-        ms += fangPair(my + 3, 11);
+        philtrum(); lips(0); chin(my + 9);
+        ms += canine(nx - 7, my + 2.6, 8) + canine(nx + 7, my + 2.6, 8);
         break;
       case 'drool': {
-        mlines.push([[nx, ny + 7], [nx, my + 3]]);
-        mlines.push([[nx - 15, my + 1], [nx - 7, my + 4], [nx, my + 3], [nx + 7, my + 4], [nx + 15, my + 1]]);
-        ms += fangPair(my + 3, 11);
-        const dx = nx + 13, len = 14 + rng() * 10;
-        ms += `<path d="M${f(dx - 1.6)},${f(my + 2)}L${f(dx - 1)},${f(my + len)}Q${f(dx)},${f(my + len + 5)} ${f(dx + 1)},${f(my + len)}L${f(dx + 1.6)},${f(my + 2)}Z" fill="${featInk}" opacity=".8"/>`;
+        philtrum(); lips(0); chin(my + 9);
+        ms += canine(nx - 7, my + 2.6, 8) + canine(nx + 7, my + 2.6, 8);
+        const dx = nx + 14, len = 14 + rng() * 10;
+        ms += `<path d="M${f(dx - 1.6)},${f(my + 1)}L${f(dx - 1)},${f(my + len)}Q${f(dx)},${f(my + len + 5)} ${f(dx + 1)},${f(my + len)}L${f(dx + 1.6)},${f(my + 1)}Z" fill="#dfe6ea" opacity=".75"/>`;
         break;
       }
       case 'snarl': {
-        // open maw with a jagged row of teeth top and bottom
-        mlines.push([[nx, ny + 7], [nx, my]]);
-        ms += sketch(rng, [[nx - 16, my], [nx + 16, my - 1], [nx + 11, my + 15], [nx - 11, my + 15]], true, featInk, { fill: featInk, w: 1.6, ghost: false });
-        let top = `M${f(nx - 15)},${f(my)}`;
-        for (let i = 0; i < 6; i++) top += `L${f(nx - 12.5 + i * 5)},${f(my + 5 + (i % 2) * 2)}L${f(nx - 10 + i * 5)},${f(my)}`;
-        ms += `<path d="${top}Z" fill="${tooth}"/>`;
-        let bot = `M${f(nx - 10)},${f(my + 15)}`;
-        for (let i = 0; i < 4; i++) bot += `L${f(nx - 7.5 + i * 5)},${f(my + 10)}L${f(nx - 5 + i * 5)},${f(my + 15)}`;
-        ms += `<path d="${bot}Z" fill="${tooth}"/>`;
+        // lips pulled up off the teeth: gums, a full set of incisors, big canines top and bottom, folds on the lip
+        philtrum();
+        const arch = [[nx - 16, my + 1], [nx - 9, my - 4], [nx, my - 2.5], [nx + 9, my - 4], [nx + 16, my + 1]];
+        ms += `<path d="M${f(nx - 15)},${f(my + 1)}Q${f(nx - 9)},${f(my - 4)} ${f(nx)},${f(my - 2.5)}Q${f(nx + 9)},${f(my - 4)} ${f(nx + 15)},${f(my + 1)}L${f(nx + 12)},${f(my + 10)}Q${f(nx)},${f(my + 12)} ${f(nx - 12)},${f(my + 10)}Z" fill="${maw}"/>`;
+        ms += `<path d="M${f(nx - 14)},${f(my + 1)}Q${f(nx - 9)},${f(my - 3)} ${f(nx)},${f(my - 1.6)}Q${f(nx + 9)},${f(my - 3)} ${f(nx + 14)},${f(my + 1)}Q${f(nx)},${f(my + 2.2)} ${f(nx - 14)},${f(my + 1)}Z" fill="${gum}"/>`;
+        ms += incisors(my + 1, 6, 6, 3) + incisors(my + 9.6, 4, 4.5, 2.4, true);
+        ms += canine(nx - 9.5, my + 0.6, 8) + canine(nx + 9.5, my + 0.6, 8) + canine(nx - 7, my + 10, 5.5, true) + canine(nx + 7, my + 10, 5.5, true);
+        mlines.push(arch);
+        mlines.push([[nx - 12, my + 10], [nx, my + 12], [nx + 12, my + 10]]);
+        for (const sd of [-1, 1]) mlines.push([[nx + sd * 4, my - 8], [nx + sd * 8, my - 9], [nx + sd * 11, my - 7]]);
         break;
       }
       case 'frown':
-        mlines.push([[nx, ny + 7], [nx, my + 2]]);
-        mlines.push([[nx - 13, my + 10], [nx - 6, my + 3], [nx + 6, my + 3], [nx + 13, my + 10]]);
+        philtrum(); lips(6); chin(my + 11);
         break;
-      case 'open':
-        mlines.push([[nx, ny + 7], [nx, my + 1]]);
-        ms += sketch(rng, [[nx - 12, my + 2], [nx + 12, my + 2], [nx + 8, my + 13], [nx - 8, my + 13]], true, featInk, { fill: featInk, w: 1.6, ghost: false });
-        break;
-      case 'stitched': {
-        mlines.push([[nx - 15, my + 5], [nx + 15, my + 4]]);
-        for (let i = -2; i <= 2; i++) mlines.push([[nx + i * 6, my], [nx + i * 6 + jit(rng, 1), my + 9]]);
+      case 'open': {
+        // howl: jaw dropped, dark mouth with the tongue lying in it, canines top and bottom
+        philtrum(); lips(-1);
+        ms += `<ellipse cx="${f(nx)}" cy="${f(my + 7)}" rx="9" ry="7" fill="${maw}" stroke="${featInk}" stroke-width="1.3"/>`;
+        ms += `<ellipse cx="${f(nx)}" cy="${f(my + 11)}" rx="6" ry="2.8" fill="${tongueC}"/>`;
+        ms += canine(nx - 5.5, my + 1.4, 4.5) + canine(nx + 5.5, my + 1.4, 4.5) + canine(nx - 5, my + 13, 3.6, true) + canine(nx + 5, my + 13, 3.6, true);
         break;
       }
-      case 'smile':
-        // happy dog mouth: the lip line curls up at both corners
-        mlines.push([[nx, ny + 7], [nx, my]]);
-        mlines.push([[nx - 15, my - 4], [nx - 9, my + 3], [nx - 3, my + 2], [nx, my]]);
-        mlines.push([[nx + 15, my - 4], [nx + 9, my + 3], [nx + 3, my + 2], [nx, my]]);
-        break;
-      case 'tongue': {
-        // open happy pant with a pink tongue hanging out
-        mlines.push([[nx, ny + 7], [nx, my]]);
-        ms += sketch(rng, [[nx - 15, my - 3], [nx + 15, my - 3], [nx + 9, my + 9], [nx - 9, my + 9]], true, featInk, { fill: '#1a0d0f', w: 1.6, ghost: false });
-        ms += `<path d="M${f(nx - 7)},${f(my + 3)}L${f(nx - 7)},${f(my + 13)}Q${f(nx)},${f(my + 21)} ${f(nx + 7)},${f(my + 13)}L${f(nx + 7)},${f(my + 3)}Z" fill="#e8707f" stroke="${featInk}" stroke-width="1.2" stroke-linejoin="round"/>`;
-        ms += `<path d="M${f(nx)},${f(my + 5)}L${f(nx)},${f(my + 13)}" stroke="#b84a5a" stroke-width="1" stroke-linecap="round"/>`;
+      case 'stitched': {
+        philtrum(); lips(1); chin(my + 9);
+        for (let i = -2; i <= 2; i++) { const x = nx + i * 6, yy = my + 2.5 + Math.abs(i) * 0.6; mlines.push([[x - 1.5, yy - 4], [x + 1.5, yy + 4]]); }
         break;
       }
       case 'teeth': {
-        ms += sketch(rng, [[nx - 15, my], [nx + 15, my - 1], [nx + 15, my + 9], [nx - 15, my + 10]], true, featInk, { fill: headFill === ink ? '#f4f4f2' : headFill, w: 1.7, ghost: false });
-        for (let i = -2; i <= 2; i++) mlines.push([[nx + i * 5.5, my], [nx + i * 5.5, my + 9]]);
+        // grimace: lips drawn back, a clenched row of teeth with the gum line above
+        philtrum();
+        ms += `<path d="M${f(nx - 14)},${f(my)}Q${f(nx)},${f(my - 2)} ${f(nx + 14)},${f(my)}L${f(nx + 13)},${f(my + 8)}Q${f(nx)},${f(my + 10)} ${f(nx - 13)},${f(my + 8)}Z" fill="${tooth}" stroke="${featInk}" stroke-width="1.4"/>`;
+        ms += `<path d="M${f(nx - 13)},${f(my + 0.5)}Q${f(nx)},${f(my - 1.2)} ${f(nx + 13)},${f(my + 0.5)}" fill="none" stroke="${gum}" stroke-width="1.6"/>`;
+        for (let i = -3; i <= 3; i++) mlines.push([[nx + i * 3.8, my + 0.5], [nx + i * 3.8, my + 8.5]]);
+        mlines.push([[nx - 13, my + 4.4], [nx + 13, my + 4.4]]);
+        break;
+      }
+      case 'smile':
+        // happy dog: the lip corners curl up, a hint of open mouth under the nose
+        philtrum(); lips(-5); chin(my + 8);
+        ms += `<path d="M${f(nx - 7)},${f(my + 2.6)}Q${f(nx)},${f(my + 7)} ${f(nx + 7)},${f(my + 2.6)}Z" fill="${maw}"/>`;
+        break;
+      case 'tongue': {
+        // panting: mouth open under the lips, a long pink tongue hanging out with its centre groove
+        philtrum(); lips(-3);
+        ms += `<path d="M${f(nx - 14)},${f(my)}Q${f(nx)},${f(my + 14)} ${f(nx + 14)},${f(my)}Q${f(nx)},${f(my + 4)} ${f(nx - 14)},${f(my)}Z" fill="${maw}"/>`;
+        ms += `<path d="M${f(nx - 6.5)},${f(my + 3)}L${f(nx - 6.5)},${f(my + 15)}Q${f(nx)},${f(my + 22)} ${f(nx + 6.5)},${f(my + 15)}L${f(nx + 6.5)},${f(my + 3)}Z" fill="${tongueC}" stroke="${featInk}" stroke-width="1.1" stroke-linejoin="round"/>`;
+        ms += `<path d="M${f(nx)},${f(my + 5)}L${f(nx)},${f(my + 14)}" stroke="#b84a5a" stroke-width="1" stroke-linecap="round"/>`;
         break;
       }
     }
@@ -1670,7 +1693,7 @@ function ambientBg(x, y, w, h, uid, seed, index) {
     const lineSegs = lines.map(p => wob(rng, p, false, 0.8, 5)), lineD = lineSegs.join('');
     const strokeD = (d) => (halo && d ? `<path d="${d}" fill="none" stroke="${headFill}" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>` : '') + (d ? `<path d="${d}" fill="none" stroke="${featInk}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>` : '');
     if (halo && lineD) s += `<path d="${lineD}" fill="none" stroke="${headFill}" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>`;
-    if (lineD) s += `<path d="${lineD}" fill="none" stroke="${featInk}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>`;
+    if (lineD) s += `<path d="${lineD}" fill="none" stroke="${faceInk}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>`;
     // animate: brows lift and settle (the still art is unchanged by animation)
     if (browM) s += animate ? liveBrows(browM, mulberry32(hashSeed(String(uid), 'brows-anim')), 3.5) : browM;
 
