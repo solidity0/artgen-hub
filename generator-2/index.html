@@ -197,6 +197,7 @@ main { padding:24px; max-width:1280px; margin:0 auto; }
 @media (hover:hover) and (max-width:1259px), (pointer:fine) and (max-width:1259px) {
   .run-row::after { content: ""; order: 7; flex-basis: 100%; height: 0; margin-top: -10px; }
 }</style>
+<style>/* status line ("24 generated · seed …") centred under the centred controls */ .status-row { justify-content:center; text-align:center; }</style>
 </head>
 <body>
 <header>
@@ -2196,6 +2197,25 @@ const ANIM_TILE = async p => {
       ANIM_VIEW(p).then(svg => { if (svg && lbIdx === idx) { const prev = document.getElementById('lb-preview'); prev.innerHTML = svg; } }).catch(() => {});
     };
   }
+})();
+</script>
+<script>
+// Back gesture / back button closes the viewer instead of leaving the page (it used to jump back to the hub).
+// Opening the viewer adds one history entry; Back pops it and closes the viewer. Closing it any other way
+// (✕, Esc, tapping outside) removes that entry again, so the next Back still goes where you expect.
+(function () {
+  var lb = document.getElementById('lightbox');
+  if (!lb || !window.history || !history.pushState) return;
+  var isOpen = function () { return lb.classList.contains('open'); };
+  var wasOpen = isOpen();
+  new MutationObserver(function () {
+    var open = isOpen();
+    if (open === wasOpen) return;           // browsing between pieces keeps it open: no new entries
+    wasOpen = open;
+    if (open) { if (!(history.state && history.state.viewer)) history.pushState({ viewer: true }, ''); }
+    else if (history.state && history.state.viewer) history.back();
+  }).observe(lb, { attributes: true, attributeFilter: ['class'] });
+  window.addEventListener('popstate', function () { if (isOpen()) closeLightbox(); });
 })();
 </script>
 </body>

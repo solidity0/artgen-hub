@@ -888,6 +888,13 @@ function ambientBg(x, y, w, h, uid, seed, index) {
     return s;
   }
 
+
+  // animate only: brows come alive - they lift, hold, settle, and give a small twitch later in the cycle.
+  // Timing comes from its own seeded stream, so stills and every other animation stay exactly the same.
+  function liveBrows(markup, r, amp) {
+    const dur = (5 + r() * 3).toFixed(2), at = (r() * 5).toFixed(2), a = amp.toFixed(1), t = (amp * 0.4).toFixed(1);
+    return '<g><animateTransform attributeName="transform" type="translate" values="0 0;0 0;0 -' + a + ';0 -' + a + ';0 0;0 0;0 -' + t + ';0 0;0 0" keyTimes="0;0.3;0.36;0.5;0.56;0.72;0.75;0.78;1" dur="' + dur + 's" begin="-' + at + 's" repeatCount="indefinite"/>' + markup + '</g>';
+  }
   function featureMarkup(rng, t, P, ink, featInk, headFill, eyeHex, uid, animate) {
     // seeded SMIL motion (lightbox / export only): glow pulse + spinning spiral/starburst
     const arng = mulberry32(hashSeed(uid, 'anim'));
@@ -993,6 +1000,7 @@ function ambientBg(x, y, w, h, uid, seed, index) {
       const side = e.x < HX ? -1 : 1, by = e.y - e.r - 9;
       if (t.brows === 'angry' || t.brows === 'scarred') lines.push([[e.x + side * 13, by - 7], [e.x - side * 10, by + 5]]);
     }
+    const browIdx = lines.map((_, i) => i);
     if (t.brows === 'scarred') {
       // a slash straight down through the left eye, stitched shut
       const e = eyes[0], x0 = e.x + 8, y0 = e.y - 30, x1 = e.x - 10, y1 = e.y + 26;
@@ -1001,7 +1009,7 @@ function ambientBg(x, y, w, h, uid, seed, index) {
     }
     if (t.brows === 'wrinkles') {
       const by = Math.min(eyes[0].y, eyes[1].y) - 26;
-      for (let i = 0; i < 3; i++) lines.push([[HX - 12 + i, by - i * 6], [HX, by - i * 6 - 3], [HX + 12 - i, by - i * 6]]);
+      for (let i = 0; i < 3; i++) browIdx.push(lines.length), lines.push([[HX - 12 + i, by - i * 6], [HX, by - i * 6 - 3], [HX + 12 - i, by - i * 6]]);
     }
 
     /* muzzle */
@@ -1069,9 +1077,16 @@ function ambientBg(x, y, w, h, uid, seed, index) {
       }
     }
 
-    const lineD = lines.map(p => wob(rng, p, false, 0.8, 5)).join('');
-    if (halo && lineD) s += `<path d="${lineD}" fill="none" stroke="${headFill}" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>`;
-    if (lineD) s += `<path d="${lineD}" fill="none" stroke="${featInk}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>`;
+    const lineSegs = lines.map(p => wob(rng, p, false, 0.8, 5)), lineD = lineSegs.join('');
+    const strokeD = (d) => (halo && d ? `<path d="${d}" fill="none" stroke="${headFill}" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>` : '') + (d ? `<path d="${d}" fill="none" stroke="${featInk}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>` : '');
+    if (animate && browIdx.length) {
+      // animate: the brow lines get their own layer so they can move; the still art is unchanged
+      s += strokeD(lineSegs.filter((_, i) => !browIdx.includes(i)).join(''));
+      s += liveBrows(strokeD(lineSegs.filter((_, i) => browIdx.includes(i)).join('')), mulberry32(hashSeed(String(uid), 'brows-anim')), 3.5);
+    } else {
+      if (halo && lineD) s += `<path d="${lineD}" fill="none" stroke="${headFill}" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>`;
+      if (lineD) s += `<path d="${lineD}" fill="none" stroke="${featInk}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>`;
+    }
 
     /* nose */
     let ns = '';
