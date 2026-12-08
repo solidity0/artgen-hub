@@ -440,10 +440,10 @@
   }
 
   const HEAD = {
-    round:   { rx: 76, ry: 72, eyeY: -8,  noseY: 24 },
-    long:    { rx: 64, ry: 86, eyeY: -18, noseY: 30 },
-    square:  { rx: 80, ry: 72, eyeY: -12, noseY: 22 },
-    pointed: { rx: 80, ry: 72, eyeY: -2,  noseY: 28 }
+    round:   { rx: 76, ry: 72, eyeY: -10, noseY: 30 },
+    long:    { rx: 64, ry: 86, eyeY: -20, noseY: 38 },
+    square:  { rx: 82, ry: 72, eyeY: -14, noseY: 28 },
+    pointed: { rx: 80, ry: 74, eyeY: -12, noseY: 32 }
   };
 
   function headPts(rng, shape) {
@@ -455,16 +455,18 @@
         const dy = (p[1] - HY) / P.ry;
         return dy > 0 ? [HX + (p[0] - HX) * (1 - 0.22 * dy * dy), p[1]] : p;
       });
-      case 'square': return [[-78, -70], [80, -74], [83, 68], [-76, 72]].map(p => J(p, 5));
-      case 'pointed': return [[0, -100], [80, -38], [76, 70], [-78, 72], [-82, -40]].map(p => J(p, 5));
+      // boxer: flat broad skull, cheeks that bulge out below the eyes, square jaw
+      case 'square': return [[-66, -72], [0, -76], [66, -72], [82, -40], [88, 10], [78, 52], [50, 74], [-50, 74], [-78, 52], [-88, 10], [-82, -40]].map(p => J(p, 4));
+      // shepherd: wide across the brow, tapering down to a narrower jaw
+      case 'pointed': return [[-54, -74], [0, -84], [54, -74], [82, -40], [74, 14], [50, 56], [26, 76], [-26, 76], [-50, 56], [-74, 14], [-82, -40]].map(p => J(p, 4));
     }
   }
 
   /* ------------------------------------------------------------- EARS */
   const EARS = {
-    perky:        { front: false, ax: 0.60, ay: 0.72, pts: [[20, 14], [4, -46], [-6, -66], [-16, -50], [-26, 8]] },
-    folded:       { front: false, ax: 0.58, ay: 0.74, pts: [[22, 14], [6, -40], [-24, -32], [-32, -10], [-22, 8]] },
-    rose:         { front: false, ax: 0.70, ay: 0.72, pts: [[18, 12], [0, -22], [-32, -22], [-46, -2], [-18, 8]] },
+    perky:        { front: false, ax: 0.64, ay: 0.70, pts: [[20, 14], [4, -46], [-8, -66], [-18, -50], [-28, 8]] },
+    folded:       { front: false, ax: 0.70, ay: 0.66, pts: [[20, 12], [8, -20], [-12, -28], [-34, -18], [-48, 4], [-46, 20], [-32, 10], [-18, 8]] },
+    rose:         { front: false, ax: 0.78, ay: 0.58, pts: [[18, 12], [2, -18], [-24, -24], [-44, -10], [-52, 6], [-32, 2], [-16, 10]] },
     floppy_long:  { front: true,  ax: 0.66, ay: 0.64, pts: [[14, -8], [-20, -12], [-40, 20], [-44, 78], [-30, 104], [-14, 96], [-6, 50], [4, 14]] },
     floppy_short: { front: true,  ax: 0.68, ay: 0.64, pts: [[14, -6], [-20, -10], [-38, 18], [-36, 50], [-20, 60], [-6, 36]] }
   };
@@ -895,6 +897,21 @@ function ambientBg(x, y, w, h, uid, seed, index) {
     const dur = (5 + r() * 3).toFixed(2), at = (r() * 5).toFixed(2), a = amp.toFixed(1), t = (amp * 0.4).toFixed(1);
     return '<g><animateTransform attributeName="transform" type="translate" values="0 0;0 0;0 -' + a + ';0 -' + a + ';0 0;0 0;0 -' + t + ';0 0;0 0" keyTimes="0;0.3;0.36;0.5;0.56;0.72;0.75;0.78;1" dur="' + dur + 's" begin="-' + at + 's" repeatCount="indefinite"/>' + markup + '</g>';
   }
+  // brow pips read as markings, so they take the face's marking colour: ink on a plain face, the light
+  // feature ink on a solid (dark) face (light pips on a dark face, like a Rottweiler)
+  function solidFaceInk(featInk, ink, headFill) { return headFill === ink ? featInk : ink; }
+  // dog nose seen from the front: wide leather pad, flat-ish top, rounded down to a point at the groove,
+  // two comma nostrils and a centre groove. solid: filled; otherwise an outlined nose.
+  function dogNose(rng, x, y, w, h, ink, paper, solid) {
+    const pts = [[x - w, y - h * 0.55], [x - w * 0.5, y - h * 0.85], [x + w * 0.5, y - h * 0.85], [x + w, y - h * 0.55], [x + w * 0.95, y + h * 0.05],
+      [x + w * 0.45, y + h * 0.55], [x, y + h * 0.7], [x - w * 0.45, y + h * 0.55], [x - w * 0.95, y + h * 0.05]];
+    const hole = solid ? paper : ink;
+    let s = sketch(rng, pts, true, ink, { fill: solid ? ink : paper, w: 1.7, ghost: false, step: 4 });
+    for (const sd of [-1, 1]) s += `<path d="M${f(x + sd * w * 0.22)},${f(y - h * 0.02)}Q${f(x + sd * w * 0.62)},${f(y - h * 0.28)} ${f(x + sd * w * 0.68)},${f(y + h * 0.18)}Q${f(x + sd * w * 0.45)},${f(y + h * 0.1)} ${f(x + sd * w * 0.22)},${f(y - h * 0.02)}Z" fill="${hole}"/>`;
+    s += `<path d="M${f(x)},${f(y + h * 0.12)}L${f(x)},${f(y + h * 0.7)}" stroke="${hole}" stroke-width="1.1" stroke-linecap="round"/>`;
+    if (solid) s += `<ellipse cx="${f(x - w * 0.35)}" cy="${f(y - h * 0.5)}" rx="${f(w * 0.25)}" ry="${f(h * 0.13)}" fill="${paper}" opacity=".45"/>`;
+    return s;
+  }
   function featureMarkup(rng, t, P, ink, featInk, headFill, eyeHex, uid, animate) {
     // seeded SMIL motion (lightbox / export only): glow pulse + spinning spiral/starburst
     const arng = mulberry32(hashSeed(uid, 'anim'));
@@ -912,6 +929,25 @@ function ambientBg(x, y, w, h, uid, seed, index) {
     const glow = (x, y, r) => !eyeHex ? '' : animate
       ? `<circle cx="${f(x)}" cy="${f(y)}" r="${f(r + 4)}" fill="url(#eg${uid})" opacity=".75"><animate attributeName="opacity" values=".4;.95;.4" dur="${pulseDur}s" repeatCount="indefinite"/></circle>`
       : `<circle cx="${f(x)}" cy="${f(y)}" r="${f(r)}" fill="${eyeHex}" opacity=".75" filter="url(#gl${uid})"/>`;
+
+    /* snout: cheek pads around the nose and mouth, and the bridge running up between the eyes. It reaches a little
+       past the jaw line, the way a dog's muzzle sticks out from the head. Own seeded stream. */
+    {
+      const dr = mulberry32(hashSeed(String(uid), 'dog-snout'));
+      const px = HX, py = HY + P.noseY, k = 1 + jit(dr, 0.06);
+      const pad = [[-13, -13], [-27, -7], [-36, 6], [-35, 24], [-24, 38], [0, 43], [24, 38], [35, 24], [36, 6], [27, -7], [13, -13]]
+        .map(([x, y]) => [px + x * k + jit(dr, 1.2), py + y + jit(dr, 1.2)]);
+      const mask = t.muzzle === 'snout_line';
+      s += `<path d="${closedD(pad)}" fill="${mask ? featInk : headFill}"/>`;
+      if (mask) s += `<clipPath id="mz${uid}"><path d="${closedD(pad)}"/></clipPath><g clip-path="url(#mz${uid})">${hatchLines(dr, px - 40, py - 20, px + 40, py + 48, 4.5, 35, headFill, 1, 0.35)}</g>`;
+      s += `<path d="${wob(dr, pad.slice(1, -1), false, 0.9, 6)}" fill="none" stroke="${featInk}" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>`;
+      // bridge: the stop between the eyes down to the nose
+      const eyTop = Math.max(eyes[0].y, eyes[1].y) + 2;
+      if (py - 13 - eyTop > 6) for (const sd of [-1, 1])
+        s += `<path d="${wob(dr, [[px + sd * 9, eyTop], [px + sd * 11, (eyTop + py - 13) / 2], [px + sd * 13, py - 13]], false, 0.6, 5)}" fill="none" stroke="${featInk}" stroke-width="1.4" stroke-linecap="round" opacity=".7"/>`;
+      // centre crease where the two pads meet under the nose
+      s += `<path d="${wob(dr, [[px, py + 14], [px, py + 22]], false, 0.4, 4)}" fill="none" stroke="${featInk}" stroke-width="1.2" stroke-linecap="round" opacity=".5"/>`;
+    }
 
     /* eyes */
     // animate: every eye blinks (both together, own seeded rhythm per piece); pupils glance around
@@ -994,13 +1030,24 @@ function ambientBg(x, y, w, h, uid, seed, index) {
       s += `<ellipse cx="${f(x)}" cy="${f(y)}" rx="${f(r * 0.35)}" ry="${f(r * 0.7)}" fill="${col}"/>`;
     }
 
-    /* brows */
-    const lines = [];
-    for (const e of eyes) {
-      const side = e.x < HX ? -1 : 1, by = e.y - e.r - 9;
-      if (t.brows === 'angry' || t.brows === 'scarred') lines.push([[e.x + side * 13, by - 7], [e.x - side * 10, by + 5]]);
+    /* brows: real dog brows. Dogs have no brow hair line; they have brow "pips" (the tan spots of a Rottweiler or
+       Doberman) over a muscle that lifts the inner brow. Angry: the pips tilt down toward the nose with a few fur ticks
+       along the top. Snarl: the skin of the nose bridge bunches into wrinkles. Own seeded stream, so the rest of the
+       face keeps its layout. */
+    const br = mulberry32(hashSeed(String(uid), 'dog-brows'));
+    const pipCol = solidFaceInk(featInk, ink, headFill);
+    let browM = '';
+    if (t.brows === 'angry' || t.brows === 'scarred') {
+      for (const e of eyes) {
+        const side = e.x < HX ? -1 : 1, bx = e.x - side * 2, by = e.y - e.r - 12, rot = side * 20 + jit(br, 4);
+        const pip = ellipsePts(br, bx, by, 10.5 + br() * 1.5, 5.4 + br() * 1, 10, 0.07)
+          .map(([x, y]) => { const a = rot * Math.PI / 180, dx = x - bx, dy = y - by; return [bx + dx * Math.cos(a) - dy * Math.sin(a), by + dx * Math.sin(a) + dy * Math.cos(a)]; });
+        if (halo) browM += `<path d="${closedD(pip)}" fill="none" stroke="${headFill}" stroke-width="5" stroke-linejoin="round"/>`;
+        browM += `<path d="${wob(br, pip, true, 0.6, 4)}" fill="${pipCol}" stroke="${pipCol}" stroke-width="1" stroke-linejoin="round"/>`;
+      }
     }
-    const browIdx = lines.map((_, i) => i);
+    const lines = [];
+    const browIdx = [];
     if (t.brows === 'scarred') {
       // a slash straight down through the left eye, stitched shut
       const e = eyes[0], x0 = e.x + 8, y0 = e.y - 30, x1 = e.x - 10, y1 = e.y + 26;
@@ -1008,37 +1055,43 @@ function ambientBg(x, y, w, h, uid, seed, index) {
       for (let k = 1; k < 5; k++) { const t2 = k / 5, px = x0 + (x1 - x0) * t2, py = y0 + (y1 - y0) * t2; lines.push([[px - 5, py - 2], [px + 5, py + 2]]); }
     }
     if (t.brows === 'wrinkles') {
-      const by = Math.min(eyes[0].y, eyes[1].y) - 26;
-      for (let i = 0; i < 3; i++) browIdx.push(lines.length), lines.push([[HX - 12 + i, by - i * 6], [HX, by - i * 6 - 3], [HX + 12 - i, by - i * 6]]);
+      // snarl: the nose bridge bunches up into short curved folds, and the inner brows pull down and in
+      const top = Math.max(eyes[0].y, eyes[1].y) + 4, bot = HY + P.noseY - 16, n = 3;
+      let d = '';
+      for (let i = 0; i < n; i++) {
+        const y = top + (bot - top) * (i + 0.5) / n, w = 9 + i * 2.5;
+        d += wob(br, [[HX - w, y + 2], [HX - w * 0.4, y - 2], [HX + w * 0.4, y - 2], [HX + w, y + 2]], false, 0.5, 4);
+      }
+      for (const e of eyes) { const side = e.x < HX ? -1 : 1; d += wob(br, [[e.x + side * 6, e.y - e.r - 9], [e.x - side * 9, e.y - e.r - 4]], false, 0.5, 4); }
+      if (halo) browM += `<path d="${d}" fill="none" stroke="${headFill}" stroke-width="5" stroke-linecap="round"/>`;
+      browM += `<path d="${d}" fill="none" stroke="${featInk}" stroke-width="1.6" stroke-linecap="round"/>`;
     }
 
     /* muzzle */
     const ny = HY + P.noseY + jit(rng, 2), nx = HX + jit(rng, 2);
     if (t.muzzle === 'whisker_dots') {
       for (const side of [-1, 1]) for (let i = 0; i < 3; i++)
-        s += `<circle cx="${f(nx + side * (18 + i * 7 + jit(rng, 1.5)))}" cy="${f(ny + 6 + (i % 2) * 5 + jit(rng, 1))}" r="1.5" fill="${featInk}"/>`;
+        s += `<circle cx="${f(nx + side * (16 + i * 6 + jit(rng, 1.5)))}" cy="${f(ny + 8 + (i % 2) * 5 + jit(rng, 1))}" r="1.6" fill="${featInk}"/>`;
     } else if (t.muzzle === 'jowls') {
       for (const side of [-1, 1])
-        lines.push([[nx + side * 14, ny - 2], [nx + side * 24, ny + 10], [nx + side * 22, ny + 26], [nx + side * 14, ny + 32]]);
-    } else if (t.muzzle === 'snout_line') {
-      lines.push([[nx - 22, ny - 8], [nx - 26, ny + 14], [nx - 12, ny + 28], [nx + 12, ny + 28], [nx + 26, ny + 14], [nx + 22, ny - 8]]);
+        lines.push([[nx + side * 26, ny + 14], [nx + side * 30, ny + 30], [nx + side * 24, ny + 46], [nx + side * 14, ny + 42]]);
     }
 
     /* mouth */
     const FS = 1.3; // face-feature scale (mouth + nose)
     const mlines = []; let ms = '';
-    const my = ny + 9;
+    const my = ny + 12;
     const tooth = headFill === ink ? '#f4f4f2' : (headFill === featInk ? '#f4f4f2' : headFill);
     const fangPair = (y0, len) => sketch(rng, [[nx - 10, y0], [nx - 7, y0 + len], [nx - 4, y0 + 1]], true, featInk, { fill: tooth, w: 1.3, ghost: false, step: 3 }) +
       sketch(rng, [[nx + 4, y0 + 1], [nx + 7, y0 + len], [nx + 10, y0]], true, featInk, { fill: tooth, w: 1.3, ghost: false, step: 3 });
     switch (t.mouth) {
       case 'fangs':
-        mlines.push([[nx, ny + 4], [nx, my + 3]]);
+        mlines.push([[nx, ny + 7], [nx, my + 3]]);
         mlines.push([[nx - 15, my + 1], [nx - 7, my + 4], [nx, my + 3], [nx + 7, my + 4], [nx + 15, my + 1]]);
         ms += fangPair(my + 3, 11);
         break;
       case 'drool': {
-        mlines.push([[nx, ny + 4], [nx, my + 3]]);
+        mlines.push([[nx, ny + 7], [nx, my + 3]]);
         mlines.push([[nx - 15, my + 1], [nx - 7, my + 4], [nx, my + 3], [nx + 7, my + 4], [nx + 15, my + 1]]);
         ms += fangPair(my + 3, 11);
         const dx = nx + 13, len = 14 + rng() * 10;
@@ -1047,7 +1100,7 @@ function ambientBg(x, y, w, h, uid, seed, index) {
       }
       case 'snarl': {
         // open maw with a jagged row of teeth top and bottom
-        mlines.push([[nx, ny + 4], [nx, my]]);
+        mlines.push([[nx, ny + 7], [nx, my]]);
         ms += sketch(rng, [[nx - 16, my], [nx + 16, my - 1], [nx + 11, my + 15], [nx - 11, my + 15]], true, featInk, { fill: featInk, w: 1.6, ghost: false });
         let top = `M${f(nx - 15)},${f(my)}`;
         for (let i = 0; i < 6; i++) top += `L${f(nx - 12.5 + i * 5)},${f(my + 5 + (i % 2) * 2)}L${f(nx - 10 + i * 5)},${f(my)}`;
@@ -1058,11 +1111,11 @@ function ambientBg(x, y, w, h, uid, seed, index) {
         break;
       }
       case 'frown':
-        mlines.push([[nx, ny + 4], [nx, my + 2]]);
+        mlines.push([[nx, ny + 7], [nx, my + 2]]);
         mlines.push([[nx - 13, my + 10], [nx - 6, my + 3], [nx + 6, my + 3], [nx + 13, my + 10]]);
         break;
       case 'open':
-        mlines.push([[nx, ny + 4], [nx, my + 1]]);
+        mlines.push([[nx, ny + 7], [nx, my + 1]]);
         ms += sketch(rng, [[nx - 12, my + 2], [nx + 12, my + 2], [nx + 8, my + 13], [nx - 8, my + 13]], true, featInk, { fill: featInk, w: 1.6, ghost: false });
         break;
       case 'stitched': {
@@ -1079,26 +1132,22 @@ function ambientBg(x, y, w, h, uid, seed, index) {
 
     const lineSegs = lines.map(p => wob(rng, p, false, 0.8, 5)), lineD = lineSegs.join('');
     const strokeD = (d) => (halo && d ? `<path d="${d}" fill="none" stroke="${headFill}" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>` : '') + (d ? `<path d="${d}" fill="none" stroke="${featInk}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>` : '');
-    if (animate && browIdx.length) {
-      // animate: the brow lines get their own layer so they can move; the still art is unchanged
-      s += strokeD(lineSegs.filter((_, i) => !browIdx.includes(i)).join(''));
-      s += liveBrows(strokeD(lineSegs.filter((_, i) => browIdx.includes(i)).join('')), mulberry32(hashSeed(String(uid), 'brows-anim')), 3.5);
-    } else {
-      if (halo && lineD) s += `<path d="${lineD}" fill="none" stroke="${headFill}" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>`;
-      if (lineD) s += `<path d="${lineD}" fill="none" stroke="${featInk}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>`;
-    }
+    if (halo && lineD) s += `<path d="${lineD}" fill="none" stroke="${headFill}" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>`;
+    if (lineD) s += `<path d="${lineD}" fill="none" stroke="${featInk}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>`;
+    // animate: brows lift and settle (the still art is unchanged by animation)
+    if (browM) s += animate ? liveBrows(browM, mulberry32(hashSeed(String(uid), 'brows-anim')), 3.5) : browM;
 
     /* nose */
     let ns = '';
     switch (t.nose) {
       case 'triangle':
-        ns = sketch(rng, [[nx - 9, ny - 5], [nx + 9, ny - 6], [nx, ny + 5]], true, featInk, { fill: featInk, w: 1.8, ghost: false, step: 4 });
+        ns = dogNose(rng, nx, ny, 11, 8, featInk, headFill, true);
         break;
       case 'button':
-        ns = `<ellipse cx="${f(nx)}" cy="${f(ny - 1)}" rx="5.5" ry="4.2" fill="${featInk}"/>`;
+        ns = dogNose(rng, nx, ny, 8, 6.5, featInk, headFill, true);
         break;
       case 'hollow_o':
-        ns = sketch(rng, circ(rng, nx, ny - 1, 5, 8), true, featInk, { w: 1.7, fill: headFill, ghost: false });
+        ns = dogNose(rng, nx, ny, 10, 7.5, featInk, headFill, false);
         break;
       case 'skull':
         // upside-down heart: the nasal cavity of a skull
