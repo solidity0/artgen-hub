@@ -463,13 +463,23 @@ function renderMouth(cx, cy, style, rng, led) {
     for (let k = -1; k <= 1; k++) out += '<path d="M ' + (cx - 17) + ' ' + (cy + k * 6.5) + ' L ' + (cx + 17) + ' ' + (cy + k * 6.5) + '" stroke="#e3e8ee" stroke-width="3.4" stroke-linecap="round"/>';
     rng(); rng();
   } else if (style === 'zipper') {
+    // a closed zipper: dark tape, light metal teeth interlocking along the seam, a slider and pull tab at one end.
+    // (It used to be a dark line with slanted ink ticks, which vanished into dark heads and read as a smear.)
     const w = 46;
-    out += doubleStroke([[cx - w / 2, cy], [cx + w / 2, cy]], rng, 1.5, 'stroke');
-    for (let i = 0; i < 9; i++) {
-      const x = cx - w / 2 + (i / 8) * w;
-      const dir = i % 2 === 0 ? 1 : -1;
-      out += '<path d="' + pathD(chalkLine([[x, cy], [x + 4 * dir, cy + 7]], rng, 1)) + '" class="stroke"/>';
+    // same random draws as the old drawing, so nothing else on the bot moves
+    doubleStroke([[cx - w / 2, cy], [cx + w / 2, cy]], rng, 1.5, 'stroke');
+    for (let i = 0; i < 9; i++) chalkLine([[0, 0], [1, 1]], rng, 1);
+    out += plate(w + 8, 16);
+    const n = 9, step = (w - 8) / (n - 1);
+    for (let i = 0; i < n; i++) {
+      const x = cx - w / 2 + 2 + i * step, up = i % 2 === 0;
+      out += '<rect x="' + (x - 2).toFixed(1) + '" y="' + (up ? cy - 5 : cy - 1) + '" width="4" height="6" rx="1" fill="#c9d0d8"/>';
     }
+    // slider + pull tab on the right end
+    const sx = cx + w / 2 - 1;
+    out += '<rect x="' + (sx - 4) + '" y="' + (cy - 6) + '" width="9" height="12" rx="2" fill="#c9d0d8" class="stroke" style="stroke-width:2px"/>';
+    out += '<rect x="' + (sx - 2.5) + '" y="' + (cy + 4) + '" width="6" height="12" rx="3" fill="#c9d0d8" class="stroke" style="stroke-width:2px"/>';
+    out += '<circle cx="' + (sx + 0.5) + '" cy="' + (cy + 12) + '" r="1.4" fill="#1a1c20"/>';
   } else if (style === 'led_bar') {
     // a single glowing LED strip
     out += plate(48, 14) + '<rect x="' + (cx - 18) + '" y="' + (cy - 2.5) + '" width="36" height="5" rx="2.5" fill="' + (led || '#5fe1ff') + '"/>' +
