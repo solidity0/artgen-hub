@@ -1623,93 +1623,108 @@ function ambientBg(x, y, w, h, uid, seed, index) {
 
     /* mouth */
     const FS = 1.3; // face-feature scale (mouth + nose)
-    const mlines = []; let ms = '';
+    // Every mouth is an upper jaw (lips, upper teeth: never moves) and a lower jaw (chin, lower teeth, tongue) that
+    // drops open when animated. mawMs: dark fills behind everything; ms/mlines: upper jaw; lowMs/lowLines: lower jaw.
+    const mlines = [], lowLines = []; let ms = '', lowMs = '', mawMs = '', lowMaw = '';
+    let mBot = 4, mHalf = 9; // closed mouth depth and half-width: sizes the opening when the jaw drops
     const my = ny + 12;
     const tooth = '#f2eee4', gum = '#9a3a48', maw = '#1f0b0d', tongueC = '#e2707e';
     const lips = (dy) => { for (const sd of [-1, 1]) mlines.push([[nx, my], [nx + sd * 5, my + 3.5 + dy * 0.3], [nx + sd * 11, my + 3 + dy * 0.7], [nx + sd * 16, my - 1 + dy]]); };
     const philtrum = () => mlines.push([[nx, ny + 7], [nx, my]]);
-    const chin = (y) => mlines.push([[nx - 7, y], [nx, y + 2], [nx + 7, y]]);
-    const canine = (x, y0, len, up) => { const d = up ? -1 : 1, lean = x < nx ? 0.8 : -0.8;
-      return `<path d="M${f(x - 2.6)},${f(y0)}Q${f(x - 2)},${f(y0 + d * len * 0.7)} ${f(x + lean)},${f(y0 + d * len)}Q${f(x + 1.8)},${f(y0 + d * len * 0.5)} ${f(x + 2.6)},${f(y0)}Z" fill="${tooth}" stroke="${featInk}" stroke-width="1" stroke-linejoin="round"/>`; };
-    const incisors = (y0, n, half, h, up) => { let o = ''; for (let i = 0; i < n; i++) { const x = nx - half + (i + 0.5) * (2 * half / n); o += `<rect x="${f(x - half / n + 0.4)}" y="${f(up ? y0 - h : y0)}" width="${f(2 * half / n - 0.8)}" height="${f(h)}" rx="0.8" fill="${tooth}"/>`; } return o; };
+    const chin = (y) => lowLines.push([[nx - 7, y], [nx, y + 2], [nx + 7, y]]);
+    // a dog canine: a slim cone that curves in toward the middle of the mouth at its tip
+    const canine = (x, y0, len, up, w) => { w = w || 2.1; const d = up ? -1 : 1, lean = x < nx ? 1 : -1;
+      return `<path d="M${f(x - w)},${f(y0)}Q${f(x - w * 0.8 + lean * 0.4)},${f(y0 + d * len * 0.65)} ${f(x + lean * 1.1)},${f(y0 + d * len)}Q${f(x + w * 0.7 + lean * 0.4)},${f(y0 + d * len * 0.55)} ${f(x + w)},${f(y0)}Z" fill="${tooth}" stroke="${featInk}" stroke-width="0.9" stroke-linejoin="round"/>`; };
+    const incisors = (y0, n, half, h, up) => { let o = ''; for (let i = 0; i < n; i++) { const x = nx - half + (i + 0.5) * (2 * half / n); o += `<rect x="${f(x - half / n + 0.4)}" y="${f(up ? y0 - h : y0)}" width="${f(2 * half / n - 0.8)}" height="${f(h)}" rx="0.9" fill="${tooth}"/>`; } return o; };
     switch (t.mouth) {
       case 'fangs':
-        philtrum(); lips(0); chin(my + 9);
+        philtrum(); lips(0); chin(my + 9); mBot = 3; mHalf = 10;
         ms += canine(nx - 7, my + 2.6, 8) + canine(nx + 7, my + 2.6, 8);
         break;
       case 'drool': {
-        philtrum(); lips(0); chin(my + 9);
+        philtrum(); lips(0); chin(my + 9); mBot = 3; mHalf = 10;
         ms += canine(nx - 7, my + 2.6, 8) + canine(nx + 7, my + 2.6, 8);
         const dx = nx + 14, len = 14 + rng() * 10;
         ms += `<path d="M${f(dx - 1.6)},${f(my + 1)}L${f(dx - 1)},${f(my + len)}Q${f(dx)},${f(my + len + 5)} ${f(dx + 1)},${f(my + len)}L${f(dx + 1.6)},${f(my + 1)}Z" fill="#dfe6ea" opacity=".75"/>`;
         break;
       }
       case 'snarl': {
-        // lips pulled up off the teeth: gums, a full set of incisors, big canines top and bottom, folds on the lip
-        philtrum();
-        const arch = [[nx - 16, my + 1], [nx - 9, my - 4], [nx, my - 2.5], [nx + 9, my - 4], [nx + 16, my + 1]];
-        ms += `<path d="M${f(nx - 15)},${f(my + 1)}Q${f(nx - 9)},${f(my - 4)} ${f(nx)},${f(my - 2.5)}Q${f(nx + 9)},${f(my - 4)} ${f(nx + 15)},${f(my + 1)}L${f(nx + 12)},${f(my + 10)}Q${f(nx)},${f(my + 12)} ${f(nx - 12)},${f(my + 10)}Z" fill="${maw}"/>`;
-        ms += `<path d="M${f(nx - 14)},${f(my + 1)}Q${f(nx - 9)},${f(my - 3)} ${f(nx)},${f(my - 1.6)}Q${f(nx + 9)},${f(my - 3)} ${f(nx + 14)},${f(my + 1)}Q${f(nx)},${f(my + 2.2)} ${f(nx - 14)},${f(my + 1)}Z" fill="${gum}"/>`;
-        ms += incisors(my + 1, 6, 6, 3) + incisors(my + 9.6, 4, 4.5, 2.4, true);
-        ms += canine(nx - 9.5, my + 0.6, 8) + canine(nx + 9.5, my + 0.6, 8) + canine(nx - 7, my + 10, 5.5, true) + canine(nx + 7, my + 10, 5.5, true);
-        mlines.push(arch);
-        mlines.push([[nx - 12, my + 10], [nx, my + 12], [nx + 12, my + 10]]);
-        for (const sd of [-1, 1]) mlines.push([[nx + sd * 4, my - 8], [nx + sd * 8, my - 9], [nx + sd * 11, my - 7]]);
+        // a dog's snarl: the upper lip wrinkles up off pink gums, the mouth corners pull far back, small front teeth
+        // and long curved canines; the lower canines stand in front of the uppers
+        mlines.push([[nx, ny + 7], [nx, my - 3]]); mBot = 11; mHalf = 15;
+        mawMs += `<path d="M${f(nx - 16)},${f(my + 2)}Q${f(nx - 10)},${f(my - 4)} ${f(nx)},${f(my - 2.5)}Q${f(nx + 10)},${f(my - 4)} ${f(nx + 16)},${f(my + 2)}L${f(nx + 14)},${f(my + 6)}L${f(nx - 14)},${f(my + 6)}Z" fill="${maw}"/>`;
+        lowMaw += `<path d="M${f(nx - 14)},${f(my + 5)}L${f(nx + 14)},${f(my + 5)}Q${f(nx + 11)},${f(my + 11)} ${f(nx)},${f(my + 11.5)}Q${f(nx - 11)},${f(my + 11)} ${f(nx - 14)},${f(my + 5)}Z" fill="${maw}"/>`;
+        ms += `<path d="M${f(nx - 15)},${f(my + 1.5)}Q${f(nx - 10)},${f(my - 3)} ${f(nx)},${f(my - 1.6)}Q${f(nx + 10)},${f(my - 3)} ${f(nx + 15)},${f(my + 1.5)}Q${f(nx)},${f(my + 0.6)} ${f(nx - 15)},${f(my + 1.5)}Z" fill="${gum}"/>`;
+        ms += incisors(my + 0.4, 6, 5.5, 2.6) + canine(nx - 10, my + 0.6, 7.5) + canine(nx + 10, my + 0.6, 7.5);
+        lowMs += `<path d="M${f(nx - 9)},${f(my + 9.6)}Q${f(nx)},${f(my + 8.6)} ${f(nx + 9)},${f(my + 9.6)}L${f(nx + 8)},${f(my + 11)}Q${f(nx)},${f(my + 11.6)} ${f(nx - 8)},${f(my + 11)}Z" fill="${gum}"/>`;
+        lowMs += incisors(my + 9.6, 4, 4, 2.2, true) + canine(nx - 7, my + 10, 5.2, true, 1.8) + canine(nx + 7, my + 10, 5.2, true, 1.8);
+        mlines.push([[nx - 17, my + 2], [nx - 10, my - 4], [nx, my - 2.5], [nx + 10, my - 4], [nx + 17, my + 2]]);
+        for (const sd of [-1, 1]) {
+          mlines.push([[nx + sd * 17, my + 2], [nx + sd * 21, my + 6], [nx + sd * 20, my + 9]]);
+          mlines.push([[nx + sd * 4, my - 8], [nx + sd * 8, my - 9], [nx + sd * 11, my - 7]]);
+        }
+        lowLines.push([[nx - 15, my + 5.5], [nx - 10, my + 11], [nx, my + 12.2], [nx + 10, my + 11], [nx + 15, my + 5.5]]);
+        chin(my + 14.5);
         break;
       }
       case 'frown':
-        philtrum(); lips(6); chin(my + 11);
+        philtrum(); lips(6); chin(my + 11); mBot = 5;
         break;
       case 'open': {
         // howl: jaw dropped, dark mouth with the tongue lying in it, canines top and bottom
-        philtrum(); lips(-1);
-        ms += `<ellipse cx="${f(nx)}" cy="${f(my + 7)}" rx="9" ry="7" fill="${maw}" stroke="${featInk}" stroke-width="1.3"/>`;
-        ms += `<ellipse cx="${f(nx)}" cy="${f(my + 11)}" rx="6" ry="2.8" fill="${tongueC}"/>`;
-        ms += canine(nx - 5.5, my + 1.4, 4.5) + canine(nx + 5.5, my + 1.4, 4.5) + canine(nx - 5, my + 13, 3.6, true) + canine(nx + 5, my + 13, 3.6, true);
+        philtrum(); lips(-1); mBot = 14; mHalf = 9;
+        mawMs += `<ellipse cx="${f(nx)}" cy="${f(my + 7)}" rx="9" ry="7" fill="${maw}" stroke="${featInk}" stroke-width="1.3"/>`;
+        ms += canine(nx - 5.5, my + 1.4, 4.5) + canine(nx + 5.5, my + 1.4, 4.5);
+        lowMs += `<ellipse cx="${f(nx)}" cy="${f(my + 11)}" rx="6" ry="2.8" fill="${tongueC}"/>`;
+        lowMs += canine(nx - 5, my + 13, 3.6, true) + canine(nx + 5, my + 13, 3.6, true);
         break;
       }
       case 'stitched': {
-        philtrum(); lips(1); chin(my + 9);
+        philtrum(); lips(1); chin(my + 9); mBot = 3;
         for (let i = -2; i <= 2; i++) { const x = nx + i * 6, yy = my + 2.5 + Math.abs(i) * 0.6; mlines.push([[x - 1.5, yy - 4], [x + 1.5, yy + 4]]); }
         break;
       }
       case 'teeth': {
-        // grimace: lips drawn back, a clenched row of teeth with the gum line above
-        philtrum();
-        ms += `<path d="M${f(nx - 14)},${f(my)}Q${f(nx)},${f(my - 2)} ${f(nx + 14)},${f(my)}L${f(nx + 13)},${f(my + 8)}Q${f(nx)},${f(my + 10)} ${f(nx - 13)},${f(my + 8)}Z" fill="${tooth}" stroke="${featInk}" stroke-width="1.4"/>`;
+        // grimace: lips drawn back off a clenched bite, upper teeth over lower, gum line above
+        mlines.push([[nx, ny + 7], [nx, my - 1.2]]); mBot = 9; mHalf = 14;
+        ms += `<path d="M${f(nx - 14)},${f(my)}Q${f(nx)},${f(my - 2)} ${f(nx + 14)},${f(my)}L${f(nx + 13.6)},${f(my + 4.4)}L${f(nx - 13.6)},${f(my + 4.4)}Z" fill="${tooth}" stroke="${featInk}" stroke-width="1.3" stroke-linejoin="round"/>`;
         ms += `<path d="M${f(nx - 13)},${f(my + 0.5)}Q${f(nx)},${f(my - 1.2)} ${f(nx + 13)},${f(my + 0.5)}" fill="none" stroke="${gum}" stroke-width="1.6"/>`;
-        for (let i = -3; i <= 3; i++) mlines.push([[nx + i * 3.8, my + 0.5], [nx + i * 3.8, my + 8.5]]);
-        mlines.push([[nx - 13, my + 4.4], [nx + 13, my + 4.4]]);
+        lowMs += `<path d="M${f(nx - 13.6)},${f(my + 4.4)}L${f(nx + 13.6)},${f(my + 4.4)}L${f(nx + 13)},${f(my + 8)}Q${f(nx)},${f(my + 10)} ${f(nx - 13)},${f(my + 8)}Z" fill="${tooth}" stroke="${featInk}" stroke-width="1.3" stroke-linejoin="round"/>`;
+        let du = '', dl = '';
+        for (let i = -3; i <= 3; i++) { du += `M${f(nx + i * 3.8)},${f(my + 0.4)}L${f(nx + i * 3.8)},${f(my + 4.4)}`; dl += `M${f(nx + i * 3.8)},${f(my + 4.4)}L${f(nx + i * 3.8 * 0.96)},${f(my + 8.6)}`; }
+        ms += `<path d="${du}" stroke="#8a8378" stroke-width="0.9"/>`; lowMs += `<path d="${dl}" stroke="#8a8378" stroke-width="0.9"/>`;
         break;
       }
       case 'jaws': {
-        // bear-trap jaws: a dark maw with a row of jagged teeth hanging from the top and a row rising from the bottom
-        philtrum();
+        // bear-trap jaws: jagged teeth hanging from the top, a row rising from the bottom jaw
+        mlines.push([[nx, ny + 7], [nx, my - 1.8]]); mBot = 12; mHalf = 15;
         const L = nx - 15, R = nx + 15, topY = (x) => { const u = (x - L) / (R - L); return my - 6 * u * (1 - u); };
-        ms += `<path d="M${f(L)},${f(my)}Q${f(nx)},${f(my - 3)} ${f(R)},${f(my)}L${f(R - 3)},${f(my + 11)}Q${f(nx)},${f(my + 13)} ${f(L + 3)},${f(my + 11)}Z" fill="${maw}"/>`;
+        mawMs += `<path d="M${f(L)},${f(my)}Q${f(nx)},${f(my - 3)} ${f(R)},${f(my)}L${f(R - 1.6)},${f(my + 6)}L${f(L + 1.6)},${f(my + 6)}Z" fill="${maw}"/>`;
+        lowMaw += `<path d="M${f(L + 1.4)},${f(my + 5)}L${f(R - 1.4)},${f(my + 5)}L${f(R - 3)},${f(my + 11)}Q${f(nx)},${f(my + 13)} ${f(L + 3)},${f(my + 11)}Z" fill="${maw}"/>`;
         let up = `M${f(L + 0.8)},${f(topY(L + 0.8))}`; const nU = 6, wU = (R - L - 1.6) / nU;
         for (let i = 0; i < nU; i++) { const x0 = L + 0.8 + i * wU; up += `L${f(x0 + wU / 2)},${f(my + 6)}L${f(x0 + wU)},${f(topY(x0 + wU))}`; }
         ms += `<path d="${up}Z" fill="${tooth}" stroke-linejoin="round"/>`;
-        const bot = (x) => { const u = (x - L - 3) / (R - L - 6); return my + 11 + 2 * 4 * u * (1 - u) * 0.5; };
+        ms += `<path d="M${f(L + 1.6)},${f(my + 6)}L${f(L)},${f(my)}Q${f(nx)},${f(my - 3)} ${f(R)},${f(my)}L${f(R - 1.6)},${f(my + 6)}" fill="none" stroke="${featInk}" stroke-width="1.5" stroke-linejoin="round"/>`;
+        const bot = (x) => { const u = (x - L - 3) / (R - L - 6); return my + 11 + 4 * u * (1 - u); };
         let dn = `M${f(L + 3.6)},${f(bot(L + 3.6))}`; const nD = 5, wD = (R - L - 7.2) / nD;
         for (let i = 0; i < nD; i++) { const x0 = L + 3.6 + i * wD; dn += `L${f(x0 + wD / 2)},${f(my + 5)}L${f(x0 + wD)},${f(bot(x0 + wD))}`; }
-        ms += `<path d="${dn}Z" fill="${tooth}" stroke-linejoin="round"/>`;
-        ms += `<path d="M${f(L)},${f(my)}Q${f(nx)},${f(my - 3)} ${f(R)},${f(my)}L${f(R - 3)},${f(my + 11)}Q${f(nx)},${f(my + 13)} ${f(L + 3)},${f(my + 11)}Z" fill="none" stroke="${featInk}" stroke-width="1.5" stroke-linejoin="round"/>`;
+        lowMs += `<path d="${dn}Z" fill="${tooth}" stroke-linejoin="round"/>`;
+        lowMs += `<path d="M${f(L + 1.6)},${f(my + 6)}L${f(L + 3)},${f(my + 11)}Q${f(nx)},${f(my + 13)} ${f(R - 3)},${f(my + 11)}L${f(R - 1.6)},${f(my + 6)}" fill="none" stroke="${featInk}" stroke-width="1.5" stroke-linejoin="round"/>`;
         for (const sd of [-1, 1]) mlines.push([[nx + sd * 15, my], [nx + sd * 18, my + 3], [nx + sd * 17, my + 7]]);
         chin(my + 15);
         break;
       }
       case 'smile':
         // happy dog: the lip corners curl up, a hint of open mouth under the nose
-        philtrum(); lips(-5); chin(my + 8);
-        ms += `<path d="M${f(nx - 7)},${f(my + 2.6)}Q${f(nx)},${f(my + 7)} ${f(nx + 7)},${f(my + 2.6)}Z" fill="${maw}"/>`;
+        philtrum(); lips(-5); chin(my + 8); mBot = 6; mHalf = 8;
+        mawMs += `<path d="M${f(nx - 7)},${f(my + 2.6)}Q${f(nx)},${f(my + 7)} ${f(nx + 7)},${f(my + 2.6)}Z" fill="${maw}"/>`;
         break;
       case 'tongue': {
         // panting: mouth open under the lips, a long pink tongue hanging out with its centre groove
-        philtrum(); lips(-3);
-        ms += `<path d="M${f(nx - 14)},${f(my)}Q${f(nx)},${f(my + 14)} ${f(nx + 14)},${f(my)}Q${f(nx)},${f(my + 4)} ${f(nx - 14)},${f(my)}Z" fill="${maw}"/>`;
-        ms += `<path d="M${f(nx - 6.5)},${f(my + 3)}L${f(nx - 6.5)},${f(my + 15)}Q${f(nx)},${f(my + 22)} ${f(nx + 6.5)},${f(my + 15)}L${f(nx + 6.5)},${f(my + 3)}Z" fill="${tongueC}" stroke="${featInk}" stroke-width="1.1" stroke-linejoin="round"/>`;
-        ms += `<path d="M${f(nx)},${f(my + 5)}L${f(nx)},${f(my + 14)}" stroke="#b84a5a" stroke-width="1" stroke-linecap="round"/>`;
+        philtrum(); lips(-3); mBot = 8; mHalf = 13;
+        mawMs += `<path d="M${f(nx - 14)},${f(my)}Q${f(nx)},${f(my + 14)} ${f(nx + 14)},${f(my)}Q${f(nx)},${f(my + 4)} ${f(nx - 14)},${f(my)}Z" fill="${maw}"/>`;
+        lowMs += `<path d="M${f(nx - 6.5)},${f(my + 3)}L${f(nx - 6.5)},${f(my + 15)}Q${f(nx)},${f(my + 22)} ${f(nx + 6.5)},${f(my + 15)}L${f(nx + 6.5)},${f(my + 3)}Z" fill="${tongueC}" stroke="${featInk}" stroke-width="1.1" stroke-linejoin="round"/>`;
+        lowMs += `<path d="M${f(nx)},${f(my + 5)}L${f(nx)},${f(my + 14)}" stroke="#b84a5a" stroke-width="1" stroke-linecap="round"/>`;
         break;
       }
     }
@@ -1739,34 +1754,35 @@ function ambientBg(x, y, w, h, uid, seed, index) {
         break;
     }
     // mouth + nose drawn in a scaled group so they read at thumbnail size
-    const mD = mlines.map(p => wob(rng, p, false, 0.6, 4)).join('');
+    const mD = mlines.map(p => wob(rng, p, false, 0.6, 4)).join(''), lD = lowLines.map(p => wob(rng, p, false, 0.6, 4)).join('');
+    const mStroke = (d) => (halo && d ? `<path d="${d}" fill="none" stroke="${headFill}" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>` : '')
+      + (d ? `<path d="${d}" fill="none" stroke="${featInk}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>` : '');
     s += `<g transform="translate(${f(nx)},${f(ny)}) scale(${FS}) translate(${f(-nx)},${f(-ny)})">`;
-    // animate: the mouth opens and closes from under the nose. Cute pups pant or yawn softly; feral pups snap,
-    // chomp or growl. A dark opening grows under the lip so closed-lip mouths open too.
-    const mouthMotion = (inner) => {
-      if (!animate) return inner;
+    // animate: the lower jaw drops and closes like a real dog's: the upper lip and teeth stay put, the chin, lower
+    // teeth and tongue move down and the dark mouth opens between them. Cute pups pant or yawn softly; feral pups
+    // snap, chomp or growl. Each pup gets its own style and timing.
+    let jawCav = '', jawAnim = '';
+    if (animate) {
       const ar = mulberry32(hashSeed(String(uid), 'mouth-anim'));
       const kinds = t.vibe === 'cute' ? ['pant', 'pant', 'calm'] : ['snap', 'chomp', 'growl', 'calm'];
       const kind = kinds[Math.floor(ar() * kinds.length)];
       const M = {
-        pant:  { v: [0, 1, 0], k: [0, 0.5, 1], dur: 0.8 + ar() * 0.4, amp: 0.5, spline: true },
-        calm:  { v: [0, 0, 1, 1, 0, 0], k: [0, 0.45, 0.55, 0.7, 0.8, 1], dur: 4.5 + ar() * 2, amp: 0.65, spline: true },
-        snap:  { v: [0, 0, 1, 1, -0.12, 0, 0], k: [0, 0.5, 0.62, 0.76, 0.79, 0.84, 1], dur: 3 + ar() * 1.5, amp: 1 },
+        pant:  { v: [0, 1, 0], k: [0, 0.5, 1], dur: 0.8 + ar() * 0.4, amp: 0.45, spline: true },
+        calm:  { v: [0, 0, 1, 1, 0, 0], k: [0, 0.45, 0.55, 0.7, 0.8, 1], dur: 4.5 + ar() * 2, amp: 0.6, spline: true },
+        snap:  { v: [0, 0, 1, 1, 0, 0], k: [0, 0.5, 0.62, 0.76, 0.8, 1], dur: 3 + ar() * 1.5, amp: 1 },
         chomp: { v: [0, 0.9, 0, 1, 0, 0], k: [0, 0.08, 0.15, 0.24, 0.31, 1], dur: 2.4 + ar() * 1.2, amp: 0.9 },
-        growl: { v: [0, 0, 0.35, 0.2, 0.4, 0.15, 0.38, 0.2, 0, 0], k: [0, 0.3, 0.36, 0.42, 0.48, 0.54, 0.6, 0.66, 0.72, 1], dur: 2.6 + ar() * 1.2, amp: 1 }
+        growl: { v: [0, 0, 0.3, 0.15, 0.35, 0.12, 0.32, 0.15, 0, 0], k: [0, 0.3, 0.36, 0.42, 0.48, 0.54, 0.6, 0.66, 0.72, 1], dur: 2.6 + ar() * 1.2, amp: 1 }
       }[kind];
       const at = f(ar() * M.dur), dur = f(M.dur), kt = M.k.join(';');
       const spl = M.spline ? ` calcMode="spline" keySplines="${M.k.slice(1).map(() => '0.45 0 0.55 1').join(';')}"` : '';
-      const anim = (attr, vals) => `<animate attributeName="${attr}" values="${vals}" keyTimes="${kt}" dur="${dur}s" begin="-${at}s" repeatCount="indefinite"${spl}/>`;
-      const sy = M.v.map(v => `1 ${f(1 + v * M.amp * 0.5)}`).join(';');
-      const ry = M.v.map(v => f(Math.max(0, v) * M.amp * 6)).join(';');
-      const cav = `<ellipse cx="${f(nx)}" cy="${f(my + 3)}" rx="${f(8 + M.amp * 2)}" ry="0" fill="${maw}">${anim('ry', ry)}</ellipse>`;
-      return `<g transform="translate(${f(nx)} ${f(my - 1)})"><g><animateTransform attributeName="transform" type="scale" values="${sy}" keyTimes="${kt}" dur="${dur}s" begin="-${at}s" repeatCount="indefinite"${spl}/><g transform="translate(${f(-nx)} ${f(-(my - 1))})">${cav}${inner}</g></g></g>`;
-    };
-    let mOut = '';
-    if (halo && mD) mOut += `<path d="${mD}" fill="none" stroke="${headFill}" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>`;
-    if (mD) mOut += `<path d="${mD}" fill="none" stroke="${featInk}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>`;
-    s += mouthMotion(mOut + ms) + ns + `</g>`;
+      const timing = `keyTimes="${kt}" dur="${dur}s" begin="-${at}s" repeatCount="indefinite"${spl}`;
+      const drop = (v) => v * M.amp * 8;
+      const ry = M.v.map(v => f((v * M.amp * (mBot - 1) + drop(v)) / 2)).join(';');
+      const cy = M.v.map(v => f(my + 1 + (v * M.amp * (mBot - 1) + drop(v)) / 2)).join(';');
+      jawCav = `<ellipse cx="${f(nx)}" cy="${f(my + 1)}" rx="${f(mHalf * 0.85)}" ry="0" fill="${maw}"><animate attributeName="ry" values="${ry}" ${timing}/><animate attributeName="cy" values="${cy}" ${timing}/></ellipse>`;
+      jawAnim = `<animateTransform attributeName="transform" type="translate" values="${M.v.map(v => '0 ' + f(drop(v))).join(';')}" ${timing}/>`;
+    }
+    s += jawCav + mawMs + `<g>${jawAnim}${lowMaw}${lowMs}${mStroke(lD)}</g>` + ms + mStroke(mD) + ns + `</g>`;
     {
       const wr = mulberry32(hashSeed(String(uid), 'dog-lips'));
       let lips = '', wh = '';
