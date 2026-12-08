@@ -374,7 +374,9 @@ const _artCache = new Map(), ART_CACHE_LIMIT = 500;
 function lazyPiece(base, rngIndex, seed, opts) {
   const art = () => {
     let a = _artCache.get(base);
-    if (!a) {
+    // built while animate was off (no live parts) but animate is on now: rebuild, so the gallery never falls
+    // back to the heavy full animated SVG
+    if (!a || (currentAnimate && !a.liveParts)) {
       const full = generateOne(rngIndex, seed, Object.assign({}, opts, { render: true }));
       a = ART_FIELDS.reduce((o, k) => (o[k] = full[k], o), {});
       _artCache.set(base, a);
