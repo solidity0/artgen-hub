@@ -361,7 +361,7 @@ main { padding:24px; max-width:1280px; margin:0 auto; }
       { id: 'spiral',    name: 'Spiral',    rarity: 'uncommon', weight: 10 },
       { id: 'x_mark',    name: 'X mark',    rarity: 'uncommon', weight: 10 },
       { id: 'starburst', name: 'Starburst', rarity: 'uncommon', weight: 8 },
-      { id: 'visor',     name: 'Visor',     rarity: 'rare',     weight: 6 },
+      { id: 'visor',     name: 'Visor',     rarity: 'rare',     weight: 6, retired: true }, // removed: kept only so every seed rolls the same
       { id: 'puppy',     name: 'Puppy',     rarity: 'common',   weight: 60, cute: true }
     ],
     brows: [
@@ -521,7 +521,7 @@ main { padding:24px; max-width:1280px; margin:0 auto; }
   const isDarkBg = (id) => luma(findTrait('background', id).hex) < 110;
 
   /* ---------------------------------------------- CONSTRAINT REPAIR */
-  // visor already covers the eyes, so brows under it are pointless: reroll them to none-ish values
+  // (the retired visor once covered the eyes; its brow rule stays so those pups keep their brows)
   // locks: { cat: id } or { cat: [id, id, ...] } (multi-select → pick among the allowed set)
   const lockList = (locks, cat) => { const L = locks && locks[cat]; return Array.isArray(L) ? L : (L ? [L] : []); };
 
@@ -554,7 +554,7 @@ main { padding:24px; max-width:1280px; margin:0 auto; }
     const pickFn = (cat, exclude) => oneOfOne ? pickOneOfOne(rng, cat, exclude) : pickByRarity(rng, cat, tier, exclude);
     const picks = {};
     const rollCat = (cat) => {
-      const allowed = lockList(locks, cat).filter(id => findTrait(cat, id) && (oneOfOne || !isExclusive(cat, id)));
+      const allowed = lockList(locks, cat).filter(id => findTrait(cat, id) && !findTrait(cat, id).retired && (oneOfOne || !isExclusive(cat, id)));
       if (allowed.length === 1) picks[cat] = allowed[0];
       else if (allowed.length > 1) {
         const pool = allowed.map(id => findTrait(cat, id)).map(t => ({ t, weight: oneOfOne ? 1 : (t.weight || 1) }));
@@ -568,6 +568,12 @@ main { padding:24px; max-width:1280px; margin:0 auto; }
       if (mulberry32(hashSeed(seed, 'jaws'))() < jp) picks.mouth = 'jaws';
     }
     repair(rng, picks, locks, pickFn);
+    // the visor was retired: a pup that rolls it gets a real eye from its own stream, everything else stays put
+    if (picks.eyes === 'visor') {
+      const pool = (oneOfOne ? ONE_OF_ONE_PICKERS.eyes.map(id => findTrait('eyes', id)) : TRAITS.eyes)
+        .filter(e => e && !e.retired && !e.cute).map(e => ({ t: e, weight: oneOfOne ? 1 : e.weight }));
+      picks.eyes = weightedPick(mulberry32(hashSeed(seed, 'visor')), pool).t.id;
+    }
     // a locked cute-only value (puppy eyes, a smile...) makes the pup cute unless the vibe itself is locked
     const vibeLocked = lockList(locks, 'vibe').length > 0;
     for (const cat of LATE_CATEGORIES) rollCat(cat);
@@ -635,7 +641,7 @@ main { padding:24px; max-width:1280px; margin:0 auto; }
         let pool = [];
         for (const tr of TIER_FALLBACK[opts.tier]) { pool = TRAITS[cat].filter(t => t.rarity === tr); if (pool.length) break; }
         n = pool.length;
-      } else n = TRAITS[cat].filter(t => !t.cute).length;
+      } else n = TRAITS[cat].filter(t => !t.cute && !t.retired).length;
       space *= n;
       if (space > 1e12) return Infinity;
     }
@@ -1471,12 +1477,7 @@ function ambientBg(x, y, w, h, uid, seed, index) {
     const blinkDur = (3.2 + er() * 2.6).toFixed(2), blinkAt = (er() * 3).toFixed(2), lookDur = (4 + er() * 3).toFixed(2);
     const blink = (inner, x, y) => animate ? `<g transform="translate(${f(x)} ${f(y)})"><g><animateTransform attributeName="transform" type="scale" values="1 1;1 1;1 0.08;1 1;1 1" keyTimes="0;0.9;0.94;0.98;1" dur="${blinkDur}s" begin="-${blinkAt}s" repeatCount="indefinite"/><g transform="translate(${f(-x)} ${f(-y)})">${inner}</g></g></g>` : inner;
     const look = (inner) => animate ? `<g><animateTransform attributeName="transform" type="translate" values="0 0;0 0;2.6 0;2.6 0;-2.6 0.6;-2.6 0.6;0 0" keyTimes="0;0.2;0.28;0.48;0.56;0.8;1" dur="${lookDur}s" repeatCount="indefinite"/>${inner}</g>` : inner;
-    if (t.eyes === 'visor') {
-      const x0 = eyes[0].x - 20, x1 = eyes[1].x + 20, y = (eyes[0].y + eyes[1].y) / 2;
-      s += glow(eyes[0].x, y, 16) + glow(eyes[1].x, y, 16);
-      s += sketch(rng, [[x0, y - 8], [x1, y - 9], [x1, y + 7], [x0, y + 8]], true, featInk, { fill: featInk, ghost: false });
-      for (const e of eyes) s += look(`<rect x="${f(e.x - 8)}" y="${f(y - 2)}" width="16" height="3.4" fill="${eyeHex || headFill}"/>`);
-    } else {
+    {
       for (const e of eyes) {
         const { x, y, r } = e;
         if (halo) s += `<circle cx="${f(x)}" cy="${f(y)}" r="${f(r + 7)}" fill="${headFill}"/>`;
@@ -1740,9 +1741,32 @@ function ambientBg(x, y, w, h, uid, seed, index) {
     // mouth + nose drawn in a scaled group so they read at thumbnail size
     const mD = mlines.map(p => wob(rng, p, false, 0.6, 4)).join('');
     s += `<g transform="translate(${f(nx)},${f(ny)}) scale(${FS}) translate(${f(-nx)},${f(-ny)})">`;
-    if (halo && mD) s += `<path d="${mD}" fill="none" stroke="${headFill}" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>`;
-    if (mD) s += `<path d="${mD}" fill="none" stroke="${featInk}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>`;
-    s += ms + ns + `</g>`;
+    // animate: the mouth opens and closes from under the nose. Cute pups pant or yawn softly; feral pups snap,
+    // chomp or growl. A dark opening grows under the lip so closed-lip mouths open too.
+    const mouthMotion = (inner) => {
+      if (!animate) return inner;
+      const ar = mulberry32(hashSeed(String(uid), 'mouth-anim'));
+      const kinds = t.vibe === 'cute' ? ['pant', 'pant', 'calm'] : ['snap', 'chomp', 'growl', 'calm'];
+      const kind = kinds[Math.floor(ar() * kinds.length)];
+      const M = {
+        pant:  { v: [0, 1, 0], k: [0, 0.5, 1], dur: 0.8 + ar() * 0.4, amp: 0.5, spline: true },
+        calm:  { v: [0, 0, 1, 1, 0, 0], k: [0, 0.45, 0.55, 0.7, 0.8, 1], dur: 4.5 + ar() * 2, amp: 0.65, spline: true },
+        snap:  { v: [0, 0, 1, 1, -0.12, 0, 0], k: [0, 0.5, 0.62, 0.76, 0.79, 0.84, 1], dur: 3 + ar() * 1.5, amp: 1 },
+        chomp: { v: [0, 0.9, 0, 1, 0, 0], k: [0, 0.08, 0.15, 0.24, 0.31, 1], dur: 2.4 + ar() * 1.2, amp: 0.9 },
+        growl: { v: [0, 0, 0.35, 0.2, 0.4, 0.15, 0.38, 0.2, 0, 0], k: [0, 0.3, 0.36, 0.42, 0.48, 0.54, 0.6, 0.66, 0.72, 1], dur: 2.6 + ar() * 1.2, amp: 1 }
+      }[kind];
+      const at = f(ar() * M.dur), dur = f(M.dur), kt = M.k.join(';');
+      const spl = M.spline ? ` calcMode="spline" keySplines="${M.k.slice(1).map(() => '0.45 0 0.55 1').join(';')}"` : '';
+      const anim = (attr, vals) => `<animate attributeName="${attr}" values="${vals}" keyTimes="${kt}" dur="${dur}s" begin="-${at}s" repeatCount="indefinite"${spl}/>`;
+      const sy = M.v.map(v => `1 ${f(1 + v * M.amp * 0.5)}`).join(';');
+      const ry = M.v.map(v => f(Math.max(0, v) * M.amp * 6)).join(';');
+      const cav = `<ellipse cx="${f(nx)}" cy="${f(my + 3)}" rx="${f(8 + M.amp * 2)}" ry="0" fill="${maw}">${anim('ry', ry)}</ellipse>`;
+      return `<g transform="translate(${f(nx)} ${f(my - 1)})"><g><animateTransform attributeName="transform" type="scale" values="${sy}" keyTimes="${kt}" dur="${dur}s" begin="-${at}s" repeatCount="indefinite"${spl}/><g transform="translate(${f(-nx)} ${f(-(my - 1))})">${cav}${inner}</g></g></g>`;
+    };
+    let mOut = '';
+    if (halo && mD) mOut += `<path d="${mD}" fill="none" stroke="${headFill}" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>`;
+    if (mD) mOut += `<path d="${mD}" fill="none" stroke="${featInk}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>`;
+    s += mouthMotion(mOut + ms) + ns + `</g>`;
     {
       const wr = mulberry32(hashSeed(String(uid), 'dog-lips'));
       let lips = '', wh = '';
@@ -1889,7 +1913,7 @@ function label(id){ return String(id).replace(/_/g,' '); }
 
 function buildControls(){
   document.getElementById('controls').innerHTML = G.CATEGORY_ORDER.map(key => {
-    const chips = GTRAITS[key].map(t => {
+    const chips = GTRAITS[key].filter(t => !t.retired).map(t => {
       const dot = t.hex ? `<span class="dot" style="background:${t.hex}"></span>` : '';
       const rdot = `<span class="dot" style="background:${rarityColor(t.rarity)}" title="${t.rarity}"></span>`;
       return `<button class="chip" data-key="${key}" data-id="${t.id}">${dot}${rdot}${label(t.id)}</button>`;
