@@ -391,9 +391,9 @@ main { padding:24px; max-width:1280px; margin:0 auto; }
       { id: 'brown',     name: 'Brown',      hex: '#6b4226', rarity: 'common',   weight: 16 },
       { id: 'tan',       name: 'Tan',        hex: '#b8895a', rarity: 'common',   weight: 12 },
       { id: 'chocolate', name: 'Chocolate',  hex: '#47291b', rarity: 'uncommon', weight: 10 },
-      { id: 'red',       name: 'Red',        hex: '#94431e', rarity: 'uncommon', weight: 8 },
+      { id: 'red',       name: 'Red',        hex: '#86381a', rarity: 'uncommon', weight: 8 },
       { id: 'cream',     name: 'Cream',      hex: '#e4d6b6', rarity: 'uncommon', weight: 8 },
-      { id: 'white',     name: 'White',      hex: '#eeebe4', rarity: 'uncommon', weight: 6 },
+      { id: 'white',     name: 'White',      hex: '#f1eee8', rarity: 'uncommon', weight: 12 },
       { id: 'blue_grey', name: 'Blue grey',  hex: '#6c757c', rarity: 'rare',     weight: 4 }
     ],
     collar: [
@@ -949,7 +949,6 @@ function ambientBg(x, y, w, h, uid, seed, index) {
         }
         svg += `<path d="${d}" fill="${neckFill}" stroke="${ink}" stroke-width="${f(LW * 0.9)}" stroke-linecap="round" stroke-linejoin="round"/>`;
       }
-      if (t.collar && t.collar !== 'none') svg += collarMarkup(mulberry32(hashSeed(piece.seed, 'dog-collar')), t.collar, P, w0, w1, y0, bot, ink);
       // chest fur: soft V strokes down the middle, in a tone blended with the coat
       const tone = mixHex(neckFill, classic ? (solidFace ? featInk : ink) : coatInk, 0.4);
       let cd = '';
@@ -958,6 +957,8 @@ function ambientBg(x, y, w, h, uid, seed, index) {
         cd += `M${f(x)},${f(y)}l${f(lean * len)},${f(len)}`;
       }
       svg += `<path d="${cd}" fill="none" stroke="${tone}" stroke-width="1.3" stroke-linecap="round" opacity=".9"/>`;
+      // collar goes over the chest fur
+      if (t.collar && t.collar !== 'none') svg += collarMarkup(mulberry32(hashSeed(piece.seed, 'dog-collar')), t.collar, P, w0, w1, y0, bot, ink);
     }
 
     /* ears */
@@ -1093,10 +1094,13 @@ function ambientBg(x, y, w, h, uid, seed, index) {
     return `<defs><filter id="mk${uid}" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="2.2"/></filter></defs><path d="${d}" fill="${hex}" filter="url(#mk${uid})" stroke="${hex}" stroke-width="6" stroke-linejoin="round"/>`;
   }
   function collarMarkup(r, style, P, w0, w1, y0, bot, ink) {
-    const y = HY + P.ry * 0.9 + 10, sag = 9, u = (y - y0) / (bot - y0), w = (w0 + (w1 - w0) * Math.pow(u, 0.8)) - 1;
+    const y = Math.max(HY + P.ry, HY + P.noseY + 50) + 8, sag = 10, u = (y - y0) / (bot - y0), w = (w0 + (w1 - w0) * Math.pow(u, 0.8)) + 2; // below the chin and the snout, edge to edge
     const at = (k) => { const x = HX - w + 2 * w * k; return [x, y + sag * (1 - Math.pow(2 * k - 1, 2))]; }; // k: 0..1 across the neck
     const band = (h) => { const top = [], btm = []; for (let i = 0; i <= 16; i++) { const [x, yy] = at(i / 16); top.push([x, yy - h / 2]); btm.push([x, yy + h / 2]); } return closedD(top.concat(btm.reverse())); };
     let s = '';
+    // the back of the collar showing above the front band at both sides, where it wraps round the neck
+    const back = (col, h) => { let d = ''; for (const sd of [-1, 1]) { const x0 = HX + sd * w, x1 = HX + sd * (w - 14); d += 'M' + f(x0) + ',' + f(y - h * 0.3) + 'Q' + f(HX + sd * (w - 6)) + ',' + f(y - h * 1.1) + ' ' + f(x1) + ',' + f(y - h * 0.9); } return '<path d="' + d + '" fill="none" stroke="' + col + '" stroke-width="' + f(h * 0.7) + '" stroke-linecap="round" opacity=".85"/>'; };
+    if (style === 'leather') s += back('#4a2210', 10); else if (style === 'spiked') s += back('#0d0d0e', 11); else if (style === 'chain') s += back('#7d8286', 6); else if (style === 'barbed') s += back('#5b5f62', 5);
     if (style === 'leather') {
       s += `<path d="${band(10)}" fill="#7a3a1c" stroke="#1a0f08" stroke-width="1.6" stroke-linejoin="round"/>`;
       let st = ''; for (let i = 0; i < 16; i++) { const [xa, ya] = at(i / 16 + 0.01), [xb, yb] = at(i / 16 + 0.04); st += `M${f(xa)},${f(ya - 2.5)}L${f(xb)},${f(yb - 2.5)}M${f(xa)},${f(ya + 2.5)}L${f(xb)},${f(yb + 2.5)}`; }
