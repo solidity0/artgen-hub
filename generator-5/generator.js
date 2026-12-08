@@ -1121,6 +1121,7 @@ function ambientBg(x, y, w, h, uid, seed, index) {
     const A = p(a), B = p(b); if (!A || !B) return b;
     return '#' + A.map((v, i) => Math.round(v + (B[i] - v) * k).toString(16).padStart(2, '0')).join('');
   }
+  let mouthClipN = 0;
   function featureMarkup(rng, t, P, ink, featInk, headFill, eyeHex, uid, animate) {
     // seeded SMIL motion (lightbox / export only): glow pulse + spinning spiral/starburst
     const arng = mulberry32(hashSeed(uid, 'anim'));
@@ -1367,7 +1368,7 @@ function ambientBg(x, y, w, h, uid, seed, index) {
     // Every mouth is an upper jaw (lips, upper teeth: never moves) and a lower jaw (chin, lower teeth, tongue) that
     // drops open when animated. mawMs: dark fills behind everything; ms/mlines: upper jaw; lowMs/lowLines: lower jaw.
     const mlines = [], lowLines = []; let ms = '', lowMs = '', mawMs = '', lowMaw = '';
-    let mBot = 4, mHalf = 9; // closed mouth depth and half-width: sizes the opening when the jaw drops
+    let mBot = 4, mHalf = 9, mReach = 0; // closed mouth depth and half-width: sizes the opening when the jaw drops
     const my = ny + 12;
     const tooth = '#f2eee4', gum = '#9a3a48', maw = '#1f0b0d', tongueC = '#e2707e';
     const lips = (dy) => { for (const sd of [-1, 1]) mlines.push([[nx, my], [nx + sd * 5, my + 3.5 + dy * 0.3], [nx + sd * 11, my + 3 + dy * 0.7], [nx + sd * 16, my - 1 + dy]]); };
@@ -1462,7 +1463,7 @@ function ambientBg(x, y, w, h, uid, seed, index) {
         break;
       case 'tongue': {
         // panting: mouth open under the lips, a long pink tongue hanging out with its centre groove
-        philtrum(); lips(-3); mBot = 8; mHalf = 13;
+        philtrum(); lips(-3); mBot = 8; mHalf = 13; mReach = 14; // the tongue hangs well below the lip
         mawMs += `<path d="M${f(nx - 14)},${f(my)}Q${f(nx)},${f(my + 14)} ${f(nx + 14)},${f(my)}Q${f(nx)},${f(my + 4)} ${f(nx - 14)},${f(my)}Z" fill="${maw}"/>`;
         lowMs += `<path d="M${f(nx - 6.5)},${f(my + 3)}L${f(nx - 6.5)},${f(my + 15)}Q${f(nx)},${f(my + 22)} ${f(nx + 6.5)},${f(my + 15)}L${f(nx + 6.5)},${f(my + 3)}Z" fill="${tongueC}" stroke="${featInk}" stroke-width="1.1" stroke-linejoin="round"/>`;
         lowMs += `<path d="M${f(nx)},${f(my + 5)}L${f(nx)},${f(my + 14)}" stroke="#b84a5a" stroke-width="1" stroke-linecap="round"/>`;
@@ -1502,17 +1503,17 @@ function ambientBg(x, y, w, h, uid, seed, index) {
     // animate: the lower jaw drops and closes like a real dog's: the upper lip and teeth stay put, the chin, lower
     // teeth and tongue move down and the dark mouth opens between them. Cute pups pant or yawn softly; feral pups
     // snap, chomp or growl. Each pup gets its own style and timing.
-    let jawCav = '', jawAnim = '';
+    let jawCav = '', jawAnim = '', shut = '', reveal = null;
     if (animate) {
       const ar = mulberry32(hashSeed(String(uid), 'mouth-anim'));
       const kinds = t.vibe === 'cute' ? ['pant', 'pant', 'calm'] : ['snap', 'chomp', 'growl', 'calm'];
       const kind = kinds[Math.floor(ar() * kinds.length)];
       const M = {
-        pant:  { v: [0, 1, 0], k: [0, 0.5, 1], dur: 0.8 + ar() * 0.4, amp: 0.45, spline: true },
+        pant:  { v: [0, 0, 1, 1, 0], k: [0, 0.2, 0.45, 0.75, 1], dur: 0.8 + ar() * 0.4, amp: 0.45, spline: true },
         calm:  { v: [0, 0, 1, 1, 0, 0], k: [0, 0.45, 0.55, 0.7, 0.8, 1], dur: 4.5 + ar() * 2, amp: 0.6, spline: true },
         snap:  { v: [0, 0, 1, 1, 0, 0], k: [0, 0.5, 0.62, 0.76, 0.8, 1], dur: 3 + ar() * 1.5, amp: 1 },
         chomp: { v: [0, 0.9, 0, 1, 0, 0], k: [0, 0.08, 0.15, 0.24, 0.31, 1], dur: 2.4 + ar() * 1.2, amp: 0.9 },
-        growl: { v: [0, 0, 0.3, 0.15, 0.35, 0.12, 0.32, 0.15, 0, 0], k: [0, 0.3, 0.36, 0.42, 0.48, 0.54, 0.6, 0.66, 0.72, 1], dur: 2.6 + ar() * 1.2, amp: 1 }
+        growl: { v: [0, 0, 0.55, 0.4, 0.6, 0.38, 0.58, 0.4, 0, 0], k: [0, 0.3, 0.36, 0.42, 0.48, 0.54, 0.6, 0.66, 0.72, 1], dur: 2.6 + ar() * 1.2, amp: 1 }
       }[kind];
       const at = f(ar() * M.dur), dur = f(M.dur), kt = M.k.join(';');
       const spl = M.spline ? ` calcMode="spline" keySplines="${M.k.slice(1).map(() => '0.45 0 0.55 1').join(';')}"` : '';
@@ -1522,8 +1523,23 @@ function ambientBg(x, y, w, h, uid, seed, index) {
       const cy = M.v.map(v => f(my + 1 + (v * M.amp * (mBot - 1) + drop(v)) / 2)).join(';');
       jawCav = `<ellipse cx="${f(nx)}" cy="${f(my + 1)}" rx="${f(mHalf * 0.85)}" ry="0" fill="${maw}"><animate attributeName="ry" values="${ry}" ${timing}/><animate attributeName="cy" values="${cy}" ${timing}/></ellipse>`;
       jawAnim = `<animateTransform attributeName="transform" type="translate" values="${M.v.map(v => '0 ' + f(drop(v))).join(';')}" ${timing}/>`;
+      // shut: a plain closed dog mouth (lip line, philtrum, chin) shown while the jaw is closed, so no teeth, fangs
+      // or tongue show. The real mouth is revealed by an opening that grows from the lip line as the jaw drops.
+      const cr = mulberry32(hashSeed(String(uid), 'mouth-closed'));
+      const cl = [[[nx, ny + 7], [nx, my]], [[nx - 7, my + 9], [nx, my + 11], [nx + 7, my + 9]]];
+      for (const sd of [-1, 1]) cl.push([[nx, my], [nx + sd * 5, my + 3.5], [nx + sd * 11, my + 3], [nx + sd * 16, my - 1]]);
+      const cD = cl.map(q => wob(cr, q, false, 0.6, 4)).join('');
+      const op = M.v.map(v => f(Math.max(0, 1 - v * 6))).join(';');
+      shut = `<g opacity="1"><animate attributeName="opacity" values="${op}" ${timing}/>${mStroke(cD)}</g>`;
+      const top = (v) => my + 1 - Math.max(0, v) * 12, bot = (v) => my + 1 + Math.max(0, v) * (mBot + 4 + mReach) + drop(Math.max(0, v)) * 1.1;
+      const id = 'mo' + uid + '_' + (++mouthClipN); // unique per render: a pup can be on screen twice (grid + lightbox)
+      reveal = `<clipPath id="${id}"><ellipse cx="${f(nx)}" cy="${f(my + 1)}" rx="${f(mHalf + 8)}" ry="0">`
+        + `<animate attributeName="cy" values="${M.v.map(v => f((top(v) + bot(v)) / 2)).join(';')}" ${timing}/>`
+        + `<animate attributeName="ry" values="${M.v.map(v => f((bot(v) - top(v)) / 2)).join(';')}" ${timing}/></ellipse></clipPath>`;
+      reveal = [reveal, `<g clip-path="url(#${id})">`, '</g>'];
     }
-    s += jawCav + mawMs + `<g>${jawAnim}${lowMaw}${lowMs}${mStroke(lD)}</g>` + ms + mStroke(mD) + ns + `</g>`;
+    const openMouth = jawCav + mawMs + `<g>${jawAnim}${lowMaw}${lowMs}${mStroke(lD)}</g>` + ms + mStroke(mD);
+    s += (reveal ? reveal[0] + shut + reveal[1] + openMouth + reveal[2] : openMouth) + ns + `</g>`;
     {
       const wr = mulberry32(hashSeed(String(uid), 'dog-lips'));
       let lips = '', wh = '';
