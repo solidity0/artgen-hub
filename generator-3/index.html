@@ -2955,11 +2955,11 @@ const ANIM_SRC = p => getDisplaySVG(p);
   function w64(v, o, x) { v.setUint32(o, x % 4294967296, true); v.setUint32(o + 4, Math.floor(x / 4294967296), true); }
 
   class HubZip {
-    constructor() { this.entries = []; this.parts = []; this.offset = 0; this.queue = Promise.resolve(); this.sink = null; this.when = dosTime(new Date()); this.names = new Set(); this.error = null; }
+    constructor() { this.prefix = ''; this.entries = []; this.parts = []; this.offset = 0; this.queue = Promise.resolve(); this.sink = null; this.when = dosTime(new Date()); this.names = new Set(); this.error = null; }
     folder(name) { const z = this, base = String(name).replace(/\/+$/, '') + '/';
       return { file: (n, d) => z.file(base + n, d), folder: (n) => z.folder(base + n) }; }
     file(name, data) {
-      name = String(name).replace(/^\/+/, '');
+      name = this.prefix + String(name).replace(/^\/+/, '');
       if (this.names.has(name)) return this; this.names.add(name);
       this.queue = this.queue.then(() => this._add(name, data)).catch(e => { this.error = this.error || e; });
       return this;
@@ -3037,7 +3037,10 @@ const ANIM_SRC = p => getDisplaySVG(p);
 .hub-dl .row { display:flex; gap:8px; justify-content:flex-end; flex-wrap:wrap; }
 .hub-dl button { font:inherit; padding:9px 14px; border:1px solid var(--border); background:transparent; color:var(--white); cursor:pointer; }
 .hub-dl button.go { background:var(--acid); color:#000; border-color:var(--acid); }
-.hub-dl .err { color:#ff5e5e; }`;
+.hub-dl .err { color:#ff5e5e; }
+.hub-dl .card.done { border-top-color:#3ddc84; }
+.hub-dl .card.done h3, .hub-dl .card.done .phase { color:#3ddc84; }
+.hub-dl .card.done .bar i { background:#3ddc84; }`;
   function el(html) { const d = document.createElement('div'); d.innerHTML = html.trim(); return d.firstChild; }
   let panel, info = null, state = null;
   function ensureUI() {
@@ -3068,6 +3071,8 @@ const ANIM_SRC = p => getDisplaySVG(p);
     const el2 = (Date.now() - state.t0) / 1000;
     panel.querySelector('.eta').textContent = state.finished ? 'took ' + fmtTime(el2) : (state.done > 0 && state.running ? 'about ' + fmtTime(el2 / state.done * (state.total - state.done)) + ' left' : '');
     const ph = panel.querySelector('.phase'); ph.textContent = state.phase || ''; ph.className = 'phase ' + (state.phaseCls || '');
+    panel.querySelector('h3').textContent = state.finished ? '✓ Download complete' : 'Download details';
+    panel.querySelector('.card').classList.toggle('done', !!state.finished);
     const chainLabel = { bitcoin: 'Bitcoin (Ordinals)', ethereum: 'Ethereum (EVM)', robinhood: 'Robinhood Chain (EVM)' }[info.chain] || info.chain;
     const rows = [
       ['Collection', info.name + (info.symbol ? ' (' + info.symbol + ')' : '')], ['Chain', chainLabel], ['Supply', num(info.supply) + ' pieces'],
@@ -3075,7 +3080,7 @@ const ANIM_SRC = p => getDisplaySVG(p);
       ['Rarity', info.tier && info.tier !== 'any' && info.tier !== 'all' ? info.tier + ' tier' : 'natural mix'], ['Animated', info.animate ? 'yes' : 'no'],
       ['Seed', info.seed || '—'], ['Metadata', info.chain === 'bitcoin' ? 'Ordinals: per-piece JSON + ordinals-collection.json + inscribe-order.csv' : 'OpenSea standard: metadata/N.json (+ no-extension copies), opensea-studio-metadata.csv'],
       ['Image base URI', info.baseURI || (info.chain === 'bitcoin' ? 'not needed (inscriptions)' : 'ipfs://YOUR_IMAGES_CID/ (placeholder)')],
-      ['File', info.file], ['Saved to', state.toDisk ? 'the location you picked (written as it goes)' : 'your browser\'s Downloads'], ['Size so far', fmtBytes(state.bytes || 0)]
+      ['File', info.file], ['Saved to', state.toDisk ? 'the location you picked (written as it goes)' : 'your browser\'s Downloads'], [state.finished ? 'Size' : 'Size so far', fmtBytes(state.bytes || 0)]
     ];
     panel.querySelector('dl').innerHTML = rows.map(r => '<dt>' + r[0] + '</dt><dd>' + String(r[1]).replace(/[<&]/g, c => c === '<' ? '&lt;' : '&amp;') + '</dd>').join('');
     panel.querySelector('.contents').innerHTML = '<ul>' + [
@@ -3097,6 +3102,8 @@ const ANIM_SRC = p => getDisplaySVG(p);
       ensureUI(); info = i;
       if (state && state.running) { show(); return null; }
       const zip = new HubZip();
+      // the zip opens to a single folder (inkpups-ethereum-24/images, …/metadata, …), never loose files
+      zip.prefix = String(i.file || 'collection').replace(/\.zip$/i, '').replace(/[\\/:*?"<>|]+/g, '-') + '/';
       let toDisk = false;
       if (window.showSaveFilePicker && window.isSecureContext && window.top === window) {
         try {
@@ -3121,7 +3128,7 @@ const ANIM_SRC = p => getDisplaySVG(p);
       state.bytes = zip.bytes;
       if (blob) { const u = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = u; a.download = info.file; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 60000); }
       state.running = false; state.finished = true; state.done = state.total;
-      setPhase('Done — ' + info.file + ' (' + fmtBytes(zip.bytes) + ') ' + (state.toDisk ? 'saved.' : 'is in your Downloads.'));
+      setPhase('Download complete — ' + info.file + ' (' + fmtBytes(zip.bytes) + ') ' + (state.toDisk ? 'is saved where you picked.' : 'is in your Downloads.') + ' Extract it to get one ' + zip.prefix.replace(/\/$/, '') + ' folder.');
       const t = document.getElementById('toast'); if (t) { t.classList.remove('hub-live'); t.textContent = 'Download complete — tap for details'; t.classList.add('show', 'hub-live'); clearTimeout(window._tt); window._tt = setTimeout(() => t.classList.remove('show', 'hub-live'), 8000); }
     },
     async fail(e, zip) {
