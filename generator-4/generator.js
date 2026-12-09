@@ -463,13 +463,23 @@ function renderMouth(cx, cy, style, rng, led) {
     for (let k = -1; k <= 1; k++) out += '<path d="M ' + (cx - 17) + ' ' + (cy + k * 6.5) + ' L ' + (cx + 17) + ' ' + (cy + k * 6.5) + '" stroke="#e3e8ee" stroke-width="3.4" stroke-linecap="round"/>';
     rng(); rng();
   } else if (style === 'zipper') {
+    // a closed zipper: dark tape, light metal teeth interlocking along the seam, a slider and pull tab at one end.
+    // (It used to be a dark line with slanted ink ticks, which vanished into dark heads and read as a smear.)
     const w = 46;
-    out += doubleStroke([[cx - w / 2, cy], [cx + w / 2, cy]], rng, 1.5, 'stroke');
-    for (let i = 0; i < 9; i++) {
-      const x = cx - w / 2 + (i / 8) * w;
-      const dir = i % 2 === 0 ? 1 : -1;
-      out += '<path d="' + pathD(chalkLine([[x, cy], [x + 4 * dir, cy + 7]], rng, 1)) + '" class="stroke"/>';
+    // same random draws as the old drawing, so nothing else on the bot moves
+    doubleStroke([[cx - w / 2, cy], [cx + w / 2, cy]], rng, 1.5, 'stroke');
+    for (let i = 0; i < 9; i++) chalkLine([[0, 0], [1, 1]], rng, 1);
+    out += plate(w + 8, 16);
+    const n = 9, step = (w - 8) / (n - 1);
+    for (let i = 0; i < n; i++) {
+      const x = cx - w / 2 + 2 + i * step, up = i % 2 === 0;
+      out += '<rect x="' + (x - 2).toFixed(1) + '" y="' + (up ? cy - 5 : cy - 1) + '" width="4" height="6" rx="1" fill="#c9d0d8"/>';
     }
+    // slider + pull tab on the right end
+    const sx = cx + w / 2 - 1;
+    out += '<rect x="' + (sx - 4) + '" y="' + (cy - 6) + '" width="9" height="12" rx="2" fill="#c9d0d8" class="stroke" style="stroke-width:2px"/>';
+    out += '<rect x="' + (sx - 2.5) + '" y="' + (cy + 4) + '" width="6" height="12" rx="3" fill="#c9d0d8" class="stroke" style="stroke-width:2px"/>';
+    out += '<circle cx="' + (sx + 0.5) + '" cy="' + (cy + 12) + '" r="1.4" fill="#1a1c20"/>';
   } else if (style === 'led_bar') {
     // a single glowing LED strip
     out += plate(48, 14) + '<rect x="' + (cx - 18) + '" y="' + (cy - 2.5) + '" width="36" height="5" rx="2.5" fill="' + (led || '#5fe1ff') + '"/>' +
@@ -1307,12 +1317,23 @@ function renderFromTraits(picks, index, seed, opts) {
   body += renderMouth(headCx, headCy + mouthDy, picks.mouth.id, rng, eyeColorHex || '#5fe1ff');
   if (scary) {
     // heavy brow plates slanting down to the nose: the angry glare
-    const by = headCy - 12 - 26;
+    // plates sit ~6px clear of the camera-lens eyes (bezel r≈20 after the 1.06 eye scale); they used to rest on them
+    // the outer end also stays ~6px inside the head outline: narrow heads (capsule, dome, hex) taper up here and
+    // full-length plates used to run into the line
+    const by = headCy - 12 - 32, browStart = body.length;
+    let reach = Math.min(52, Math.min(halfWidthAt(headPts, headCx, by - 11), halfWidthAt(headPts, headCx, by + 1)) - 14);
+    // ...and clear of the corner bolts (rivets() puts them at 82% toward the -45/-135 degree extremes)
+    let bolt = headPts[0], bd = -Infinity;
+    for (const p of headPts) { const d = (p[0] - headCx) - (p[1] - headCy); if (d > bd) { bd = d; bolt = p; } }
+    const boltX = (bolt[0] - headCx) * 0.82, boltY = headCy + (bolt[1] - headCy) * 0.82;
+    const segDist = (r) => { const x0 = 12, y0 = by + 5, x1 = r, y1 = by - 4.5, t = Math.max(0, Math.min(1, ((boltX - x0) * (x1 - x0) + (boltY - y0) * (y1 - y0)) / ((x1 - x0) ** 2 + (y1 - y0) ** 2))); return Math.hypot(x0 + t * (x1 - x0) - boltX, y0 + t * (y1 - y0) - boltY); };
+    while (reach > 34 && segDist(reach) < 12) reach -= 1;
     for (const sd of [-1, 1]) {
-      const outer = [headCx + sd * 52, by - 8], inner = [headCx + sd * 12, by + 8];
+      const outer = [headCx + sd * reach, by - 8], inner = [headCx + sd * 12, by + 2];
       body += '<path d="M ' + outer[0] + ' ' + outer[1] + ' L ' + inner[0] + ' ' + inner[1] + ' L ' + inner[0] + ' ' + (inner[1] + 6) + ' L ' + outer[0] + ' ' + (outer[1] + 7) + ' Z" fill="' + ink + '" stroke="' + ink + '" stroke-width="3" stroke-linejoin="round"/>';
       body += '<circle cx="' + (outer[0] - sd * 6) + '" cy="' + (outer[1] + 3.5) + '" r="1.6" fill="' + (dark ? '#1c1c1c' : '#ffffff') + '" opacity=".6"/>';
     }
+    if (anim) body = body.slice(0, browStart) + liveBrows(body.slice(browStart), mulberry32((seed ?? 0) * 31337 + index * 101 + 77), 4);
     // oil dripping from a corner of the mouth
     const dx = headCx + (fear() < 0.5 ? -18 : 20), dy = headCy + 47, dl = 14 + fear() * 16;
     body += '<path d="M ' + (dx - 3) + ' ' + dy + ' Q ' + (dx - 2) + ' ' + (dy + dl * 0.7) + ' ' + (dx - 4) + ' ' + (dy + dl) + ' Q ' + dx + ' ' + (dy + dl + 8) + ' ' + (dx + 4) + ' ' + (dy + dl) + ' Q ' + (dx + 2) + ' ' + (dy + dl * 0.7) + ' ' + (dx + 3) + ' ' + dy + ' Z" fill="#141414"/>' +
@@ -1832,6 +1853,13 @@ const api = { characterName,
   ONE_OF_ONE_SIGNATURE_COMBOS, SIGNATURE_TRAIT_KEYS, resolveSignatureCombo,
   maybeSignatureCombo, matchesAnySignature, breakSignatureMatch
 };
+
+// animate only: brows come alive - they lift, hold, settle, and give a small twitch later in the cycle.
+// Timing comes from its own seeded stream, so stills and every other animation stay exactly the same.
+function liveBrows(markup, r, amp) {
+  const dur = (5 + r() * 3).toFixed(2), at = (r() * 5).toFixed(2), a = amp.toFixed(1), t = (amp * 0.4).toFixed(1);
+  return '<g><animateTransform attributeName="transform" type="translate" values="0 0;0 0;0 -' + a + ';0 -' + a + ';0 0;0 0;0 -' + t + ';0 0;0 0" keyTimes="0;0.3;0.36;0.5;0.56;0.72;0.75;0.78;1" dur="' + dur + 's" begin="-' + at + 's" repeatCount="indefinite"/>' + markup + '</g>';
+}
 // Browser detection: check for a real DOM rather than inferring Node from
 // "no module var" — some sandboxed preview environments define a stray
 // `module` object for their own bundling, which would otherwise misdirect

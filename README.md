@@ -137,8 +137,8 @@ burning eyes, fangs, scars and blood on dark textured backgrounds.
 | headShape · fur | 4 · 4 (smooth, spiky, shaggy, tuft) |
 | ears · earTone | 5 (floppy long/short, perky, folded, rose) · 3 |
 | coat | 8 — plain, spots, scars, eye patch, hatch shade, blaze, blood, solid face |
-| eyeColor · eyes · brows | 7 · 9 (hollow, ring, dot, slit, bleeding, spiral, x mark, starburst, visor; 1/1 third eye) · 4 (angry, snarl, none, scarred) |
-| nose · mouth · muzzle | 4 (incl. skull) · 7 (fangs, snarl, stitched, teeth, drool, frown, howl) · 4 |
+| eyeColor · eyes · brows | 7 · 8 (hollow, ring, dot, slit, bleeding, spiral, x mark, starburst; cute: puppy) · 4 (angry, snarl, none, scarred) |
+| nose · mouth · muzzle | 4 (incl. skull) · 6 (fangs, snarl, drool, frown, howl, jaws; cute: smile, tongue out) · 4 |
 
 Curated 1/1 pickers, 1/1-exclusive values and batch-wide dedup.
 
@@ -178,7 +178,7 @@ this folder is a synced copy — change it there and copy the four files here.
 - **Collection settings** — name, symbol, description, and chain
   (Bitcoin / Ethereum / Robinhood), which also re-themes the page.
 - **Piece names** — pieces are artworks, so each is simply numbered: the collection name from the Name box plus its number (e.g. `GRIMKIN #17`), falling back to Drifter / Glyph / Oddling / AfterBot / Ink Pup / GRIMKIN #N. The number matches the image and metadata file numbers. Shown in the gallery, lightbox and every download format.
-- **Rarity tier** — any / common / uncommon / rare biases every unlocked trait.
+- **Rarity tier** — any / common / uncommon / rare biases every unlocked trait. Like any real collection, no two pieces in a batch share an exact trait combo. A tier is strict: a rare batch never borrows traits from other tiers. If a tier runs out of new combos, the extra pieces repeat a combo inside the tier and a toast says how many.
 - **Trait locks** — pick one or more values per category, or leave on random.
 - **Seed, supply and 1/1 count** — supply is uncapped. Same seed + settings =
   same collection, every time. The 1/1 count follows supply at 10% until
@@ -202,8 +202,15 @@ this folder is a synced copy — change it there and copy the four files here.
     (e.g. `ipfs://<CID>/`) and **Project website** under Launch settings.
   - *Bitcoin:* `ordinals-collection.json`, `inscribe-order.csv`, per-piece
     metadata, SVGs and PNGs, and a README with inscription steps.
-  - Batches over 1,000 pieces download as one metadata zip plus image zips
-    of 1,000 each.
+  - Always **one zip**, whatever the supply or chain. Pieces are rendered in small batches and written into the
+    zip as they go (straight to disk via the save dialog on desktop Chrome / Edge), ZIP64 past 4 GB or 65,535
+    files. A details panel shows chain, supply, 1/1s, metadata format, contents, size, a progress bar and time
+    left; tap the status pill to reopen it, or cancel.
+- **Saving a single piece** — the lightbox button saves a 1200×1200 PNG, or an animated GIF (540×540, ~6 s loop)
+  when Animate is on. On phones it reads *Save to Photos* and opens the share sheet — pick *Save Image* to put it in
+  Photos / Gallery (a GIF shows a small card first, since sharing needs a fresh tap). SVGs are files, not photos.
+- The download code lives in `shared/hub-export.js`; after editing it run `node shared/sync.js`, which copies it
+  into every `generator-N/index.src.html` and rebuilds each page.
 
 ---
 
