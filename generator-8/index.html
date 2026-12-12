@@ -708,7 +708,7 @@ function render(){
   const pieces=new Array(count); currentPieces=pieces; _isRendering=true;
   VG.reset(0);
 
-  const baseLabel=count+' generated · seed '+seed+(currentTier!=='any'?' · '+currentTier:'')+(ooCount>0?' · '+ooCount+' 1/1':'');
+  const baseLabel=formatWithCommas(count)+' generated · seed '+formatWithCommas(seed)+(currentTier!=='any'?' · '+currentTier:'')+(ooCount>0?' · '+formatWithCommas(ooCount)+' 1/1':'');
   document.getElementById('status-label').textContent=baseLabel;
 
   // 1/1 variety: every trait draws from its full pool (not forced to the rare tier), and each 1/1

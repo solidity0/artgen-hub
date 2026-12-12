@@ -2387,7 +2387,7 @@ function render() {
   let count = parseFormattedInt(document.getElementById('count-input').value);
   if (!count || count < 1) count = 1;
   document.getElementById('count-input').value = formatWithCommas(count);
-  if (count > 2000) showToast('Rendering ' + count + ' pieces — this may take a moment');
+  if (count > 2000) showToast('Rendering ' + formatWithCommas(count) + ' pieces — this may take a moment');
 
   // 1/1 count: how many of this batch's pieces get every trait forced to the
   // rarest tier (not just a weighted bias toward it) AND a guaranteed-unique
@@ -2418,9 +2418,9 @@ function render() {
   _isRendering = true;
 
   VG.reset(0); _artCache.clear();
-  const baseLabel = count + ' generated · seed ' + seed
+  const baseLabel = formatWithCommas(count) + ' generated · seed ' + formatWithCommas(seed)
     + (currentTier !== 'any' ? ' · ' + currentTier : '')
-    + (oneOfOneCount > 0 ? ' · ' + oneOfOneCount + ' 1/1' : '');
+    + (oneOfOneCount > 0 ? ' · ' + formatWithCommas(oneOfOneCount) + ' 1/1' : '');
   document.getElementById('status-label').textContent = baseLabel;
 
   // Scoped to this render() call specifically (not a module-level constant) —
