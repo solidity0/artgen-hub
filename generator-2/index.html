@@ -1104,6 +1104,7 @@ let currentPieces = [];
 let currentTier = 'any';
 let currentChain = 'ethereum';
 let currentAnimate = false;
+let _keepThumbs = false;
 
 function getDisplayName() {
   const v = document.getElementById('collection-name-input').value.trim();
@@ -1319,7 +1320,7 @@ function render() {
   currentPieces = pieces;
   _isRendering = true;
 
-  VG.reset(0); _artCache.clear();
+  VG.reset(0, _keepThumbs); _keepThumbs = false; _artCache.clear();
   const baseLabel = formatWithCommas(count) + ' generated · seed ' + formatWithCommas(seed)
     + (currentTier !== 'any' ? ' · ' + currentTier : '')
     + (oneOfOneCount > 0 ? ' · ' + formatWithCommas(oneOfOneCount) + ' 1/1' : '');
@@ -1762,6 +1763,7 @@ const VG = (function(){
     while (queue.length && performance.now() - t0 < 6) {
       const i = queue[0], el = tileEls.get(i);
       if (!el || el.dataset.ready) { queue.shift(); continue; }
+      if (!currentPieces[i]) break; // batch still rebuilding (animate toggled): fill once the piece exists
       if (!setThumb(el, i)) break; // rasteriser busy: resume when a slot frees up
       queue.shift();
     }
@@ -1795,7 +1797,9 @@ const VG = (function(){
   });
   return {
     kick(){ if (queue.length && !raf) raf = requestAnimationFrame(pump); },
-    reset(n){ count = n; clearThumbCache(); for (const el of tileEls.values()) dropThumb(el); tileEls.clear(); queue.length = 0; grid.innerHTML = ''; measure(); renderVisible(); },
+    // keep: the same pieces are being rebuilt (animate toggled), so the tiles and their cached stills stay on
+    // screen instead of blanking until every bitmap is redrawn
+    reset(n, keep){ count = n; if (keep) return; clearThumbCache(); for (const el of tileEls.values()) dropThumb(el); tileEls.clear(); queue.length = 0; grid.innerHTML = ''; measure(); renderVisible(); },
     // pieces generated so far (chunked generation grows the grid as it goes)
     grow(n){ count = n; measure(); schedule(); }
   };
@@ -1883,6 +1887,7 @@ document.getElementById('animate-toggle').addEventListener('click', () => {
   const btn = document.getElementById('animate-toggle');
   btn.classList.toggle('active', currentAnimate);
   btn.textContent = 'animate: ' + (currentAnimate ? 'on' : 'off');
+  _keepThumbs = true; // same pieces, same stills: keep them on screen while the batch rebuilds
   render();
 });
 document.getElementById('generate-btn').addEventListener('click', render);
@@ -2225,6 +2230,9 @@ const ANIM_TILE = async p => {
    actually on screen (at most MAX_LIVE at once). */
 (function () {
   if (typeof setThumb !== 'function' || typeof VG === 'undefined') return;
+  // "reduce motion" on the device: gallery tiles stay still (no flashing lightning or strobing across a
+  // grid of pieces); opening a piece still plays it, and exports still animate
+  const RM = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
   const MAX_LIVE = 16, urls = new Map(); // Gen 2: glyph scenes are heavy to repaint
   let scrolling = false, scrollTimer = 0, refreshTimer = 0;
   async function svgFor(i) {
@@ -2268,7 +2276,7 @@ const ANIM_TILE = async p => {
   function refresh() {
     refreshTimer = 0;
     const tiles = document.querySelectorAll('#grid .tile');
-    if (!currentAnimate) { tiles.forEach(t => { const l = t.querySelector('.live'); if (l) l.remove(); }); return; }
+    if (!currentAnimate || RM.matches) { tiles.forEach(t => { const l = t.querySelector('.live'); if (l) l.remove(); }); return; }
     if (scrolling) return;
     const vh = window.innerHeight; let live = 0;
     tiles.forEach(t => {
@@ -2325,9 +2333,13 @@ const ANIM_TILE = async p => {
   // tiles getting their bitmap (or the grid redrawing) re-checks which tiles should be live
   new MutationObserver(() => later(120)).observe(document.getElementById('grid'), { childList: true, subtree: true });
   const reset = VG.reset;
-  VG.reset = function (n) { clearLive(); return reset.call(VG, n); };
+  VG.reset = function (n, keep) { clearLive(); return reset.call(VG, n, keep); };
   const tg = document.getElementById('animate-toggle');
-  if (tg) tg.addEventListener('click', () => setTimeout(() => { clearLive(); refresh(); }, 0));
+  if (tg) tg.addEventListener('click', () => setTimeout(() => {
+    clearLive(); refresh();
+    if (currentAnimate && RM.matches && typeof showToast === 'function') showToast('Reduce motion is on for this device: the gallery stays still. Open a piece to see it move; exports still animate.');
+  }, 0));
+  if (RM.addEventListener) RM.addEventListener('change', () => { clearLive(); refresh(); });
   // viewer: generators with a light live composite (ANIM_VIEW) show it instead of the full animated SVG
   // viewer: its own animate button, so one piece can be animated (or stilled) without the gallery toggle.
   // It opens matching the gallery toggle. Generators with a light live composite (ANIM_VIEW) show that.
