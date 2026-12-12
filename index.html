@@ -105,8 +105,8 @@ main { padding:32px 24px 60px; max-width:1120px; margin:0 auto; }
 
 <script>
 const GENERATORS = [
-  { num: 1, active: true, name: 'Generator 1', desc: 'FREQOS — a peculiar species. Infinite personalities..' },
-  { num: 2, active: true, name: 'Generator 2', desc: 'Abstract interface Glyphs — fragmented, glitched, cold.' },
+  { num: 1, active: true, name: 'Generator 1', desc: 'FREQOS — a peculiar species. Infinite personalities.' },
+  { num: 2, active: true, name: 'Generator 2', desc: 'Glyphs — abstract interface glyphs, fragmented, glitched, cold.' },
   { num: 3, active: true, name: 'Generator 3', desc: 'Oddlings — procedural ink characters with starburst eyes.' },
   { num: 4, active: true, name: 'Generator 4', desc: 'AfterBots — hand-inked industrial robots & companions.' },
   { num: 5, active: true, name: 'Generator 5', desc: 'Ink Pups — scrawled ink hellhounds with burning eyes.' },
@@ -121,12 +121,10 @@ document.getElementById("hub-grid").innerHTML = GENERATORS.map(g => {
   const tag = g.active ? 'a' : 'div';
   const href = g.active ? `href="generator-${g.num}/index.html"` : '';
   const cls = g.active ? 'card active' : 'card empty';
-  const status = g.active ? 'Open' : 'Empty';
   return `<${tag} class="${cls}" ${href}>
     <div class="card-num">№ ${String(g.num).padStart(2, '0')}</div>
     <div class="card-name">${g.name}</div>
     <div class="card-desc">${g.desc}</div>
-    <div class="card-status">${status}</div>
   </${tag}>`;
 }).join('');
 </script>
