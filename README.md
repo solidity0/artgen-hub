@@ -182,20 +182,24 @@ this folder is a synced copy — change it there and copy the four files here.
 ### 7 — MISFITS
 `generator-7/` · `window.MisfitGen`
 
-Quirky hand-drawn cartoon robots on cream paper: thick ink outlines, slightly
-wobbly shapes, big googly eyes and toothy grins, stick limbs with round hands
-and boots, floating confetti doodles and a soft coloured floor shadow.
+Hand-drawn cartoon robots assembled from odd parts: balls on rods, coiled wires,
+propellers, cranks, dishes and pipes bolted to their heads, jointed or springy
+limbs with mitten hands, wheels or jets, and a gadget in hand. The doodles (balls
+on sticks, pills, juggling pins, stars) hug the figure. Thick ink outlines with a
+slight hand-drawn wobble, a soft coloured floor glow.
 
 | Trait | Values |
 |-------|--------|
-| headShape | 7 — box, capsule, bucket, tall box, mask, tv, lightbulb |
-| headColor · bodyColor · limbColor | 8 · 8 · 5 (1/1-only heads: chrome, gold, rainbow) |
-| eyes | 8 — googly, mismatched, goggles, sleepy, spiral, cyclops, hearts, stars |
-| mouth | 8 — toothy grin, big grin, zigzag, grille, ooh, smirk, fangs, tongue |
-| topper | 9 — antenna, twin antennae, none, propeller, spring, bulb, halo, satellite, crown |
-| bodyShape · chest | 5 (box, barrel, tall, round, bell) · 8 (dial, buttons, shapes, star, screen, clock, heart, none) |
-| pose | 5 — standing, waving, cheering, arms out, jumping |
-| confetti · shadow · paper · background | 5 · 5 · 5 (plain, speckled, grid, dots, stripes) · 7 (1/1-only: midnight, blueprint, gold leaf, bubblegum) |
+| headShape | 8 — block, mask, pot, tin, egg, cube, tall, glass dome |
+| headColor · trim · bodyColor · limbColor | 9 · 7 · 9 · 6 (1/1-only heads: chrome, gold, rainbow) |
+| eyes | 10 — big yellow, googly, mismatched, goggles, beady, spiral, sleepy, cyclops, hearts, stars |
+| nose · mouth | 6 (none, triangle, button, bolt, long, bulb) · 8 (wide grin, toothy box, smile, gap tooth, zigzag, ooh, grille, fangs) |
+| topper | 10 — ball antenna, twin bobbles, propeller, coil, spark, halo, egg on a stick, wind-up key, flower pot, none |
+| ears (side parts) | 8 — ball rods, none, discs, bolts, dish, lollipop, crank, pipes |
+| bodyShape · chest | 7 (panel box, trapezoid, barrel, bellows, round, pot, tiny) · 8 |
+| arms · legs | 5 (jointed, noodle, spring, pincer, stubby) · 5 (jointed, spring, wheels, pegs, hover) |
+| pose · holding | 6 (standing, waving, cheering, arms out, dancing, jumping) · 7 (none, lollipop, balloon, wrench, flower, star wand, magnet) |
+| doodles · floor glow · paper · background | 5 · 5 · 5 · 7 (1/1-only: midnight, blueprint, gold leaf, bubblegum) |
 
 ### 8 — WYRDS
 `generator-8/` · `window.WyrdGen`
