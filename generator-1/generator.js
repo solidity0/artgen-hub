@@ -1198,8 +1198,10 @@ function backgroundOverlay(rng, pattern) {
     // The core fill was also a single hardcoded red regardless of rng,
     // reading as "the same moon every time" — shaded per-piece now for
     // real variation, same technique used throughout the rest of the file.
-    const moonX = 22 + rng() * 18;
-    const moonY = 22 + rng() * 12;
+    // placed fully inside the frame with margin (it used to sit on the corner, half cut off, and phones crop the sides
+    // further); this stays inside the corner zone the eclipse sun was checked against for every head shape
+    const moonX = 60 + rng() * 24;
+    const moonY = 46 + rng() * 8;
     const moonColor = shade('#8a1414', rng() * 30 - 15);
     out += `<circle cx="${moonX.toFixed(1)}" cy="${moonY.toFixed(1)}" r="30" fill="${moonColor}" opacity="0.18"/>`;
     out += `<circle cx="${moonX.toFixed(1)}" cy="${moonY.toFixed(1)}" r="23" fill="${moonColor}" opacity="0.9"/>`;
