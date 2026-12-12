@@ -448,30 +448,41 @@ function drawLegs(kind, body, pose, lc, shoe, rng, live) {
   const hipY = body.bot - 4, footY = 424, jump = pose === 'jumping';
   const shoeAt = (x, y, dir) => P(`M${f(x - 14 + dir * 4)} ${f(y + 6)} Q${f(x - 15 + dir * 4)} ${f(y - 12)} ${f(x + dir * 4)} ${f(y - 12)} Q${f(x + 15 + dir * 10)} ${f(y - 12)} ${f(x + 16 + dir * 10)} ${f(y + 6)} Z`, shoe);
   let s = '';
+  // live: each leg has its own life: a little tap (lift and set down) or a swing from the hip, own timing
+  const legWrap = (ls, side, hx) => {
+    if (!live || !ls || kind === 'wheels') return ls;
+    const dur = f(0.9 + AR() * 1.6), ph = f(AR() * 2);
+    const m = AR() < 0.5
+      ? `<animateTransform attributeName="transform" type="translate" values="0 0;0 0;0 ${f(-5 - AR() * 6)};0 0" keyTimes="0;0.6;0.78;1" dur="${dur}s" begin="-${ph}s" repeatCount="indefinite"/>`
+      : sway(true, hx, hipY, f(2 + AR() * 4), dur, ph);
+    return `<g>${m}${ls}</g>`;
+  };
   for (const side of [-1, 1]) {
     const hx = 240 + side * body.hipX;
+    let ls = '';
     if (kind === 'wheels') {
       const wx = hx + side * 8, wy = footY - 18;
       const spin = live ? `<animateTransform attributeName="transform" type="rotate" values="0 ${f(wx)} ${wy};360 ${f(wx)} ${wy}" dur="2s" repeatCount="indefinite"/>` : '';
-      s += tube(`M${f(hx)} ${hipY} L${f(wx)} ${wy}`, lc, 7) + CIR(wx, wy, 21, '#3a3532') + `<g>${spin}${CIR(wx, wy, 13, '#c9d1d6', 3)}${rod(wx - 13, wy, wx + 13, wy, 3)}${rod(wx, wy - 13, wx, wy + 13, 3)}</g>` + ball(wx, wy, 4, shoe);
-      continue;
+      ls += tube(`M${f(hx)} ${hipY} L${f(wx)} ${wy}`, lc, 7) + CIR(wx, wy, 21, '#3a3532') + `<g>${spin}${CIR(wx, wy, 13, '#c9d1d6', 3)}${rod(wx - 13, wy, wx + 13, wy, 3)}${rod(wx, wy - 13, wx, wy + 13, 3)}</g>` + ball(wx, wy, 4, shoe);
+      s += legWrap(ls, side, hx); continue;
     }
-    if (kind === 'hover') continue;
+    if (kind === 'hover') s += legWrap(ls, side, hx); continue;
     if (jump) {
       const k = [hx + side * 22, hipY + 30], a = [hx + side * 8, hipY + 58];
-      s += tube(`M${f(hx)} ${hipY} L${f(k[0])} ${f(k[1])} L${f(a[0])} ${f(a[1])}`, lc, 8) + ball(k[0], k[1], 6.5, shadeColor(lc, -12)) + shoeAt(a[0], a[1] + 6, side);
-      continue;
+      ls += tube(`M${f(hx)} ${hipY} L${f(k[0])} ${f(k[1])} L${f(a[0])} ${f(a[1])}`, lc, 8) + ball(k[0], k[1], 6.5, shadeColor(lc, -12)) + shoeAt(a[0], a[1] + 6, side);
+      s += legWrap(ls, side, hx); continue;
     }
     if (kind === 'spring') {
       let d = `M${f(hx)} ${hipY}`; const n = 10, L = footY - 12 - hipY;
       for (let i = 1; i <= n; i++) d += `L${f(hx + (i === n ? 0 : (i % 2 ? 9 : -9)))} ${f(hipY + (L * i) / n)}`;
-      s += P(d, 'none', 7) + P(d, 'none', 3, { stroke: lc }) + shoeAt(hx, footY, side);
+      ls += P(d, 'none', 7) + P(d, 'none', 3, { stroke: lc }) + shoeAt(hx, footY, side);
     } else if (kind === 'pegs') {
-      s += P(wobRect(rng, hx - 9, hipY - 2, 18, footY - 14 - hipY, 5), lc, 4) + ELL(hx + side * 4, footY - 6, 17, 11, shoe);
+      ls += P(wobRect(rng, hx - 9, hipY - 2, 18, footY - 14 - hipY, 5), lc, 4) + ELL(hx + side * 4, footY - 6, 17, 11, shoe);
     } else {
       const bow = pose === 'bowlegged' || pose === 'relaxed' ? 18 : 8, k = [hx + side * bow, (hipY + footY) / 2 - 4], fx = hx + side * (bow > 8 ? 6 : 3);
-      s += tube(`M${f(hx)} ${hipY} L${f(k[0])} ${f(k[1])} L${f(fx)} ${footY - 10}`, lc, 7, kind === 'jointed') + (kind === 'jointed' ? ball(k[0], k[1], 6.5, shadeColor(lc, -12)) : '') + shoeAt(fx, footY, side);
+      ls += tube(`M${f(hx)} ${hipY} L${f(k[0])} ${f(k[1])} L${f(fx)} ${footY - 10}`, lc, 7, kind === 'jointed') + (kind === 'jointed' ? ball(k[0], k[1], 6.5, shadeColor(lc, -12)) : '') + shoeAt(fx, footY, side);
     }
+    s += legWrap(ls, side, hx);
   }
   if (kind === 'hover') {
     const b = body.bot, fl = live ? `<animateTransform attributeName="transform" type="scale" values="1 1;1 1.25;1 1" dur=".35s" repeatCount="indefinite" additive="sum"/>` : '';
@@ -526,10 +537,13 @@ function renderFromTraits(picks, index, seed, opts) {
   const [poseL, poseR] = POSE_ARMS[pose];
   const aL = drawArm(p.arms.id, [240 - body.hw + 4, body.sy], poseL, -1, lc, rng, p.trim.hex);
   const aR = drawArm(p.arms.id, [240 + body.hw - 4, body.sy], poseR, 1, lc, rng, p.trim.hex);
-  const wave = false ? `<animateTransform attributeName="transform" type="rotate" values="0 ${240 + body.hw - 4} ${body.sy};-16 ${240 + body.hw - 4} ${body.sy};0 ${240 + body.hw - 4} ${body.sy}" dur=".8s" repeatCount="indefinite"/>` : '';
+  const wave0 = false ? `<animateTransform attributeName="transform" type="rotate" values="0 ${240 + body.hw - 4} ${body.sy};-16 ${240 + body.hw - 4} ${body.sy};0 ${240 + body.hw - 4} ${body.sy}" dur=".8s" repeatCount="indefinite"/>` : '';
   const neckTop = g.hb - 6, neckH = body.top - neckTop + 6;
   if (!headOnly) r += P(wobRect(rng, 228, neckTop, 24, neckH, 4), shadeColor(lc, -8), 3.5) + (neckH > 14 ? P(`M229 ${neckTop + neckH / 2}H251`, 'none', 2.5) : '');
-  r += aL.arm + `<g>${wave}${aR.arm}</g>`;
+  const limb = (sx, sy) => (live ? sway(true, sx, sy, f(5 + AR() * 12), f(1.1 + AR() * 2.2), f(AR() * 2)) : '');
+  const swL = limb(240 - body.hw + 4, body.sy), swR = limb(240 + body.hw - 4, body.sy);
+  const flex = (h) => (live ? sway(true, h[0], h[1], f(10 + AR() * 18), f(0.7 + AR() * 1.4), f(AR() * 2)) : '');
+  r += `<g>${swL}${aL.arm}</g><g>${swR}${aR.arm}</g>`;
   r += body.svg;
   const ears = drawEars(p.ears.id, g, p.trim.hex, rng, live);
   const tilt = f((rng() - 0.5) * 18), HS = 1.32;
@@ -537,7 +551,7 @@ function renderFromTraits(picks, index, seed, opts) {
   if (p.headColor.id === 'chrome') hd2 += `<path d="M${g.cx - 40} ${g.eyeY - 30} Q${g.cx - 26} ${g.eyeY - 40} ${g.cx - 8} ${g.eyeY - 38}" stroke="#fff" stroke-width="6" fill="none" stroke-linecap="round" opacity=".9"/>`;
   hd2 += drawEyes(p.eyes.id, g, rng, live) + drawNose(p.nose.id, g, p.headColor.hex, rng) + drawMouth(p.mouth.id, g, rng);
   r += `<g transform="translate(0 ${drop}) translate(${g.cx} ${g.hb - 4}) rotate(${tilt}) scale(${HS}) translate(${-g.cx} ${-(g.hb - 4)})"><g>${live ? sway(true, g.cx, g.hb - 4, f(2 + AR() * 4), f(1.6 + AR() * 2.4), f(AR() * 2)) : ''}${hd2}</g></g>`;
-  r += aL.hand + `<g>${wave}${aR.hand}</g>`;
+  r += `<g>${swL}<g>${flex(aL.h)}${aL.hand}</g></g><g>${swR}<g>${flex(aR.h)}${aR.hand}</g></g>`;
   let bob = '', bob2 = '';
   if (live) { // every Misfit mixes two motions with its own timing and size
     const d1 = f(1.4 + AR() * 1.8), d2 = f(2.2 + AR() * 2.4), amp = f(3 + AR() * 6), deg = f(2 + AR() * 4);
