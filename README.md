@@ -9,7 +9,7 @@ works on GitHub Pages and can be inscribed on-chain as-is.
 
 | # | Collection | Style | Tab icon | Open |
 |---|------------|-------|----------|------|
-| 1 | **MORFITS** | Peculiar beings with unusual faces — the original collection | 👤 | [generator-1](https://solidity0.github.io/artgen-hub/generator-1/index.html) |
+| 1 | **Freqlets** | Peculiar beings with unusual faces — the original collection | 👤 | [generator-1](https://solidity0.github.io/artgen-hub/generator-1/index.html) |
 | 2 | **Glyphs** | Abstract machine-interface glyphs — fragmented, glitched, cold | 🌀 | [generator-2](https://solidity0.github.io/artgen-hub/generator-2/index.html) |
 | 3 | **Oddlings** | Hand-inked PFP characters with starburst eyes | 👽 | [generator-3](https://solidity0.github.io/artgen-hub/generator-3/index.html) |
 | 4 | **AfterBots** | Hand-inked industrial robots, often with a companion | 🤖 | [generator-4](https://solidity0.github.io/artgen-hub/generator-4/index.html) |
@@ -28,7 +28,7 @@ Slots 9 and 10 are on the hub as blank "coming soon" cards until their art is re
 /
 ├── index.html            ← hub landing page (site root) — GENERATORS list lives here
 ├── README.md
-├── generator-1/  MORFITS
+├── generator-1/  Freqlets
 ├── generator-2/  Glyphs
 ├── generator-3/  Oddlings
 ├── generator-4/  AfterBots
@@ -51,10 +51,10 @@ Every generator folder holds the same four files:
 
 ## The generators
 
-### 1 — MORFITS
+### 1 — Freqlets
 `generator-1/` · engine **v7** · browser global `window.ArtGen` · page ≈ 140 KB
 
-The original, brand-agnostic character engine: robot-headed morfits in
+The original, brand-agnostic character engine: robot-headed freqlets in
 bodies from suits to exosuits, set against 25 scene backgrounds.
 
 | Trait | Values |
@@ -219,7 +219,7 @@ few stars. Animate on: blinking, waving, twinkling stars, a gentle squash.
 
 - **Collection settings** — name, symbol, description, and chain
   (Bitcoin / Ethereum / Robinhood), which also re-themes the page.
-- **Piece names** — pieces are artworks, so each is simply numbered: the collection name from the Name box plus its number (e.g. `GRIMKIN #17`), falling back to Morfit / Glyph / Oddling / AfterBot / Ink Pup / GRIMKIN #N. The number matches the image and metadata file numbers. Shown in the gallery, lightbox and every download format.
+- **Piece names** — pieces are artworks, so each is simply numbered: the collection name from the Name box plus its number (e.g. `GRIMKIN #17`), falling back to Freqlet / Glyph / Oddling / AfterBot / Ink Pup / GRIMKIN #N. The number matches the image and metadata file numbers. Shown in the gallery, lightbox and every download format.
 - **Rarity tier** — any / common / uncommon / rare biases every unlocked trait. Like any real collection, no two pieces in a batch share an exact trait combo. A tier is strict: a rare batch never borrows traits from other tiers. If a tier runs out of new combos, the extra pieces repeat a combo inside the tier and a toast says how many.
 - **Trait locks** — pick one or more values per category, or leave on random.
 - **Seed, supply and 1/1 count** — supply is uncapped. Same seed + settings =
