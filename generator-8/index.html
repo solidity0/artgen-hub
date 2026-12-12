@@ -1306,6 +1306,102 @@ render();
 /* smooth start: animated art is written with negative begin times (each motion already part-way through),
    which made everything snap into motion at once. For live display the art starts from its still pose
    and each motion eases in a moment later instead (the same moment for motions that share a phase). */
+/* still layers for live gallery tiles (generators without their own ANIM_TILE): every run of shapes that never
+   moves is drawn once as an image, in place (same layer order, inside the same moving groups, so it still moves
+   with them), and only the animated parts stay live. A tile then repaints a handful of shapes per frame instead of
+   hundreds, which keeps animated galleries smooth to scroll. Runs with text or anything referenced elsewhere stay live. */
+const STILL_NEUTRAL = /^(defs|clipPath|mask|pattern|filter|linearGradient|radialGradient|style|symbol|marker|title|desc|metadata|script)$/i;
+const STILL_ANIM = 'animate,animateTransform,animateMotion,set';
+const STILL_INHERIT = ['fill', 'fill-opacity', 'fill-rule', 'stroke', 'stroke-width', 'stroke-linecap', 'stroke-linejoin', 'stroke-dasharray', 'stroke-dashoffset', 'stroke-opacity', 'stroke-miterlimit', 'color', 'font-family', 'font-size', 'font-weight', 'paint-order', 'shape-rendering', 'class'];
+function stillRaster(svg, w, h) {
+  return new Promise((res, rej) => {
+    const u = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
+    const img = new Image();
+    img.onload = () => { const c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d').drawImage(img, 0, 0, w, h); URL.revokeObjectURL(u); res(c.toDataURL('image/png')); };
+    img.onerror = (e) => { URL.revokeObjectURL(u); rej(e); };
+    img.src = u;
+  });
+}
+async function stillLayers(svg, tilePx) {
+  const host = document.createElement('div');
+  host.style.cssText = 'position:fixed;left:-20000px;top:0;width:600px;height:600px;visibility:hidden;pointer-events:none;contain:strict';
+  host.innerHTML = svg;
+  document.body.appendChild(host);
+  try {
+    const root = host.querySelector('svg');
+    if (!root) return svg;
+    if (root.pauseAnimations) root.pauseAnimations();
+    const vb = root.viewBox && root.viewBox.baseVal && root.viewBox.baseVal.width ? root.viewBox.baseVal : { width: +root.getAttribute('width') || 600 };
+    const rootCTM = root.getScreenCTM(), rootK = Math.sqrt(Math.abs(rootCTM.a * rootCTM.d - rootCTM.b * rootCTM.c));
+    // anything animated, plus its ancestors, stays live
+    const live = new Set();
+    const markUp = (el) => { for (let e = el; e && e !== root; e = e.parentElement) live.add(e); };
+    for (const a of root.querySelectorAll(STILL_ANIM)) {
+      const ref = a.getAttribute('href') || a.getAttribute('xlink:href');
+      markUp(ref ? root.querySelector(ref) || a.parentElement : a.parentElement);
+    }
+    for (const t of root.querySelectorAll('text,foreignObject,image')) markUp(t);
+    // ids used from elsewhere (url(#id), href="#id"): elements holding them are kept as they are
+    const refd = new Set();
+    for (const el of root.querySelectorAll('*')) for (const at of el.attributes) {
+      for (const m of at.value.matchAll(/url\(#([^)]+)\)/g)) refd.add(m[1]);
+      if (/href$/.test(at.name) && at.value[0] === '#') refd.add(at.value.slice(1));
+    }
+    for (const u of root.querySelectorAll('use')) { const t = root.querySelector(u.getAttribute('href') || u.getAttribute('xlink:href') || '#_'); if (t && (live.has(t) || t.querySelector(STILL_ANIM))) markUp(u); }
+    const keeps = (el) => live.has(el) || (el.id && refd.has(el.id) && !STILL_NEUTRAL.test(el.tagName)) || [...el.querySelectorAll('[id]')].some((d) => refd.has(d.id) && !STILL_NEUTRAL.test(d.tagName));
+    const defsCopy = [...root.querySelectorAll('defs,clipPath,mask,pattern,filter,linearGradient,radialGradient,symbol,marker,style')]
+      .filter((d) => !d.parentElement.closest('defs,clipPath,mask,pattern,filter,symbol,marker')).map((d) => d.outerHTML).join('');
+    const jobs = [];
+    const flush = (parent, run) => {
+      const shapes = run.reduce((n, el) => n + 1 + el.querySelectorAll('path,circle,rect,ellipse,line,polyline,polygon,use').length, 0);
+      if (shapes < 4) return;
+      const pc = parent.getScreenCTM(); if (!pc) return;
+      const inv = pc.inverse();
+      let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity, pad = 6;
+      for (const el of run) {
+        let b; try { b = el.getBBox(); } catch (e) { continue; }
+        if (!b || (!b.width && !b.height)) continue;
+        const m = inv.multiply(el.getScreenCTM());
+        for (const [px, py] of [[b.x, b.y], [b.x + b.width, b.y], [b.x, b.y + b.height], [b.x + b.width, b.y + b.height]]) {
+          const X = m.a * px + m.c * py + m.e, Y = m.b * px + m.d * py + m.f;
+          x0 = Math.min(x0, X); y0 = Math.min(y0, Y); x1 = Math.max(x1, X); y1 = Math.max(y1, Y);
+        }
+        if (el.matches('[filter],[filter] *') || el.querySelector('[filter]')) pad = 30;
+        const sw = parseFloat(getComputedStyle(el).strokeWidth) || 0; pad = Math.max(pad, sw + 2);
+      }
+      if (!isFinite(x0)) return;
+      x0 -= pad; y0 -= pad; x1 += pad; y1 += pad;
+      const k = Math.sqrt(Math.abs(pc.a * pc.d - pc.b * pc.c)) / rootK, ppu = k * tilePx / vb.width;
+      const W = Math.max(1, Math.min(1400, Math.round((x1 - x0) * ppu))), H = Math.max(1, Math.min(1400, Math.round((y1 - y0) * ppu)));
+      // wrap the run in its ancestors' inherited styling (not their transforms, opacity, filters or clips: those
+      // still apply to the image where it sits)
+      let open = '', close = '';
+      const chain = []; for (let e = parent; e && e !== root; e = e.parentElement) chain.unshift(e);
+      for (const e of chain) { open += '<g' + STILL_INHERIT.filter((a) => e.hasAttribute(a)).map((a) => ' ' + a + '="' + e.getAttribute(a).replace(/"/g, '&quot;') + '"').join('') + '>'; close += '</g>'; }
+      const rootAttrs = STILL_INHERIT.filter((a) => root.hasAttribute(a)).map((a) => ' ' + a + '="' + root.getAttribute(a) + '"').join('');
+      const doc = '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"' + (root.id ? ' id="' + root.id + '"' : '') + rootAttrs + ' viewBox="' + [x0, y0, x1 - x0, y1 - y0].map((v) => v.toFixed(2)).join(' ') + '" width="' + W + '" height="' + H + '" preserveAspectRatio="none">' + defsCopy + open + run.map((el) => el.outerHTML).join('') + close + '</svg>';
+      jobs.push(stillRaster(doc, W, H).then((png) => {
+        const im = document.createElementNS('http://www.w3.org/2000/svg', 'image');
+        im.setAttribute('href', png); im.setAttribute('x', x0.toFixed(2)); im.setAttribute('y', y0.toFixed(2));
+        im.setAttribute('width', (x1 - x0).toFixed(2)); im.setAttribute('height', (y1 - y0).toFixed(2)); im.setAttribute('preserveAspectRatio', 'none');
+        parent.insertBefore(im, run[0]); run.forEach((el) => el.remove());
+      }).catch(() => {}));
+    };
+    const walk = (parent) => {
+      let run = [];
+      for (const el of [...parent.children]) {
+        if (STILL_NEUTRAL.test(el.tagName) || /^(animate|animateTransform|animateMotion|set)$/.test(el.tagName)) continue;
+        if (!keeps(el)) { run.push(el); continue; }
+        flush(parent, run); run = [];
+        if (/^(g|svg|a|switch)$/i.test(el.tagName) && live.has(el)) walk(el);
+      }
+      flush(parent, run);
+    };
+    walk(root);
+    await Promise.all(jobs);
+    return root.outerHTML;
+  } catch (e) { return svg; } finally { host.remove(); }
+}
 function smoothStart(svg, i) {
   const k = ((i | 0) * 0.37) % 1;
   return String(svg).replace(/begin="-([\d.]+)s"/g, (m, x) => `begin="${(0.3 + ((+x + k) % 2.2)).toFixed(2)}s"`);
@@ -1322,7 +1418,7 @@ const ANIM_SRC = p => getDisplaySVG(p);
   async function svgFor(i) {
     let u = urls.get(i);
     if (!u) {
-      const raw = await (typeof ANIM_TILE === 'function' ? ANIM_TILE : ANIM_SRC)(currentPieces[i]);
+      const raw = typeof ANIM_TILE === 'function' ? await ANIM_TILE(currentPieces[i]) : await stillLayers(await ANIM_SRC(currentPieces[i]), 640);
       if (urls.get(i)) return urls.get(i);
       u = raw.replace(/^(<svg\b[^>]*?)\swidth="[\d.]+"\s+height="[\d.]+"/, '$1')
         .replace(/^<svg\b/, '<svg width="100%" height="100%" preserveAspectRatio="xMidYMid meet"');
