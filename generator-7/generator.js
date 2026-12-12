@@ -1,7 +1,7 @@
 // ============================================================
 // generator.js  —  Generator 7: MISFITS
-// Quirky hand-drawn cartoon robots on cream paper: odd heads, googly eyes,
-// toothy grins, antennae and propellers, confetti doodles all around.
+// Hand-drawn cartoon robots assembled from odd parts: balls on rods, coils,
+// propellers, cranks, wheels and gadgets built into each figure, doodles hugging it.
 //   Node: module.exports        Browser: inlined into index.html by build.js -> window.MisfitGen
 // ============================================================
 
@@ -43,49 +43,74 @@ function shadeColor(hex, percent) {
 const CHAIN_THEMES = { bitcoin: '#f7931a', ethereum: '#627eea', robinhood: '#00c805' };
 
 // ---------- traits ----------
+// Every Misfit is assembled: the odd parts (rods with balls, coils, propellers, cranks, wheels, held
+// gadgets) are built into the figure, and the doodles hug the figure instead of filling empty corners.
 const C = (id, hex, weight, rarity) => ({ id, hex, weight, rarity });
 const T = (id, weight, rarity) => ({ id, weight, rarity });
 const TRAITS = {
   background: [
-    C('cream', '#f6ecd9', 30, 'common'), C('paper', '#efe6d2', 22, 'common'), C('peach', '#f9dcc8', 14, 'uncommon'),
-    C('mint', '#dcefe2', 12, 'uncommon'), C('sky', '#dbe8f4', 12, 'uncommon'), C('butter', '#f8eeb8', 8, 'rare'), C('lilac', '#e6ddf3', 6, 'rare')
+    C('cream', '#f7ead3', 34, 'common'), C('paper', '#f1e6d0', 22, 'common'), C('peach', '#f9dcc8', 12, 'uncommon'),
+    C('mint', '#dcefe2', 10, 'uncommon'), C('sky', '#dbe8f4', 10, 'uncommon'), C('butter', '#f8eeb8', 7, 'rare'), C('lilac', '#e6ddf3', 5, 'rare')
   ],
-  paper: [T('plain', 50, 'common'), T('speckled', 22, 'uncommon'), T('grid', 12, 'uncommon'), T('dots', 10, 'rare'), T('stripes', 6, 'rare')],
+  paper: [T('plain', 56, 'common'), T('speckled', 22, 'uncommon'), T('grid', 10, 'uncommon'), T('dots', 8, 'rare'), T('stripes', 4, 'rare')],
   headShape: [
-    T('box', 26, 'common'), T('capsule', 18, 'common'), T('bucket', 14, 'uncommon'), T('tall_box', 14, 'uncommon'),
-    T('mask', 12, 'uncommon'), T('tv', 9, 'rare'), T('lightbulb', 7, 'rare')
+    T('block', 20, 'common'), T('mask', 16, 'common'), T('pot', 14, 'common'), T('tin', 12, 'uncommon'),
+    T('egg', 12, 'uncommon'), T('cube', 10, 'uncommon'), T('tall', 9, 'uncommon'), T('dome', 7, 'rare')
   ],
   headColor: [
-    C('orange', '#f08a3c', 18, 'common'), C('teal', '#4fa7a3', 16, 'common'), C('pink', '#ef6f9a', 14, 'common'),
-    C('mustard', '#e8b43a', 12, 'uncommon'), C('olive', '#9a8a4a', 10, 'uncommon'), C('sky', '#6fb2e0', 10, 'uncommon'),
-    C('tomato', '#e2533f', 8, 'rare'), C('violet', '#8c6bc8', 6, 'rare')
+    C('orange', '#f39a3d', 16, 'common'), C('pink', '#ec5f9a', 14, 'common'), C('teal', '#3fa7b0', 13, 'common'),
+    C('mustard', '#f2b632', 12, 'common'), C('sky', '#5aa9e6', 10, 'uncommon'), C('olive', '#a88a52', 9, 'uncommon'),
+    C('lime', '#9bd14b', 8, 'uncommon'), C('tomato', '#e8503e', 7, 'rare'), C('violet', '#9a6fd0', 6, 'rare')
+  ],
+  trim: [
+    C('pink', '#f27cae', 18, 'common'), C('yellow', '#f7d046', 18, 'common'), C('sky', '#7cc0ee', 16, 'common'),
+    C('red', '#e8503e', 12, 'uncommon'), C('lime', '#a7d957', 12, 'uncommon'), C('violet', '#a884e0', 8, 'rare'), C('orange', '#f6a04d', 10, 'uncommon')
+  ],
+  bodyShape: [
+    T('panel_box', 20, 'common'), T('trapezoid', 18, 'common'), T('barrel', 15, 'common'), T('bellows', 12, 'uncommon'),
+    T('round', 12, 'uncommon'), T('pot', 10, 'uncommon'), T('tiny', 9, 'rare')
   ],
   bodyColor: [
-    C('grey', '#a9b3b8', 18, 'common'), C('teal', '#4fa7a3', 14, 'common'), C('pink', '#ef6f9a', 14, 'common'),
-    C('mustard', '#e8b43a', 12, 'uncommon'), C('sky', '#6fb2e0', 12, 'uncommon'), C('brown', '#8a6648', 10, 'uncommon'),
-    C('tomato', '#e2533f', 6, 'rare'), C('lime', '#9ccf4a', 6, 'rare')
+    C('pink', '#ec5f9a', 15, 'common'), C('sky', '#5aa9e6', 14, 'common'), C('grey', '#b3bcc2', 14, 'common'),
+    C('teal', '#3fa7b0', 12, 'common'), C('mustard', '#f2b632', 11, 'uncommon'), C('orange', '#f39a3d', 10, 'uncommon'),
+    C('lime', '#9bd14b', 8, 'uncommon'), C('brown', '#8c6a4c', 6, 'rare'), C('violet', '#9a6fd0', 5, 'rare')
   ],
-  bodyShape: [T('box', 30, 'common'), T('barrel', 22, 'common'), T('tall', 16, 'uncommon'), T('round', 12, 'uncommon'), T('bell', 8, 'rare')],
+  limbColor: [
+    C('silver', '#c4ccd2', 28, 'common'), C('navy', '#3f5a8a', 18, 'common'), C('sky', '#7cc0ee', 14, 'uncommon'),
+    C('pink', '#f29ab6', 12, 'uncommon'), C('yellow', '#f3cf4a', 12, 'uncommon'), C('mint', '#8fd3b8', 8, 'rare')
+  ],
   eyes: [
-    T('googly', 28, 'common'), T('mismatched', 18, 'common'), T('goggles', 14, 'uncommon'), T('sleepy', 12, 'uncommon'),
-    T('spiral', 9, 'uncommon'), T('cyclops', 8, 'rare'), T('hearts', 5, 'rare'), T('stars', 3, 'rare')
+    T('big_yellow', 24, 'common'), T('googly', 18, 'common'), T('mismatched', 14, 'common'), T('goggles', 10, 'uncommon'),
+    T('beady', 10, 'uncommon'), T('spiral', 7, 'uncommon'), T('sleepy', 7, 'uncommon'), T('cyclops', 5, 'rare'),
+    T('hearts', 3, 'rare'), T('stars', 2, 'rare')
   ],
+  nose: [T('none', 30, 'common'), T('triangle', 26, 'common'), T('button', 18, 'common'), T('bolt', 14, 'uncommon'), T('long', 8, 'rare'), T('bulb', 4, 'rare')],
   mouth: [
-    T('toothy_grin', 26, 'common'), T('big_grin', 18, 'common'), T('zigzag', 14, 'uncommon'), T('grille', 12, 'uncommon'),
-    T('ooh', 10, 'uncommon'), T('smirk', 10, 'uncommon'), T('fangs', 6, 'rare'), T('tongue', 4, 'rare')
+    T('wide_grin', 26, 'common'), T('toothy_box', 16, 'common'), T('smile', 14, 'common'), T('gap_tooth', 10, 'uncommon'),
+    T('zigzag', 10, 'uncommon'), T('ooh', 9, 'uncommon'), T('grille', 8, 'uncommon'), T('fangs', 7, 'rare')
   ],
   topper: [
-    T('antenna', 24, 'common'), T('twin_antennae', 14, 'common'), T('none', 12, 'common'), T('propeller', 12, 'uncommon'),
-    T('spring', 12, 'uncommon'), T('bulb', 8, 'uncommon'), T('halo', 6, 'rare'), T('satellite', 6, 'rare'), T('crown', 3, 'rare')
+    T('ball_antenna', 18, 'common'), T('twin_bobbles', 14, 'common'), T('propeller', 12, 'uncommon'), T('coil', 11, 'uncommon'),
+    T('spark', 10, 'uncommon'), T('halo', 8, 'uncommon'), T('egg_stick', 7, 'rare'), T('windup_key', 7, 'rare'),
+    T('flower_pot', 5, 'rare'), T('none', 8, 'common')
+  ],
+  ears: [
+    T('ball_rods', 22, 'common'), T('none', 18, 'common'), T('discs', 14, 'common'), T('bolts', 14, 'uncommon'),
+    T('dish', 10, 'uncommon'), T('lollipop', 9, 'uncommon'), T('crank', 7, 'rare'), T('pipes', 6, 'rare')
   ],
   chest: [
-    T('dial', 18, 'common'), T('buttons', 18, 'common'), T('shapes', 14, 'common'), T('star', 12, 'uncommon'),
-    T('screen', 10, 'uncommon'), T('clock', 9, 'uncommon'), T('heart', 7, 'rare'), T('none', 8, 'common')
+    T('dial', 16, 'common'), T('buttons', 16, 'common'), T('shapes', 16, 'common'), T('clock', 10, 'uncommon'),
+    T('star', 10, 'uncommon'), T('screen', 9, 'uncommon'), T('heart', 6, 'rare'), T('none', 8, 'common')
   ],
-  limbColor: [C('silver', '#c2cbd0', 30, 'common'), C('navy', '#3d4f7a', 18, 'common'), C('pink', '#f29ab6', 14, 'uncommon'), C('yellow', '#f3cf4a', 12, 'uncommon'), C('mint', '#8fd3b8', 10, 'rare')],
-  pose: [T('standing', 34, 'common'), T('waving', 24, 'common'), T('cheering', 14, 'uncommon'), T('arms_out', 14, 'uncommon'), T('jumping', 8, 'rare')],
+  arms: [T('jointed', 30, 'common'), T('noodle', 22, 'common'), T('spring', 14, 'uncommon'), T('pincer', 12, 'uncommon'), T('stubby', 10, 'uncommon')],
+  legs: [T('jointed', 32, 'common'), T('spring', 14, 'uncommon'), T('wheels', 14, 'uncommon'), T('pegs', 14, 'common'), T('hover', 8, 'rare')],
+  pose: [T('standing', 30, 'common'), T('waving', 24, 'common'), T('cheering', 14, 'uncommon'), T('arms_out', 12, 'uncommon'), T('dancing', 12, 'uncommon'), T('jumping', 8, 'rare')],
+  holding: [
+    T('none', 40, 'common'), T('lollipop', 12, 'uncommon'), T('balloon', 10, 'uncommon'), T('wrench', 10, 'uncommon'),
+    T('flower', 10, 'uncommon'), T('star_wand', 8, 'rare'), T('magnet', 6, 'rare')
+  ],
   shadow: [C('blue', '#9cc3e6', 24, 'common'), C('pink', '#f2a7c3', 22, 'common'), C('yellow', '#f4d06b', 18, 'common'), C('lilac', '#c3b0e6', 12, 'uncommon'), C('mint', '#a6dcc4', 10, 'uncommon')],
-  confetti: [T('busy', 30, 'common'), T('some', 30, 'common'), T('lots', 14, 'uncommon'), T('stars_only', 10, 'uncommon'), T('none', 6, 'rare')]
+  confetti: [T('busy', 34, 'common'), T('some', 26, 'common'), T('lots', 18, 'uncommon'), T('stars_only', 8, 'uncommon'), T('none', 4, 'rare')]
 };
 
 // 1/1-only values: the engine swaps these in for one-of-ones (unless the trait is locked)
@@ -97,25 +122,28 @@ const ONE_OF_ONE = {
 };
 
 const CATEGORY_META = [
-  { key: 'headShape', label: 'Head' }, { key: 'headColor', label: 'Head color', swatch: 'hex' },
-  { key: 'eyes', label: 'Eyes' }, { key: 'mouth', label: 'Mouth' }, { key: 'topper', label: 'Topper' },
-  { key: 'bodyShape', label: 'Body' }, { key: 'bodyColor', label: 'Body color', swatch: 'hex' }, { key: 'chest', label: 'Chest panel' },
-  { key: 'limbColor', label: 'Limbs', swatch: 'hex' }, { key: 'pose', label: 'Pose' },
-  { key: 'confetti', label: 'Confetti' }, { key: 'shadow', label: 'Floor shadow', swatch: 'hex' },
+  { key: 'headShape', label: 'Head' }, { key: 'headColor', label: 'Head color', swatch: 'hex' }, { key: 'trim', label: 'Trim', swatch: 'hex' },
+  { key: 'eyes', label: 'Eyes' }, { key: 'nose', label: 'Nose' }, { key: 'mouth', label: 'Mouth' },
+  { key: 'topper', label: 'Topper' }, { key: 'ears', label: 'Side parts' },
+  { key: 'bodyShape', label: 'Body' }, { key: 'bodyColor', label: 'Body color', swatch: 'hex' }, { key: 'chest', label: 'Chest' },
+  { key: 'arms', label: 'Arms' }, { key: 'legs', label: 'Legs' }, { key: 'limbColor', label: 'Limb color', swatch: 'hex' },
+  { key: 'pose', label: 'Pose' }, { key: 'holding', label: 'Holding' },
+  { key: 'confetti', label: 'Doodles' }, { key: 'shadow', label: 'Floor glow', swatch: 'hex' },
   { key: 'paper', label: 'Paper' }, { key: 'background', label: 'Background', swatch: 'hex' }
 ];
-const MAJOR = ['headShape', 'eyes', 'topper', 'bodyShape'];
-const ORDER = ['background', 'paper', 'headShape', 'headColor', 'bodyColor', 'bodyShape', 'eyes', 'mouth', 'topper', 'chest', 'limbColor', 'pose', 'shadow', 'confetti'];
+const MAJOR = ['headShape', 'eyes', 'topper', 'ears', 'bodyShape', 'legs', 'holding'];
+const ORDER = ['background', 'paper', 'headShape', 'headColor', 'trim', 'bodyShape', 'bodyColor', 'limbColor', 'eyes', 'nose', 'mouth',
+  'topper', 'ears', 'chest', 'arms', 'legs', 'pose', 'holding', 'shadow', 'confetti'];
 
 // ---------- drawing helpers ----------
 const INK = '#2b2320';
+const BRIGHT = ['#f39a3d', '#ec5f9a', '#3fa7b0', '#f7c535', '#5aa9e6', '#9bd14b', '#9a6fd0', '#e8503e'];
 let HID = 0; // per-render id suffix so clip paths / gradients never collide when many SVGs share a page
 const f = (n) => Math.round(n * 10) / 10;
 function att(o) { let s = ''; for (const k in o) if (o[k] !== undefined && o[k] !== null) s += ` ${k}="${o[k]}"`; return s; }
 const P = (d, fill, sw, extra) => `<path${att(Object.assign({ d, fill: fill || 'none', stroke: INK, 'stroke-width': sw == null ? 4 : sw, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }, extra || {}))}/>`;
 const CIR = (cx, cy, r, fill, sw, extra) => `<circle${att(Object.assign({ cx: f(cx), cy: f(cy), r: f(r), fill, stroke: sw === 0 ? undefined : INK, 'stroke-width': sw == null ? 4 : sw }, extra || {}))}/>`;
 const ELL = (cx, cy, rx, ry, fill, sw, extra) => `<ellipse${att(Object.assign({ cx: f(cx), cy: f(cy), rx: f(rx), ry: f(ry), fill, stroke: sw === 0 ? undefined : INK, 'stroke-width': sw == null ? 4 : sw }, extra || {}))}/>`;
-// slightly wobbly rounded rectangle: corners jittered a touch so it reads hand-drawn
 function wobRect(rng, x, y, w, h, r) {
   const j = () => (rng() - 0.5) * 3;
   const a = [x + j(), y + j()], b = [x + w + j(), y + j()], c = [x + w + j(), y + h + j()], d = [x + j(), y + h + j()];
@@ -129,14 +157,20 @@ function star(cx, cy, r, pts) {
 function sparkle(cx, cy, r) { const i = r * 0.25; return `M${f(cx)} ${f(cy - r)} Q${f(cx + i)} ${f(cy - i)} ${f(cx + r)} ${f(cy)} Q${f(cx + i)} ${f(cy + i)} ${f(cx)} ${f(cy + r)} Q${f(cx - i)} ${f(cy + i)} ${f(cx - r)} ${f(cy)} Q${f(cx - i)} ${f(cy - i)} ${f(cx)} ${f(cy - r)}Z`; }
 function heart(cx, cy, s) { return `M${f(cx)} ${f(cy + s * 0.9)} C${f(cx - s * 1.4)} ${f(cy - s * 0.1)} ${f(cx - s * 0.7)} ${f(cy - s * 1.1)} ${f(cx)} ${f(cy - s * 0.35)} C${f(cx + s * 0.7)} ${f(cy - s * 1.1)} ${f(cx + s * 1.4)} ${f(cy - s * 0.1)} ${f(cx)} ${f(cy + s * 0.9)}Z`; }
 const anim = (on, s) => (on ? s : '');
+const pick = (rng, arr) => arr[Math.floor(rng() * arr.length)];
+const rod = (x1, y1, x2, y2, sw) => P(`M${f(x1)} ${f(y1)}L${f(x2)} ${f(y2)}`, 'none', sw || 4);
+// shiny ball: the building block of the whole family (rod ends, knobs, joints)
+const ball = (x, y, r, col) => CIR(x, y, r, col, 3.5) + `<path d="M${f(x - r * 0.55)} ${f(y - r * 0.05)} A${f(r * 0.55)} ${f(r * 0.55)} 0 0 1 ${f(x - r * 0.05)} ${f(y - r * 0.55)}" stroke="#fff" stroke-width="${f(Math.max(2, r * 0.25))}" fill="none" stroke-linecap="round" opacity=".85"/>`;
+const halfBall = (x, y, r, c1, c2) => CIR(x, y, r, c1, 0) + `<path d="M${f(x - r)} ${f(y)} A${f(r)} ${f(r)} 0 0 1 ${f(x + r)} ${f(y)}Z" fill="${c2}"/>` + CIR(x, y, r, 'none', 3.5);
+// outlined tube: thick ink under a coloured stroke
+const tube = (d, col, w) => P(d, 'none', (w || 8) + 7) + P(d, 'none', w || 8, { stroke: col });
+const sway = (on, cx, cy, deg, dur, ph) => (on ? `<animateTransform attributeName="transform" type="rotate" values="${-deg} ${f(cx)} ${f(cy)};${deg} ${f(cx)} ${f(cy)};${-deg} ${f(cx)} ${f(cy)}" dur="${dur}s" begin="-${ph || 0}s" repeatCount="indefinite"/>` : '');
 
-const DOODLE_COLORS = ['#ef6f9a', '#f08a3c', '#4fa7a3', '#e8b43a', '#6fb2e0', '#8c6bc8', '#e2533f', '#2b2320'];
-
-// ---------- parts ----------
+// ---------- paper + doodles ----------
 function drawPaper(bg, paper, rng) {
   let s = `<rect width="480" height="480" fill="${bg.hex}"/>`;
-  const ink = shadeColor(bg.hex, -14), dark = ['midnight', 'blueprint'].includes(bg.id);
-  const line = dark ? shadeColor(bg.hex, 18) : ink;
+  const dark = ['midnight', 'blueprint'].includes(bg.id);
+  const line = dark ? shadeColor(bg.hex, 18) : shadeColor(bg.hex, -14);
   if (paper.id === 'speckled') for (let i = 0; i < 90; i++) s += `<circle cx="${f(rng() * 480)}" cy="${f(rng() * 480)}" r="${f(0.6 + rng() * 1.3)}" fill="${line}" opacity=".55"/>`;
   if (paper.id === 'grid') { for (let k = 24; k < 480; k += 32) s += `<path d="M${k} 0V480M0 ${k}H480" stroke="${line}" stroke-width="1.2" opacity=".6"/>`; }
   if (paper.id === 'dots') for (let x = 20; x < 480; x += 30) for (let y = 20; y < 480; y += 30) s += `<circle cx="${x}" cy="${y}" r="2.2" fill="${line}" opacity=".6"/>`;
@@ -144,204 +178,360 @@ function drawPaper(bg, paper, rng) {
   return s;
 }
 
-function drawConfetti(kind, rng, live) {
+// doodles sit in a band hugging the figure (denser above the head), never off in the corners
+function drawDoodles(kind, rng, live, inkCol) {
   if (kind.id === 'none') return '';
-  const n = { busy: 16, some: 10, lots: 26, stars_only: 12 }[kind.id] || 12;
-  let s = '';
-  for (let i = 0, tries = 0; i < n && tries < 400; tries++) {
-    const x = 24 + rng() * 432, y = 24 + rng() * 380;
-    if (x > 120 && x < 360 && y > 70 && y < 440) continue; // keep the robot clear
-    i++;
-    const col = DOODLE_COLORS[Math.floor(rng() * DOODLE_COLORS.length)], kindN = kind.id === 'stars_only' ? (rng() < 0.6 ? 0 : 1) : Math.floor(rng() * 7);
-    const rot = Math.floor(rng() * 360), sz = 0.8 + rng() * 0.6;
+  const n = { busy: 22, some: 15, lots: 30, stars_only: 16 }[kind.id] || 18;
+  const placed = []; let s = '';
+  for (let tries = 0; placed.length < n && tries < 900; tries++) {
+    const a = rng() * Math.PI * 2, d = 1.04 + rng() * 0.36;
+    const x = 240 + Math.cos(a) * 122 * d, y = 236 + Math.sin(a) * 176 * d;
+    if (x < 18 || x > 462 || y < 16 || y > 408) continue;
+    if (y > 330 && Math.abs(x - 240) < 150) continue; // keep the feet and floor clear
+    if (placed.some(([px, py]) => (px - x) ** 2 + (py - y) ** 2 < 30 * 30)) continue;
+    placed.push([x, y]);
+    const c1 = pick(rng, BRIGHT), c2 = pick(rng, BRIGHT);
+    const k = kind.id === 'stars_only' ? (rng() < 0.55 ? 0 : 1) : Math.floor(rng() * 10);
+    const rot = Math.floor(rng() * 360), sz = 0.8 + rng() * 0.5;
     let g = '';
-    if (kindN === 0) g = P(star(0, 0, 10 * sz), col, 2.5);
-    else if (kindN === 1) g = P(sparkle(0, 0, 9 * sz), col, 0);
-    else if (kindN === 2) g = P(`M-12 0 A5 5 0 0 1 -12 -10 H8 A5 5 0 0 1 8 0Z`, col, 2.5) + P('M-2 -10V0', 'none', 2.5); // pill
-    else if (kindN === 3) g = P('M-9 0H9', 'none', 3) + CIR(-11, 0, 5, col, 2.5) + CIR(11, 0, 5, col, 2.5); // dumbbell
-    else if (kindN === 4) g = CIR(0, 0, 7 * sz, 'none', 3, { stroke: col });
-    else if (kindN === 5) g = CIR(0, 0, 4 * sz, col, 0);
-    else g = P('M-12 4L-6 -4L0 4L6 -4L12 4', 'none', 3, { stroke: col }); // squiggle
-    const tw = live ? `<animate attributeName="opacity" values="1;.35;1" dur="${f(1.6 + rng() * 2)}s" begin="${f(rng() * 2)}s" repeatCount="indefinite"/>` : '';
-    s += `<g transform="translate(${f(x)} ${f(y)}) rotate(${rot})">${tw}${g}</g>`;
+    if (k === 0) g = P(star(0, 0, 10 * sz), c1, 2.5);
+    else if (k === 1) g = P(sparkle(0, 0, 10 * sz), inkCol, 0);
+    else if (k === 2) g = rod(0, 4, 0, 18, 3) + ball(0, 0, 7 * sz, c1);                              // ball on a stick
+    else if (k === 3) g = `<g transform="scale(${f(sz)})">${P('M-11 -5 A5 5 0 0 0 -11 5 H0 V-5Z', c1, 2.5)}${P('M0 -5 H11 A5 5 0 0 1 11 5 H0Z', c2, 2.5)}</g>`; // pill
+    else if (k === 4) g = `<g transform="scale(${f(sz)})">${P('M-4 -14 C-9 -6 -3 0 -5 8 Q0 14 5 8 C3 0 9 -6 4 -14 Q0 -17 -4 -14Z', c1, 2.5)}${P('M-5 -6H5', 'none', 2.5, { stroke: '#fff' })}</g>`; // juggling pin
+    else if (k === 5) g = CIR(0, 0, 7 * sz, 'none', 3, { stroke: c1 }) + CIR(0, 0, 7 * sz + 3, 'none', 1.5);   // ring
+    else if (k === 6) g = halfBall(0, 0, 7 * sz, c1, c2);
+    else if (k === 7) g = rod(-9, 0, 9, 0, 3) + ball(-11, 0, 5, c1) + ball(11, 0, 5, c2);                   // dumbbell
+    else if (k === 8) g = P('M-12 4L-6 -4L0 4L6 -4L12 4', 'none', 3, { stroke: c1 });
+    else g = CIR(0, 0, 3.5 * sz, inkCol, 0);
+    const fl = live ? `<animateTransform attributeName="transform" type="translate" values="0 0;0 ${f(-3 - rng() * 4)};0 0" dur="${f(1.8 + rng() * 2)}s" begin="-${f(rng() * 2)}s" repeatCount="indefinite"/>` : '';
+    s += `<g transform="translate(${f(x)} ${f(y)})"><g>${fl}<g transform="rotate(${rot})">${g}</g></g></g>`;
   }
   return s;
 }
 
-// head geometry: returns outline path + where the face and topper sit
-function headGeo(shape, rng) {
-  const cx = 240;
+// ---------- head ----------
+function drawHead(shape, fill, hex, trim, rng) {
+  const dk = shadeColor(hex, -20), lt = shadeColor(hex, 25);
+  const hi = (d) => `<path d="${d}" stroke="#fff" stroke-width="5" fill="none" stroke-linecap="round" opacity=".55"/>`;
   switch (shape) {
-    case 'box': return { d: wobRect(rng, 172, 118, 136, 112, 12), top: 118, fy: 174, w: 136 };
-    case 'tall_box': return { d: wobRect(rng, 186, 96, 108, 136, 12), top: 96, fy: 168, w: 108 };
-    case 'capsule': return { d: wobRect(rng, 180, 110, 120, 122, 50), top: 110, fy: 172, w: 120 };
-    case 'bucket': return { d: `M174 116 L306 116 L290 230 L190 230 Z`, top: 116, fy: 170, w: 118, rim: true };
-    case 'mask': return { d: `M${cx} 104 C306 104 312 160 300 196 C290 226 268 236 ${cx} 236 C212 236 190 226 180 196 C168 160 174 104 ${cx} 104Z`, top: 104, fy: 170, w: 120 };
-    case 'tv': return { d: wobRect(rng, 164, 122, 152, 108, 14), top: 122, fy: 176, w: 152, screen: true };
-    case 'lightbulb': return { d: `M${cx} 96 C292 96 306 140 292 172 C284 190 276 200 274 214 L206 214 C204 200 196 190 188 172 C174 140 188 96 ${cx} 96Z`, top: 96, fy: 158, w: 110, bulb: true };
+    case 'block': return { cx: 240, top: 108, hb: 224, w: 128, eyeY: 154, noseY: 178, mouthY: 200, sL: [176, 160], sR: [304, 160],
+      svg: P(wobRect(rng, 176, 108, 128, 116, 10), fill) + P('M292 120V212', 'none', 6, { stroke: dk, opacity: '.45' }) + [[186, 118], [294, 118], [186, 214], [294, 214]].map(([x, y]) => CIR(x, y, 2.6, INK, 0)).join('') };
+    case 'cube': return { cx: 234, top: 98, hb: 224, w: 108, eyeY: 158, noseY: 180, mouthY: 202, sL: [180, 168], sR: [312, 156],
+      svg: P('M180 118 L204 98 L312 98 L288 118 Z', lt) + P('M288 118 L312 98 L312 204 L288 224 Z', dk) + P(wobRect(rng, 180, 118, 108, 106, 4), fill) + CIR(300, 160, 5, trim, 2.5) };
+    case 'dome': return { cx: 240, top: 92, hb: 234, w: 88, eyeY: 140, noseY: 158, mouthY: 174, sL: [190, 214], sR: [290, 214], glass: true,
+      svg: P(wobRect(rng, 190, 194, 100, 40, 6), fill) + P('M196 196 C196 118 218 92 240 92 C262 92 284 118 284 196 Z', '#fff2b0', 4, { 'fill-opacity': '.94' })
+        + hi('M210 150 Q210 116 232 104') + P('M206 224 L214 206 L222 224Z', trim, 2.5) + CIR(240, 214, 6, '#fff', 2.5) + P('M255 207h13v13h-13z', shadeColor(trim, -25), 2.5) };
+    case 'mask': return { cx: 240, top: 100, hb: 236, w: 116, eyeY: 160, noseY: 184, mouthY: 208, sL: [184, 166], sR: [296, 166],
+      svg: P('M180 112 Q240 96 300 112 L296 180 Q290 226 240 238 Q190 226 184 180 Z', fill) + P('M181 116 Q240 100 299 116 L298 136 Q240 122 182 136Z', trim, 3.5)
+        + CIR(240, 121, 6, '#fff', 2.5) + ELL(196, 200, 8, 5, '#f58fb0', 0, { opacity: '.75' }) + ELL(284, 200, 8, 5, '#f58fb0', 0, { opacity: '.75' }) };
+    case 'pot': return { cx: 240, top: 90, hb: 226, w: 112, eyeY: 166, noseY: 188, mouthY: 208, sL: [184, 172], sR: [296, 172],
+      svg: P('M180 132 L300 132 L292 226 L188 226Z', fill) + P('M188 118 L195 90 L285 90 L292 118Z', trim) + P(wobRect(rng, 166, 116, 148, 16, 6), shadeColor(trim, -15)) + P('M200 100H280', 'none', 3, { stroke: '#fff', opacity: '.6' }) };
+    case 'egg': return { cx: 240, top: 90, hb: 238, w: 120, eyeY: 154, noseY: 178, mouthY: 202, sL: [177, 168], sR: [303, 168],
+      svg: ELL(240, 164, 64, 74, fill) + hi('M196 140 Q200 112 222 100') + P('M182 178 Q240 196 298 178', 'none', 3, { stroke: dk, opacity: '.6' }) };
+    case 'tin': return { cx: 240, top: 95, hb: 226, w: 112, eyeY: 160, noseY: 182, mouthY: 204, sL: [184, 166], sR: [296, 166],
+      svg: P(wobRect(rng, 184, 106, 112, 120, 6), fill) + ELL(240, 106, 56, 11, lt) + P('M186 128 Q240 140 294 128', 'none', 3) + P('M186 212 Q240 224 294 212', 'none', 3) + hi('M198 140V196') };
+    default: return { cx: 240, top: 94, hb: 230, w: 86, eyeY: 142, noseY: 172, mouthY: 202, sL: [198, 170], sR: [282, 170],
+      svg: P(wobRect(rng, 198, 94, 84, 136, 14), fill) + P('M212 108H268', 'none', 6, { stroke: trim }) + P('M212 216H268', 'none', 6, { stroke: trim }) };
   }
 }
 
-function drawHead(geo, color, rng, live) {
-  let s = '';
-  if (geo.bulb) {
-    s += P(geo.d, '#fff3b0', 4, { 'fill-opacity': '.9' });
-    s += `<path d="M210 120 Q222 104 238 104" stroke="#fff" stroke-width="5" fill="none" stroke-linecap="round" opacity=".8"/>`;
-    s += P(wobRect(rng, 202, 212, 76, 28, 6), color.hex) + P('M204 222H276M206 231H274', 'none', 3);
-    if (live) s += `<ellipse cx="240" cy="160" rx="70" ry="66" fill="#fff6a0" opacity=".25"><animate attributeName="opacity" values=".1;.35;.1" dur="2.2s" repeatCount="indefinite"/></ellipse>`;
-    return s;
-  }
-  s += P(geo.d, color.id === 'rainbow' ? `url(#rb${HID})` : color.hex);
-  // simple highlight + shading so the flat colour has a hand-coloured feel
-  s += `<path d="${geo.d}" fill="${shadeColor(color.hex, -18)}" opacity=".18" transform="translate(6 6)" clip-path="url(#hc${HID})"/>`;
-  if (geo.rim) s += P(wobRect(rng, 166, 108, 148, 16, 6), shadeColor(color.hex, -12));
-  if (geo.screen) s += P(wobRect(rng, 180, 134, 120, 84, 10), '#2f3b37', 3) + `<path d="M188 142 L208 142" stroke="#fff" stroke-width="3" opacity=".5" stroke-linecap="round"/>`;
-  // bolts on the sides
-  if (!geo.rim && !geo.bulb) { const y = geo.fy - 4, hw = geo.w / 2; s += CIR(240 - hw - 6, y, 8, shadeColor(color.hex, -10), 3) + CIR(240 + hw + 6, y, 8, shadeColor(color.hex, -10), 3); }
-  if (color.id === 'chrome') s += `<path d="M196 128 Q210 120 226 122" stroke="#fff" stroke-width="6" fill="none" stroke-linecap="round" opacity=".9"/>`;
-  return s;
-}
-
-function drawEyes(kind, geo, rng, live, screen) {
-  const y = geo.fy - 10, dx = Math.min(32, geo.w * 0.26), L = 240 - dx, R = 240 + dx;
-  const lookX = (rng() - 0.5) * 8, lookY = (rng() - 0.5) * 6;
+function drawEyes(kind, g, rng, live) {
+  const y = g.eyeY, dx = g.glass ? 22 : Math.max(20, Math.min(30, g.w * 0.25)), L = g.cx - dx, R = g.cx + dx, r = g.w < 100 ? 15 : 17;
+  const lookX = (rng() - 0.5) * 7, lookY = (rng() - 0.5) * 5;
   const wig = live ? `<animateTransform attributeName="transform" type="translate" values="0 0;3 -2;-3 1;0 0" dur="${f(1.8 + rng())}s" repeatCount="indefinite"/>` : '';
-  const white = screen ? '#bff3d0' : '#fff';
-  const pupil = (x, yy, r) => `<g>${wig}${CIR(x + lookX, yy + lookY, r, INK, 0)}${CIR(x + lookX - r * 0.3, yy + lookY - r * 0.35, r * 0.3, '#fff', 0)}</g>`;
+  const pupil = (x, yy, pr) => `<g>${wig}${CIR(x + lookX, yy + lookY, pr, INK, 0)}${CIR(x + lookX - pr * 0.3, yy + lookY - pr * 0.35, Math.max(1.2, pr * 0.3), '#fff', 0)}</g>`;
+  let s = '';
+  if (g.glass) s += P(`M${L} 196 Q${L - 8} ${y + 28} ${L} ${y + r}`, 'none', 4) + P(`M${R} 196 Q${R + 8} ${y + 28} ${R} ${y + r}`, 'none', 4); // eyes on stalks
   switch (kind) {
-    case 'googly': return CIR(L, y, 21, white) + CIR(R, y, 21, white) + pupil(L, y, 8) + pupil(R, y, 8);
-    case 'mismatched': return CIR(L - 2, y - 2, 25, white) + CIR(R + 2, y + 2, 14, white) + pupil(L, y - 2, 8) + pupil(R, y + 2, 5);
-    case 'cyclops': return CIR(240, y, 26, white) + pupil(240, y, 11);
-    case 'goggles': return CIR(L, y, 20, '#9aa7ad') + CIR(R, y, 20, '#9aa7ad') + CIR(L, y, 12, '#fffbe8', 3) + CIR(R, y, 12, '#fffbe8', 3) + pupil(L, y, 5) + pupil(R, y, 5) + P(`M${L + 20} ${y}H${R - 20}`, 'none', 4);
-    case 'sleepy': return CIR(L, y, 16, white) + CIR(R, y, 16, white) + pupil(L, y + 6, 6) + pupil(R, y + 6, 6) + P(`M${L - 16} ${y} A16 16 0 0 1 ${L + 16} ${y}Z`, shadeColor('#a0a0a0', 10)) + P(`M${R - 16} ${y} A16 16 0 0 1 ${R + 16} ${y}Z`, shadeColor('#a0a0a0', 10));
+    case 'big_yellow': return s + CIR(L, y, r + 1, '#ffd23f') + CIR(R, y, r + 1, '#ffd23f') + pupil(L, y, 4.5) + pupil(R, y, 4.5);
+    case 'googly': return s + CIR(L, y, r, '#fff') + CIR(R, y, r, '#fff') + pupil(L, y, 7) + pupil(R, y, 7);
+    case 'mismatched': return s + CIR(L - 2, y - 2, r + 5, '#fff') + CIR(R + 2, y + 3, r - 5, '#ffd23f') + pupil(L - 2, y - 2, 7) + pupil(R + 2, y + 3, 4);
+    case 'beady': return s + CIR(L, y, r - 4, '#fff', 3.5) + CIR(R, y, r - 4, '#fff', 3.5) + pupil(L, y, 5.5) + pupil(R, y, 5.5);
+    case 'cyclops': return (g.glass ? P(`M${g.cx} 196V${y + r + 6}`, 'none', 4) : '') + CIR(g.cx, y, r + 8, '#ffd23f') + CIR(g.cx, y, r - 2, '#fff', 3) + pupil(g.cx, y, 8);
+    case 'goggles': return s + CIR(L, y, r + 2, '#9aa7ad') + CIR(R, y, r + 2, '#9aa7ad') + CIR(L, y, r - 6, '#fffbe8', 3) + CIR(R, y, r - 6, '#fffbe8', 3) + pupil(L, y, 4.5) + pupil(R, y, 4.5) + P(`M${L + r + 2} ${y}H${R - r - 2}`, 'none', 4);
+    case 'sleepy': return s + CIR(L, y, r - 1, '#fff') + CIR(R, y, r - 1, '#fff') + pupil(L, y + 5, 5.5) + pupil(R, y + 5, 5.5)
+      + P(`M${L - r + 1} ${y} A${r - 1} ${r - 1} 0 0 1 ${L + r - 1} ${y}Z`, '#b9c0c4') + P(`M${R - r + 1} ${y} A${r - 1} ${r - 1} 0 0 1 ${R + r - 1} ${y}Z`, '#b9c0c4');
     case 'spiral': {
-      const sp = (x) => { let d = ''; for (let i = 0; i < 26; i++) { const a = i * 0.62, r = 1 + i * 0.55; d += (i ? 'L' : 'M') + f(x + Math.cos(a) * r) + ' ' + f(y + Math.sin(a) * r); } return d; };
+      const sp = (x) => { let d = ''; for (let i = 0; i < 24; i++) { const a = i * 0.62, rr = 1 + i * 0.5; d += (i ? 'L' : 'M') + f(x + Math.cos(a) * rr) + ' ' + f(y + Math.sin(a) * rr); } return d; };
       const spin = (x) => (live ? `<animateTransform attributeName="transform" type="rotate" values="0 ${x} ${y};360 ${x} ${y}" dur="3s" repeatCount="indefinite"/>` : '');
-      return CIR(L, y, 17, white) + CIR(R, y, 17, white) + `<g>${spin(L)}${P(sp(L), 'none', 3)}</g><g>${spin(R)}${P(sp(R), 'none', 3)}</g>`;
+      return s + CIR(L, y, r, '#fff') + CIR(R, y, r, '#fff') + `<g>${spin(L)}${P(sp(L), 'none', 3)}</g><g>${spin(R)}${P(sp(R), 'none', 3)}</g>`;
     }
-    case 'hearts': return P(heart(L, y, 14), '#ef3b5d', 3) + P(heart(R, y, 14), '#ef3b5d', 3);
+    case 'hearts': return s + P(heart(L, y, 14), '#ef3b5d', 3) + P(heart(R, y, 14), '#ef3b5d', 3);
     case 'stars': {
       const glow = live ? `<animate attributeName="opacity" values=".4;.9;.4" dur="1.4s" repeatCount="indefinite"/>` : '';
-      return `<g>${glow}${CIR(L, y, 20, '#fff3a0', 0)}${CIR(R, y, 20, '#fff3a0', 0)}</g>` + P(star(L, y, 15), '#f6c234', 3) + P(star(R, y, 15), '#f6c234', 3);
+      return s + `<g>${glow}${CIR(L, y, 19, '#fff3a0', 0)}${CIR(R, y, 19, '#fff3a0', 0)}</g>` + P(star(L, y, 15), '#f6c234', 3) + P(star(R, y, 15), '#f6c234', 3);
     }
+  }
+  return s;
+}
+
+function drawNose(kind, g, hex, rng) {
+  const x = g.cx, y = g.noseY;
+  switch (kind) {
+    case 'triangle': return P(`M${x} ${y - 9} L${x + 8} ${y + 7} L${x - 8} ${y + 7} Z`, shadeColor(hex, -38), 3);
+    case 'button': return ball(x, y, 6, '#e8503e');
+    case 'bolt': return CIR(x, y, 6.5, '#c9d1d6', 3) + P(`M${x - 4} ${y - 1}L${x + 4} ${y + 1}`, 'none', 2);
+    case 'long': return P(wobRect(rng, x - 3, y - 5, 30, 10, 4), '#f6a04d', 3) + ball(x + 30, y, 6, '#e8503e');
+    case 'bulb': return ball(x, y + 1, 9, '#f27cae');
   }
   return '';
 }
 
-function drawMouth(kind, geo, rng) {
-  const y = geo.fy + 32, w = Math.min(64, geo.w * 0.5);
+function drawMouth(kind, g, rng) {
+  const y = g.mouthY, cx = g.cx, w = Math.min(68, g.w * 0.56), x0 = cx - w / 2, x1 = cx + w / 2;
   switch (kind) {
-    case 'toothy_grin': {
-      let s = P(wobRect(rng, 240 - w / 2, y - 10, w, 22, 6), '#fff');
-      for (let i = 1; i < 6; i++) s += P(`M${f(240 - w / 2 + (w / 6) * i)} ${y - 10}V${y + 12}`, 'none', 3);
-      return s + P(`M${240 - w / 2} ${y + 1}H${240 + w / 2}`, 'none', 2.5);
-    }
-    case 'big_grin': {
-      let s = P(`M${240 - w / 2 - 4} ${y - 10} Q240 ${y + 30} ${240 + w / 2 + 4} ${y - 10} Z`, '#fff');
-      for (let i = 1; i < 5; i++) { const x = 240 - w / 2 + (w / 5) * i; s += P(`M${f(x)} ${y - 10}V${f(y + 4)}`, 'none', 2.5); }
+    case 'wide_grin': {
+      const lo = (t) => y - 8 + 2 * t * (1 - t) * 34, up = (t) => y - 8 + 2 * t * (1 - t) * 10;
+      let s = P(`M${f(x0 - 4)} ${y - 8} Q${cx} ${y + 26} ${f(x1 + 4)} ${y - 8} Q${cx} ${y + 2} ${f(x0 - 4)} ${y - 8}Z`, '#fff', 4);
+      for (let i = 1; i < 6; i++) { const t = i / 6, x = x0 - 4 + (w + 8) * t; s += P(`M${f(x)} ${f(up(t) + 1)}V${f(lo(t) - 2)}`, 'none', 2.5); }
       return s;
     }
-    case 'zigzag': { let d = `M${240 - w / 2} ${y}`; for (let i = 1; i <= 6; i++) d += `L${f(240 - w / 2 + (w / 6) * i)} ${i % 2 ? y - 8 : y + 6}`; return P(d, 'none', 5); }
-    case 'grille': { let s = P(wobRect(rng, 240 - w / 2, y - 12, w, 26, 4), '#5a6166'); for (let k = -6; k <= 6; k += 6) s += P(`M${240 - w / 2 + 6} ${y + k}H${240 + w / 2 - 6}`, 'none', 2.5, { stroke: '#cfd6da' }); return s; }
-    case 'ooh': return ELL(240, y, 11, 14, '#5b2a2a');
-    case 'smirk': return P(`M${240 - w / 2} ${y} Q${240} ${y + 12} ${240 + w / 2} ${y - 8}`, 'none', 5);
-    case 'fangs': return P(`M${240 - w / 2} ${y - 4} Q240 ${y + 8} ${240 + w / 2} ${y - 4}`, 'none', 5) + P(`M${240 - 14} ${y}L${240 - 9} ${y + 12}L${240 - 4} ${y + 2}Z`, '#fff', 2.5) + P(`M${240 + 4} ${y + 2}L${240 + 9} ${y + 12}L${240 + 14} ${y}Z`, '#fff', 2.5);
-    case 'tongue': return P(`M${240 - w / 2} ${y - 6} Q240 ${y + 18} ${240 + w / 2} ${y - 6} Z`, '#5b2a2a') + P(`M${240 - 2} ${y + 2} Q${240 + 10} ${y + 26} ${240 + 18} ${y + 4}`, '#ef6f9a', 3);
-  }
-  return '';
-}
-
-function drawTopper(kind, geo, rng, live) {
-  const t = geo.top, col = DOODLE_COLORS[Math.floor(rng() * 6)];
-  switch (kind) {
-    case 'antenna': return P(`M240 ${t}L${240 + (rng() - 0.5) * 16} ${t - 36}`, 'none', 4) + CIR(240, t - 40, 9, col) + anim(live, `<circle cx="240" cy="${t - 40}" r="14" fill="${col}" opacity=".3"><animate attributeName="r" values="9;17;9" dur="1.6s" repeatCount="indefinite"/></circle>`);
-    case 'twin_antennae': return P(`M226 ${t}L206 ${t - 40}M254 ${t}L274 ${t - 40}`, 'none', 4) + CIR(204, t - 44, 8, col) + CIR(276, t - 44, 8, DOODLE_COLORS[(DOODLE_COLORS.indexOf(col) + 2) % 6]);
-    case 'propeller': {
-      const spin = live ? `<animateTransform attributeName="transform" type="scale" values="1 1;0.15 1;1 1" dur=".5s" repeatCount="indefinite" additive="sum"/>` : '';
-      return P(`M240 ${t}V${t - 28}`, 'none', 4) + `<g transform="translate(240 ${t - 30})"><g>${spin}${ELL(-24, 0, 24, 7, col, 3)}${ELL(24, 0, 24, 7, shadeColor(col, -15), 3)}</g></g>` + CIR(240, t - 30, 5, INK, 0);
+    case 'toothy_box': {
+      let s = P(wobRect(rng, x0, y - 11, w, 22, 6), '#fff');
+      for (let i = 1; i < 6; i++) s += P(`M${f(x0 + (w / 6) * i)} ${y - 11}V${y + 11}`, 'none', 2.5);
+      return s + P(`M${f(x0)} ${y}H${f(x1)}`, 'none', 2.5);
     }
-    case 'spring': { let d = `M240 ${t}`; for (let i = 1; i <= 7; i++) d += `L${i % 2 ? 228 : 252} ${t - i * 6}`; return `<g>${anim(live, `<animateTransform attributeName="transform" type="translate" values="0 0;0 -6;0 0" dur=".7s" repeatCount="indefinite"/>`)}${P(d + `L240 ${t - 48}`, 'none', 3.5)}${CIR(240, t - 54, 10, col)}</g>`; }
-    case 'bulb': return P(wobRect(rng, 230, t - 14, 20, 14, 3), '#9aa7ad', 3) + CIR(240, t - 28, 15, '#fff3a0', 3) + anim(live, `<circle cx="240" cy="${t - 28}" r="22" fill="#fff3a0" opacity=".35"><animate attributeName="opacity" values=".1;.5;.1" dur="1.3s" repeatCount="indefinite"/></circle>`);
-    case 'halo': return `<g>${anim(live, `<animateTransform attributeName="transform" type="translate" values="0 0;0 -5;0 0" dur="2s" repeatCount="indefinite"/>`)}${ELL(240, t - 24, 38, 9, 'none', 9, { stroke: INK })}${ELL(240, t - 24, 38, 9, 'none', 5, { stroke: '#f6c234' })}</g>`;
-    case 'satellite': return P(`M240 ${t}V${t - 20}`, 'none', 4) + P(`M214 ${t - 22} Q240 ${t - 64} 266 ${t - 22} Z`, '#d9dee1') + P(`M240 ${t - 30}L252 ${t - 44}`, 'none', 3) + CIR(254, t - 46, 4, col, 2.5);
-    case 'crown': return P(`M206 ${t + 2} L210 ${t - 30} L226 ${t - 14} L240 ${t - 36} L254 ${t - 14} L270 ${t - 30} L274 ${t + 2} Z`, '#f6c234') + CIR(240, t - 12, 4, '#ef3b5d', 2);
+    case 'smile': return P(`M${f(x0 + 4)} ${y - 6} Q${cx} ${y + 16} ${f(x1 - 4)} ${y - 6}`, 'none', 5);
+    case 'gap_tooth': return P(`M${f(x0 + 2)} ${y - 6} Q${cx} ${y + 14} ${f(x1 - 2)} ${y - 6}`, 'none', 5) + P(`M${cx - 6} ${y + 3}h12v10h-12z`, '#fff', 3);
+    case 'zigzag': { let d = `M${f(x0)} ${y}`; for (let i = 1; i <= 6; i++) d += `L${f(x0 + (w / 6) * i)} ${i % 2 ? y - 8 : y + 6}`; return P(d, 'none', 5); }
+    case 'ooh': return ELL(cx, y, 10, 13, '#5b2a2a');
+    case 'grille': { let s = P(wobRect(rng, x0, y - 12, w, 26, 4), '#5a6166'); for (let k = -6; k <= 6; k += 6) s += P(`M${f(x0 + 6)} ${y + k}H${f(x1 - 6)}`, 'none', 2.5, { stroke: '#cfd6da' }); return s; }
+    case 'fangs': return P(`M${f(x0)} ${y - 4} Q${cx} ${y + 8} ${f(x1)} ${y - 4}`, 'none', 5) + P(`M${cx - 14} ${y}L${cx - 9} ${y + 12}L${cx - 4} ${y + 2}Z`, '#fff', 2.5) + P(`M${cx + 4} ${y + 2}L${cx + 9} ${y + 12}L${cx + 14} ${y}Z`, '#fff', 2.5);
   }
   return '';
 }
 
-function drawChest(kind, cx, cy, rng, live) {
+// head-top mechanics, drawn behind the head so stems disappear into it
+function drawTopper(kind, g, rng, live) {
+  const t = g.top, x = g.cx, c1 = pick(rng, BRIGHT), c2 = pick(rng, BRIGHT), ph = f(rng() * 2);
   switch (kind) {
-    case 'dial': return CIR(cx, cy, 15, '#fffbe8', 3) + `<g>${live ? `<animateTransform attributeName="transform" type="rotate" values="-40 ${cx} ${cy};40 ${cx} ${cy};-40 ${cx} ${cy}" dur="2.4s" repeatCount="indefinite"/>` : ''}${P(`M${cx} ${cy}L${cx + 8} ${cy - 9}`, 'none', 3)}</g>`;
-    case 'buttons': return CIR(cx - 14, cy, 6, '#ef6f9a', 3) + CIR(cx, cy, 6, '#f6c234', 3) + CIR(cx + 14, cy, 6, '#4fa7a3', 3);
-    case 'shapes': return P(`M${cx - 20} ${cy + 7}L${cx - 12} ${cy - 7}L${cx - 4} ${cy + 7}Z`, '#f6c234', 2.5) + CIR(cx + 6, cy, 6, '#ef6f9a', 2.5) + P(`M${cx + 14} ${cy - 6}h11v12h-11z`, '#6fb2e0', 2.5);
-    case 'star': return P(star(cx, cy, 15), '#f6c234', 3);
-    case 'screen': return P(wobRect(rng, cx - 20, cy - 12, 40, 24, 4), '#2f3b37', 3) + P(`M${cx - 14} ${cy}L${cx - 6} ${cy}L${cx - 2} ${cy - 7}L${cx + 4} ${cy + 6}L${cx + 8} ${cy}L${cx + 14} ${cy}`, 'none', 2, { stroke: '#7dffa8' });
-    case 'clock': return CIR(cx, cy, 14, '#fffbe8', 3) + P(`M${cx} ${cy}V${cy - 9}M${cx} ${cy}H${cx + 7}`, 'none', 2.5);
-    case 'heart': return `<g>${live ? `<animate attributeName="opacity" values="1;.6;1" dur=".9s" repeatCount="indefinite"/>` : ''}${P(heart(cx, cy, 12), '#ef3b5d', 3)}</g>`;
+    case 'ball_antenna': { const tx = x + (rng() - 0.5) * 30; return `<g>${sway(live, x, t, 8, 2.2, ph)}${rod(x, t + 6, tx, t - 40)}${ball(tx, t - 44, 10, c1)}</g>`; }
+    case 'twin_bobbles': return `<g>${sway(live, x - 14, t, 9, 1.9, ph)}${P(`M${x - 14} ${t + 6} Q${x - 30} ${t - 18} ${x - 40} ${t - 40}`, 'none', 4)}${ball(x - 41, t - 45, 9, c1)}</g>`
+      + `<g>${sway(live, x + 14, t, 9, 2.3, ph)}${P(`M${x + 14} ${t + 6} Q${x + 30} ${t - 18} ${x + 40} ${t - 40}`, 'none', 4)}${halfBall(x + 41, t - 45, 9, c2, c1)}</g>`;
+    case 'propeller': {
+      const spin = live ? `<animateTransform attributeName="transform" type="scale" values="1 1;0.12 1;1 1" dur=".5s" repeatCount="indefinite"/>` : '';
+      return rod(x, t + 6, x, t - 30) + `<g transform="translate(${x} ${t - 32})"><g>${spin}${rod(-40, 0, 40, 0, 4)}${ELL(-22, 0, 18, 6, c1, 3)}${ELL(22, 0, 18, 6, c2, 3)}${ball(-44, 0, 7, c2)}${ball(44, 0, 7, c1)}</g></g>` + ball(x, t - 32, 5, INK);
+    }
+    case 'coil': {
+      let d = ''; const N = 140, xa = x - g.w / 2 + 14, xb = x + g.w / 2 - 14;
+      for (let i = 0; i <= N; i++) {
+        const u = i / N, a = u * Math.PI * 2 * 8, bx = xa + (xb - xa) * u, by = t + 8 - Math.sin(Math.PI * u) * 52;
+        d += (i ? 'L' : 'M') + f(bx - Math.sin(a) * 9) + ' ' + f(by + (Math.cos(a) - 1) * 9);
+      }
+      const wob = live ? `<animateTransform attributeName="transform" type="translate" values="0 0;0 -5;0 0" dur=".9s" repeatCount="indefinite"/>` : '';
+      return `<g>${wob}${P(d, 'none', 3.5)}</g>`;
+    }
+    case 'spark': {
+      const fl = live ? `<animate attributeName="opacity" values="1;.2;1" dur=".7s" repeatCount="indefinite"/>` : '';
+      let sp = ''; for (let i = 0; i < 6; i++) { const a = -Math.PI / 2 + (i - 2.5) * 0.48; sp += rod(x + Math.cos(a) * 17, t - 46 + Math.sin(a) * 17, x + Math.cos(a) * 26, t - 46 + Math.sin(a) * 26, 3); }
+      return rod(x, t + 6, x, t - 36) + ball(x, t - 46, 10, c1) + `<g>${fl}${sp.replace(/stroke="#2b2320"/g, `stroke="${c2}"`)}</g>`;
+    }
+    case 'halo': {
+      const fl = live ? `<animateTransform attributeName="transform" type="translate" values="0 0;0 -6;0 0" dur="2s" repeatCount="indefinite"/>` : '';
+      return `<g>${fl}${ELL(x, t - 22, 34, 8, 'none', 9)}${ELL(x, t - 22, 34, 8, 'none', 4.5, { stroke: '#f7d046' })}${ELL(x, t - 42, 22, 6, 'none', 8)}${ELL(x, t - 42, 22, 6, 'none', 4, { stroke: c1 })}</g>`;
+    }
+    case 'egg_stick': {
+      const ex = x + 6, ey = t - 52;
+      return `<g>${sway(live, x, t, 6, 2.6, ph)}${rod(x, t + 6, ex, ey + 12)}${P(`M${ex - 18} ${ey} C${ex - 20} ${ey - 16} ${ex - 2} ${ey - 20} ${ex + 6} ${ey - 15} C${ex + 22} ${ey - 16} ${ex + 22} ${ey + 4} ${ex + 10} ${ey + 10} C${ex - 2} ${ey + 16} ${ex - 18} ${ey + 12} ${ex - 18} ${ey}Z`, '#fffdf4', 3.5)}${ball(ex + 1, ey - 2, 8, '#f6b21b')}</g>`;
+    }
+    case 'windup_key': {
+      const spin = live ? `<animateTransform attributeName="transform" type="scale" values="1 1;-1 1;1 1" dur="1.6s" repeatCount="indefinite"/>` : '';
+      return rod(x, t + 6, x, t - 22, 6) + `<g transform="translate(${x} ${t - 36})"><g>${spin}${P('M0 0 C-10 -14 -30 -14 -30 0 C-30 14 -10 14 0 0 C10 14 30 14 30 0 C30 -14 10 -14 0 0Z', c1, 4)}${CIR(-17, 0, 4, '#fff', 2.5)}${CIR(17, 0, 4, '#fff', 2.5)}</g></g>`;
+    }
+    case 'flower_pot': return P(`M${x - 16} ${t - 2} L${x + 16} ${t - 2} L${x + 12} ${t - 22} L${x - 12} ${t - 22}Z`, '#d9784a', 3.5) + P(`M${x - 18} ${t - 26}h36v6h-36z`, '#c4653c', 3)
+      + `<g>${sway(live, x, t - 26, 7, 2.4, ph)}${P(`M${x} ${t - 26} Q${x - 6} ${t - 44} ${x} ${t - 58}`, 'none', 3.5, { stroke: '#4a8a3c' })}${[0, 1, 2, 3, 4].map((i) => ball(x + Math.cos(i * 1.257) * 9, t - 66 + Math.sin(i * 1.257) * 9, 6, c1)).join('')}${ball(x, t - 66, 5, '#f7d046')}</g>`;
   }
   return '';
 }
 
-function bodyGeo(shape, rng) {
+// parts bolted to the sides of the head: back = behind the head, front = on top of it
+function drawEars(kind, g, trim, rng, live) {
+  const [lx, ly] = g.sL, [rx, ry] = g.sR, c1 = pick(rng, BRIGHT), c2 = pick(rng, BRIGHT);
+  const out = { back: '', front: '' };
+  switch (kind) {
+    case 'ball_rods':
+      out.back = rod(lx + 6, ly, lx - 30, ly - 24) + rod(rx - 6, ry, rx + 30, ry - 24);
+      out.front = ball(lx - 33, ly - 26, 11, c1) + halfBall(rx + 33, ry - 26, 11, c2, c1);
+      break;
+    case 'discs': out.front = CIR(lx - 3, ly, 15, trim) + CIR(lx - 3, ly, 6, '#fff', 3) + CIR(rx + 3, ry, 15, trim) + CIR(rx + 3, ry, 6, '#fff', 3); break;
+    case 'bolts': out.back = P(`M${lx - 20} ${ly - 6}h24v12h-24z`, '#c9d1d6', 3.5) + P(`M${rx - 4} ${ry - 6}h24v12h-24z`, '#c9d1d6', 3.5);
+      out.front = P(`M${lx - 26} ${ly - 10}h8v20h-8z`, '#9aa7ad', 3.5) + P(`M${rx + 18} ${ry - 10}h8v20h-8z`, '#9aa7ad', 3.5); break;
+    case 'dish': out.back = rod(lx + 4, ly, lx - 24, ly - 8) + rod(rx - 4, ry, rx + 24, ry - 8);
+      out.front = P(`M${lx - 22} ${ly - 26} A14 18 0 0 0 ${lx - 30} ${ly + 8}Z`, '#dfe4e7', 3.5) + P(`M${rx + 22} ${ry - 26} A14 18 0 0 1 ${rx + 30} ${ry + 8}Z`, '#dfe4e7', 3.5); break;
+    case 'lollipop': {
+      let sp = ''; for (let i = 0; i < 22; i++) { const a = i * 0.6, r = 1 + i * 0.6; sp += (i ? 'L' : 'M') + f(rx + 44 + Math.cos(a) * r) + ' ' + f(ry - 48 + Math.sin(a) * r); }
+      out.back = `<g>${sway(live, rx, ry, 5, 2.4, 0)}${rod(rx - 6, ry, rx + 40, ry - 42)}${CIR(rx + 44, ry - 48, 16, c1)}${P(sp, 'none', 3, { stroke: '#fff' })}</g>`; break;
+    }
+    case 'crank': {
+      const spin = live ? `<animateTransform attributeName="transform" type="rotate" values="0 ${lx - 22} ${ly};360 ${lx - 22} ${ly}" dur="2.4s" repeatCount="indefinite"/>` : '';
+      out.back = rod(lx + 6, ly, lx - 22, ly, 5); out.front = `<g>${spin}${rod(lx - 22, ly, lx - 22, ly + 22, 5)}${ball(lx - 22, ly + 26, 7, c1)}</g>${ball(lx - 22, ly, 5, '#c9d1d6')}`; break;
+    }
+    case 'pipes': out.back = P(`M${lx + 6} ${ly + 10} H${lx - 18} V${ly - 46}`, 'none', 14) + P(`M${lx + 6} ${ly + 10} H${lx - 18} V${ly - 46}`, 'none', 7, { stroke: '#c9d1d6' })
+      + P(`M${rx - 6} ${ry + 10} H${rx + 18} V${ry - 46}`, 'none', 14) + P(`M${rx - 6} ${ry + 10} H${rx + 18} V${ry - 46}`, 'none', 7, { stroke: '#c9d1d6' });
+      out.front = CIR(lx - 18, ly - 50, 6, c1, 3.5) + CIR(rx + 18, ry - 50, 6, c2, 3.5)
+        + anim(live, `<circle cx="${lx - 18}" cy="${ly - 64}" r="5" fill="#fff" opacity=".7"><animate attributeName="cy" values="${ly - 58};${ly - 84}" dur="1.4s" repeatCount="indefinite"/><animate attributeName="opacity" values=".8;0" dur="1.4s" repeatCount="indefinite"/></circle>`); break;
+  }
+  return out;
+}
+
+// ---------- body ----------
+function drawBody(shape, hex, rng) {
+  const dk = shadeColor(hex, -18);
   switch (shape) {
-    case 'box': return { d: wobRect(rng, 192, 252, 96, 96, 10), top: 252, bot: 348, hw: 48 };
-    case 'barrel': return { d: 'M196 256 Q184 300 196 344 L284 344 Q296 300 284 256 Z', top: 256, bot: 344, hw: 50 };
-    case 'tall': return { d: wobRect(rng, 204, 248, 72, 108, 10), top: 248, bot: 356, hw: 36 };
-    case 'round': return { d: 'M240 252 C292 252 298 300 290 324 C282 346 262 352 240 352 C218 352 198 346 190 324 C182 300 188 252 240 252Z', top: 252, bot: 352, hw: 50 };
-    case 'bell': return { d: 'M214 252 L266 252 Q274 300 298 346 L182 346 Q206 300 214 252 Z', top: 252, bot: 346, hw: 56 };
+    case 'panel_box': return { top: 250, bot: 336, hw: 46, sy: 266, hipX: 22, chestY: 292, svg: P(wobRect(rng, 194, 250, 92, 86, 10), hex) + P(wobRect(rng, 208, 266, 64, 52, 6), shadeColor(hex, 28), 3) };
+    case 'trapezoid': return { top: 250, bot: 338, hw: 36, sy: 264, hipX: 28, chestY: 298, svg: P('M208 250 L272 250 L292 338 L188 338Z', hex) + P('M262 258 L278 330', 'none', 6, { stroke: dk, opacity: '.5' }) };
+    case 'barrel': return { top: 250, bot: 338, hw: 48, sy: 270, hipX: 24, chestY: 294, svg: P(wobRect(rng, 192, 250, 96, 88, 32), hex) + P('M196 274 Q240 284 284 274M196 316 Q240 326 284 316', 'none', 3, { stroke: dk }) };
+    case 'bellows': return { top: 250, bot: 334, hw: 42, sy: 264, hipX: 20, chestY: 291,
+      svg: P(wobRect(rng, 198, 250, 84, 28, 12), hex) + P(wobRect(rng, 190, 276, 100, 30, 13), shadeColor(hex, -12)) + P(wobRect(rng, 198, 304, 84, 30, 12), hex) };
+    case 'round': return { top: 252, bot: 338, hw: 44, sy: 276, hipX: 22, chestY: 296, svg: ELL(240, 295, 52, 44, hex) + `<path d="M206 280 Q212 264 228 258" stroke="#fff" stroke-width="5" fill="none" stroke-linecap="round" opacity=".5"/>` };
+    case 'pot': return { top: 250, bot: 336, hw: 50, sy: 262, hipX: 24, chestY: 300, svg: P('M196 266 L284 266 L274 336 L206 336Z', hex) + P(wobRect(rng, 186, 250, 108, 18, 6), dk) };
+    default: return { top: 252, bot: 318, hw: 30, sy: 264, hipX: 16, chestY: 285, svg: P(wobRect(rng, 210, 252, 60, 66, 8), hex) };
   }
 }
 
-// a limb: thick ink stroke under a coloured stroke = outlined tube
-const limb = (d, col) => P(d, 'none', 14) + P(d, 'none', 7, { stroke: col });
+function drawChest(kind, cx, cy, rng, live, small) {
+  const k = small ? 0.8 : 1, R = (v) => v * k;
+  switch (kind) {
+    case 'dial': return CIR(cx, cy, R(14), '#fffbe8', 3) + `<g>${live ? `<animateTransform attributeName="transform" type="rotate" values="-40 ${cx} ${cy};40 ${cx} ${cy};-40 ${cx} ${cy}" dur="2.4s" repeatCount="indefinite"/>` : ''}${P(`M${cx} ${cy}L${cx + R(8)} ${cy - R(8)}`, 'none', 3)}</g>`;
+    case 'buttons': return ball(cx - R(14), cy, R(6), '#ec5f9a') + ball(cx, cy, R(6), '#f7c535') + ball(cx + R(14), cy, R(6), '#3fa7b0');
+    case 'shapes': return P(`M${cx - R(22)} ${cy + R(7)}L${cx - R(14)} ${cy - R(7)}L${cx - R(6)} ${cy + R(7)}Z`, '#f7c535', 2.5) + CIR(cx + R(4), cy, R(6), '#fff', 2.5) + P(`M${cx + R(13)} ${cy - R(6)}h${R(11)}v${R(12)}h-${R(11)}z`, '#5aa9e6', 2.5);
+    case 'star': return P(star(cx, cy, R(15)), '#f7c535', 3);
+    case 'screen': return P(wobRect(rng, cx - R(20), cy - R(12), R(40), R(24), 4), '#2f3b37', 3) + P(`M${cx - R(14)} ${cy}L${cx - R(6)} ${cy}L${cx - R(2)} ${cy - R(7)}L${cx + R(4)} ${cy + R(6)}L${cx + R(8)} ${cy}L${cx + R(14)} ${cy}`, 'none', 2, { stroke: '#7dffa8' });
+    case 'clock': return CIR(cx, cy, R(14), '#fffbe8', 3) + `<g>${live ? `<animateTransform attributeName="transform" type="rotate" values="0 ${cx} ${cy};360 ${cx} ${cy}" dur="6s" repeatCount="indefinite"/>` : ''}${P(`M${cx} ${cy}V${cy - R(9)}`, 'none', 2.5)}</g>${P(`M${cx} ${cy}H${cx + R(7)}`, 'none', 2.5)}`;
+    case 'heart': return `<g>${live ? `<animate attributeName="opacity" values="1;.6;1" dur=".9s" repeatCount="indefinite"/>` : ''}${P(heart(cx, cy, R(12)), '#ef3b5d', 3)}</g>`;
+  }
+  return '';
+}
+
+// ---------- limbs ----------
+const ARM_POSES = { down: [[-24, 30], [-32, 66]], up: [[-34, -6], [-38, -54]], out: [[-34, 4], [-66, -10]], low_out: [[-30, 26], [-60, 44]] };
+const POSE_ARMS = { standing: ['down', 'down'], waving: ['down', 'up'], cheering: ['up', 'up'], arms_out: ['out', 'out'], dancing: ['up', 'low_out'], jumping: ['up', 'out'] };
+
+function drawArm(kind, s, poseKey, side, lc, rng) {
+  // side: -1 = left, 1 = right (mirror the offsets)
+  const [eo, ho] = ARM_POSES[poseKey];
+  let e = [s[0] + (side < 0 ? eo[0] : -eo[0]), s[1] + eo[1]], h = [s[0] + (side < 0 ? ho[0] : -ho[0]), s[1] + ho[1]];
+  if (kind === 'stubby') { h = [s[0] + (h[0] - s[0]) * 0.55, s[1] + (h[1] - s[1]) * 0.55]; e = [(s[0] + h[0]) / 2, (s[1] + h[1]) / 2]; }
+  let arm = '', hand = '';
+  const ang = Math.atan2(h[1] - e[1], h[0] - e[0]);
+  if (kind === 'spring') {
+    let d = `M${f(s[0])} ${f(s[1])}`; const pts = [s, e, h];
+    for (let seg = 0; seg < 2; seg++) {
+      const [a, b] = [pts[seg], pts[seg + 1]], L = Math.hypot(b[0] - a[0], b[1] - a[1]), nx = -(b[1] - a[1]) / L, ny = (b[0] - a[0]) / L, n = 6;
+      for (let i = 1; i <= n; i++) { const u = i / n, z = i === n ? 0 : (i % 2 ? 7 : -7); d += `L${f(a[0] + (b[0] - a[0]) * u + nx * z)} ${f(a[1] + (b[1] - a[1]) * u + ny * z)}`; }
+    }
+    arm = P(d, 'none', 7) + P(d, 'none', 3, { stroke: lc });
+  } else if (kind === 'noodle') {
+    const mx = (s[0] + h[0]) / 2, my = (s[1] + h[1]) / 2, bend = side * 18;
+    arm = tube(`M${f(s[0])} ${f(s[1])} Q${f(e[0] + bend * 0.3)} ${f(e[1] + 12)} ${f(mx)} ${f(my)} T${f(h[0])} ${f(h[1])}`, lc, 7);
+  } else {
+    arm = tube(`M${f(s[0])} ${f(s[1])} L${f(e[0])} ${f(e[1])} L${f(h[0])} ${f(h[1])}`, lc, kind === 'stubby' ? 11 : 8);
+    if (kind !== 'stubby') arm += ball(e[0], e[1], 6.5, shadeColor(lc, -12));
+  }
+  // hands
+  if (kind === 'jointed' || kind === 'noodle') {
+    const c = [h[0] + Math.cos(ang) * 7, h[1] + Math.sin(ang) * 7], r = 10, a1 = ang + 0.85, a2 = ang - 0.85;
+    const d = `M${f(c[0] + Math.cos(a1) * r)} ${f(c[1] + Math.sin(a1) * r)} A${r} ${r} 0 1 1 ${f(c[0] + Math.cos(a2) * r)} ${f(c[1] + Math.sin(a2) * r)}`;
+    hand = P(d, 'none', 13) + P(d, 'none', 6, { stroke: lc });
+  } else if (kind === 'pincer') {
+    const c = [h[0] + Math.cos(ang) * 4, h[1] + Math.sin(ang) * 4];
+    const prong = (o) => { const a = ang + o, b = ang + o * 0.2; return `M${f(c[0])} ${f(c[1])} Q${f(c[0] + Math.cos(a) * 16)} ${f(c[1] + Math.sin(a) * 16)} ${f(c[0] + Math.cos(b) * 20)} ${f(c[1] + Math.sin(b) * 20)}`; };
+    hand = P(prong(0.9), 'none', 10) + P(prong(0.9), 'none', 4, { stroke: '#c9d1d6' }) + P(prong(-0.9), 'none', 10) + P(prong(-0.9), 'none', 4, { stroke: '#c9d1d6' }) + ball(c[0], c[1], 6, shadeColor(lc, -12));
+  } else hand = ball(h[0], h[1], kind === 'stubby' ? 10 : 8, lc);
+  return { arm, hand, h };
+}
+
+function drawLegs(kind, body, pose, lc, shoe, rng, live) {
+  const hipY = body.bot - 4, footY = 424, jump = pose === 'jumping';
+  const shoeAt = (x, y, dir) => P(`M${f(x - 14 + dir * 4)} ${f(y + 6)} Q${f(x - 15 + dir * 4)} ${f(y - 12)} ${f(x + dir * 4)} ${f(y - 12)} Q${f(x + 15 + dir * 10)} ${f(y - 12)} ${f(x + 16 + dir * 10)} ${f(y + 6)} Z`, shoe);
+  let s = '';
+  for (const side of [-1, 1]) {
+    const hx = 240 + side * body.hipX;
+    if (kind === 'wheels') {
+      const wx = hx + side * 8, wy = footY - 18;
+      const spin = live ? `<animateTransform attributeName="transform" type="rotate" values="0 ${f(wx)} ${wy};360 ${f(wx)} ${wy}" dur="2s" repeatCount="indefinite"/>` : '';
+      s += tube(`M${f(hx)} ${hipY} L${f(wx)} ${wy}`, lc, 7) + CIR(wx, wy, 21, '#3a3532') + `<g>${spin}${CIR(wx, wy, 13, '#c9d1d6', 3)}${rod(wx - 13, wy, wx + 13, wy, 3)}${rod(wx, wy - 13, wx, wy + 13, 3)}</g>` + ball(wx, wy, 4, shoe);
+      continue;
+    }
+    if (kind === 'hover') continue;
+    if (jump) {
+      const k = [hx + side * 22, hipY + 30], a = [hx + side * 8, hipY + 58];
+      s += tube(`M${f(hx)} ${hipY} L${f(k[0])} ${f(k[1])} L${f(a[0])} ${f(a[1])}`, lc, 8) + ball(k[0], k[1], 6.5, shadeColor(lc, -12)) + shoeAt(a[0], a[1] + 6, side);
+      continue;
+    }
+    if (kind === 'spring') {
+      let d = `M${f(hx)} ${hipY}`; const n = 10, L = footY - 12 - hipY;
+      for (let i = 1; i <= n; i++) d += `L${f(hx + (i === n ? 0 : (i % 2 ? 9 : -9)))} ${f(hipY + (L * i) / n)}`;
+      s += P(d, 'none', 7) + P(d, 'none', 3, { stroke: lc }) + shoeAt(hx, footY, side);
+    } else if (kind === 'pegs') {
+      s += P(wobRect(rng, hx - 9, hipY - 2, 18, footY - 14 - hipY, 5), lc, 4) + ELL(hx + side * 4, footY - 6, 17, 11, shoe);
+    } else {
+      const k = [hx + side * 6, (hipY + footY) / 2 - 4];
+      s += tube(`M${f(hx)} ${hipY} L${f(k[0])} ${f(k[1])} L${f(hx + side * 2)} ${footY - 10}`, lc, 8) + ball(k[0], k[1], 6.5, shadeColor(lc, -12)) + shoeAt(hx + side * 2, footY, side);
+    }
+  }
+  if (kind === 'hover') {
+    const b = body.bot, fl = live ? `<animateTransform attributeName="transform" type="scale" values="1 1;1 1.25;1 1" dur=".35s" repeatCount="indefinite" additive="sum"/>` : '';
+    s += `<g transform="translate(240 ${b + 20})"><g>${fl}${P('M-12 0 Q0 46 12 0Z', '#f6a04d', 3)}${P('M-6 0 Q0 26 6 0Z', '#ffe27a', 0)}</g></g>` + P(`M${222} ${b - 2}L258 ${b - 2}L252 ${b + 20}L228 ${b + 20}Z`, '#9aa7ad', 3.5);
+  }
+  return s;
+}
+
+// gadgets held in the left hand
+function drawHeld(kind, h, rng, live, bgHex) {
+  const [x, y] = h, c1 = pick(rng, BRIGHT);
+  switch (kind) {
+    case 'lollipop': {
+      let sp = ''; for (let i = 0; i < 22; i++) { const a = i * 0.6, r = 1 + i * 0.62; sp += (i ? 'L' : 'M') + f(x + Math.cos(a) * r) + ' ' + f(y - 46 + Math.sin(a) * r); }
+      return rod(x, y + 6, x, y - 32, 4.5) + CIR(x, y - 46, 17, c1) + P(sp, 'none', 3, { stroke: '#fff' });
+    }
+    case 'balloon': return `<g>${sway(live, x, y, 5, 3, 0)}${P(`M${x} ${y} Q${x - 10} ${y - 30} ${x - 2} ${y - 56} T${x - 6} ${y - 84}`, 'none', 2.5)}${P(`M${x - 6} ${y - 84} L${x - 12} ${y - 78} L${x} ${y - 78}Z`, c1, 2.5)}${ELL(x - 6, y - 106, 21, 25, c1, 4)}<path d="M${x - 18} ${y - 112} Q${x - 16} ${y - 124} ${x - 6} ${y - 127}" stroke="#fff" stroke-width="4" fill="none" stroke-linecap="round" opacity=".7"/></g>`;
+    case 'wrench': return P(wobRect(rng, x - 4.5, y - 44, 9, 50, 3), '#c9d1d6', 3.5) + CIR(x, y - 52, 12, '#c9d1d6', 3.5) + P(`M${x - 5} ${y - 66}h10v14h-10z`, bgHex, 0) + P(`M${x - 5} ${y - 66}V${y - 53}H${x + 5}V${y - 66}`, 'none', 3);
+    case 'flower': return P(`M${x} ${y + 4} Q${x + 8} ${y - 22} ${x} ${y - 44}`, 'none', 3.5, { stroke: '#4a8a3c' }) + P(`M${x + 3} ${y - 20} q12 -10 18 -2 q-8 8 -18 2z`, '#7cc36a', 2.5)
+      + `<g>${live ? `<animateTransform attributeName="transform" type="rotate" values="0 ${x} ${y - 52};360 ${x} ${y - 52}" dur="8s" repeatCount="indefinite"/>` : ''}${[0, 1, 2, 3, 4, 5].map((i) => CIR(x + Math.cos(i * 1.047) * 11, y - 52 + Math.sin(i * 1.047) * 11, 7.5, c1, 3)).join('')}</g>` + ball(x, y - 52, 7, '#f7d046');
+    case 'star_wand': return rod(x, y + 6, x, y - 36, 4.5) + `<g>${live ? `<animate attributeName="opacity" values="1;.55;1" dur="1.1s" repeatCount="indefinite"/>` : ''}${P(star(x, y - 52, 17), '#f7d046', 3.5)}</g>` + P(sparkle(x + 22, y - 70, 6), INK, 0);
+    case 'magnet': return P(`M${x - 13} ${y - 52} V${y - 26} A13 13 0 0 0 ${x + 13} ${y - 26} V${y - 52}`, 'none', 16) + P(`M${x - 13} ${y - 52} V${y - 26} A13 13 0 0 0 ${x + 13} ${y - 26} V${y - 52}`, 'none', 9, { stroke: '#e8503e', 'stroke-linecap': 'butt' })
+      + P(`M${x - 18} ${y - 60}h10v10h-10zM${x + 8} ${y - 60}h10v10h-10z`, '#dfe4e7', 3) + P(`M${x - 24} ${y - 72}l-6 -6M${x + 24} ${y - 72}l6 -6M${x} ${y - 76}v-8`, 'none', 3);
+  }
+  return '';
+}
 
 function renderFromTraits(picks, index, seed, opts) {
   const o = opts || {}, live = !!o.animate;
   const rng = mulberry32(((seed ?? 0) * 31337 + index * 7919) >>> 0);
   HID = index + '_' + ((seed ?? 0) >>> 0) + (live ? 'a' : '');
-  const { background, paper, headShape, headColor, bodyColor, bodyShape, eyes, mouth, topper, chest, limbColor, pose, shadow, confetti } = picks;
-  const geo = headGeo(headShape.id, rng), body = bodyGeo(bodyShape.id, rng);
-  const jump = pose.id === 'jumping' ? -22 : 0, lc = limbColor.hex;
-  let s = '';
-  s += drawPaper(background, paper, rng);
-  s += drawConfetti(confetti, rng, live && !o.lite);
-  s += ELL(240, 456, jump ? 78 : 104, jump ? 11 : 17, shadow.hex, 0, { opacity: '.8' });
-  // robot (bobs gently when animated)
+  const p = picks, dark = ['midnight', 'blueprint'].includes(p.background.id);
+  const headFill = p.headColor.id === 'rainbow' ? `url(#rb${HID})` : p.headColor.hex;
+  const g = drawHead(p.headShape.id, headFill, p.headColor.hex, p.trim.hex, rng);
+  const body = drawBody(p.bodyShape.id, p.bodyColor.hex, rng);
+  const lc = p.limbColor.hex, pose = p.pose.id, jump = pose === 'jumping' ? -24 : p.legs.id === 'hover' ? -16 : 0;
+  let s = `<defs><linearGradient id="rb${HID}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ef6f9a"/><stop offset=".35" stop-color="#f6c234"/><stop offset=".65" stop-color="#4fa7a3"/><stop offset="1" stop-color="#8c6bc8"/></linearGradient>`
+    + `<radialGradient id="fg${HID}"><stop offset="0" stop-color="${p.shadow.hex}"/><stop offset=".7" stop-color="${p.shadow.hex}" stop-opacity=".7"/><stop offset="1" stop-color="${p.shadow.hex}" stop-opacity="0"/></radialGradient>`
+    + `<filter id="hd${HID}" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="${(index % 61) + 1}"/><feDisplacementMap in="SourceGraphic" scale="3"/></filter></defs>`;
+  s += drawPaper(p.background, p.paper, rng);
+  s += ELL(240, 438, jump ? 84 : 112, jump ? 13 : 19, `url(#fg${HID})`, 0);
+  const doodles = drawDoodles(p.confetti, rng, live, dark ? '#f7ead3' : INK);
+  // ---- figure ----
   let r = '';
-  const sh = body.top + 14, hipY = body.bot - 4;
-  // legs + boots
-  if (pose.id === 'jumping') r += limb(`M222 ${hipY} Q206 ${hipY + 30} 212 ${hipY + 52}`, lc) + limb(`M258 ${hipY} Q274 ${hipY + 30} 268 ${hipY + 52}`, lc);
-  else r += limb(`M222 ${hipY}V430`, lc) + limb(`M258 ${hipY}V430`, lc);
-  const fy = pose.id === 'jumping' ? hipY + 58 : 434;
-  const boot = (x, dir) => P(`M${x - 16 * (dir < 0 ? 1.2 : 0.8)} ${fy + 4} Q${x - 16 * (dir < 0 ? 1.2 : 0.8)} ${fy - 12} ${x} ${fy - 12} Q${x + 16 * (dir > 0 ? 1.2 : 0.8)} ${fy - 12} ${x + 16 * (dir > 0 ? 1.2 : 0.8)} ${fy + 4} Z`, shadeColor(bodyColor.hex, -25));
-  r += boot(pose.id === 'jumping' ? 212 : 222, -1) + boot(pose.id === 'jumping' ? 268 : 258, 1);
-  // arms
-  const lx = 240 - body.hw + 4, rx = 240 + body.hw - 4;
-  const arms = {
-    standing: [`M${lx} ${sh} Q${lx - 30} ${sh + 30} ${lx - 26} ${sh + 70}`, `M${rx} ${sh} Q${rx + 30} ${sh + 30} ${rx + 26} ${sh + 70}`],
-    waving: [`M${lx} ${sh} Q${lx - 30} ${sh + 30} ${lx - 26} ${sh + 70}`, `M${rx} ${sh} Q${rx + 40} ${sh - 4} ${rx + 40} ${sh - 52}`],
-    cheering: [`M${lx} ${sh} Q${lx - 40} ${sh - 4} ${lx - 40} ${sh - 52}`, `M${rx} ${sh} Q${rx + 40} ${sh - 4} ${rx + 40} ${sh - 52}`],
-    arms_out: [`M${lx} ${sh} Q${lx - 30} ${sh - 6} ${lx - 62} ${sh + 6}`, `M${rx} ${sh} Q${rx + 30} ${sh - 6} ${rx + 62} ${sh + 6}`],
-    jumping: [`M${lx} ${sh} Q${lx - 40} ${sh - 4} ${lx - 44} ${sh - 44}`, `M${rx} ${sh} Q${rx + 40} ${sh + 10} ${rx + 52} ${sh + 30}`]
-  }[pose.id];
-  const end = (d) => d.trim().split(/\s+/).slice(-2).map(Number);
-  const wave = live && pose.id === 'waving' ? `<animateTransform attributeName="transform" type="rotate" values="0 ${rx} ${sh};-14 ${rx} ${sh};0 ${rx} ${sh}" dur=".8s" repeatCount="indefinite"/>` : '';
-  const [a1, a2] = arms, e1 = end(a1), e2 = end(a2);
-  r += limb(a1, lc) + CIR(e1[0], e1[1], 11, lc);
-  r += `<g>${wave}${limb(a2, lc)}${CIR(e2[0], e2[1], 11, lc)}</g>`;
-  // body + chest
-  r += P(body.d, bodyColor.hex) + `<path d="${body.d}" fill="${shadeColor(bodyColor.hex, -20)}" opacity=".2" transform="translate(5 5)"/>`;
-  r += drawChest(chest.id, 240, (body.top + body.bot) / 2, rng, live);
-  // neck
-  r += P(wobRect(rng, 226, geo.bulb ? 238 : 228, 28, body.top - (geo.bulb ? 236 : 226), 4), shadeColor(lc, -10), 3);
-  // head, face, topper
-  r = `<defs><clipPath id="hc${HID}"><path d="${geo.d}"/></clipPath><linearGradient id="rb${HID}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ef6f9a"/><stop offset=".35" stop-color="#f6c234"/><stop offset=".65" stop-color="#4fa7a3"/><stop offset="1" stop-color="#8c6bc8"/></linearGradient></defs>` + r;
-  r += drawTopper(topper.id, geo, rng, live);
-  r += drawHead(geo, headColor, rng, live);
-  r += drawEyes(eyes.id, geo, rng, live, !!geo.screen);
-  r += drawMouth(mouth.id, geo, rng);
-  const bob = live ? `<animateTransform attributeName="transform" type="translate" values="0 0;0 -6;0 0" dur="2.4s" repeatCount="indefinite"/>` : '';
-  s += `<g transform="translate(240 270) scale(1.14) translate(-240 -270) translate(0 ${jump})"><g>${bob}${r}</g></g>`;
+  r += drawLegs(p.legs.id, body, pose, lc, p.trim.hex, rng, live);
+  const [poseL, poseR] = POSE_ARMS[pose];
+  const aL = drawArm(p.arms.id, [240 - body.hw + 4, body.sy], poseL, -1, lc, rng);
+  const aR = drawArm(p.arms.id, [240 + body.hw - 4, body.sy], poseR, 1, lc, rng);
+  const wave = live && pose === 'waving' ? `<animateTransform attributeName="transform" type="rotate" values="0 ${240 + body.hw - 4} ${body.sy};-16 ${240 + body.hw - 4} ${body.sy};0 ${240 + body.hw - 4} ${body.sy}" dur=".8s" repeatCount="indefinite"/>` : '';
+  const neckTop = g.hb - 6, neckH = body.top - neckTop + 6;
+  r += P(wobRect(rng, 228, neckTop, 24, neckH, 4), shadeColor(lc, -8), 3.5) + (neckH > 14 ? P(`M229 ${neckTop + neckH / 2}H251`, 'none', 2.5) : '');
+  r += aL.arm + `<g>${wave}${aR.arm}</g>`;
+  r += body.svg + drawChest(p.chest.id, 240, body.chestY, rng, live, p.bodyShape.id === 'tiny');
+  const ears = drawEars(p.ears.id, g, p.trim.hex, rng, live);
+  r += ears.back + drawTopper(p.topper.id, g, rng, live) + g.svg + ears.front;
+  if (p.headColor.id === 'chrome') r += `<path d="M${g.cx - 40} ${g.eyeY - 30} Q${g.cx - 26} ${g.eyeY - 40} ${g.cx - 8} ${g.eyeY - 38}" stroke="#fff" stroke-width="6" fill="none" stroke-linecap="round" opacity=".9"/>`;
+  r += drawEyes(p.eyes.id, g, rng, live) + drawNose(p.nose.id, g, p.headColor.hex, rng) + drawMouth(p.mouth.id, g, rng);
+  r += drawHeld(p.holding.id, aL.h, rng, live, p.background.hex) + aL.hand + `<g>${wave}${aR.hand}</g>`;
+  const bob = live ? `<animateTransform attributeName="transform" type="translate" values="0 0;0 ${jump ? -14 : -6};0 0" dur="${jump ? 0.9 : 2.4}s" repeatCount="indefinite"/>` : '';
+  // the hand-drawn wobble filter is skipped while animating (it would be redrawn every frame)
+  const hd = live ? '' : ` filter="url(#hd${HID})"`;
+  s += `<g${hd}>${doodles}<g transform="translate(0 ${jump})"><g>${bob}${r}</g></g></g>`;
   return `<svg width="480" height="480" viewBox="0 0 480 480" xmlns="http://www.w3.org/2000/svg">${s}</svg>`;
 }
 
