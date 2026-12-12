@@ -1,8 +1,8 @@
 // ============================================================
-// generator.js  —  Generator 7: MISFITS
+// generator.js  —  Generator 7: MYSFITS
 // Hand-drawn cartoon robots assembled from odd parts: balls on rods, coils,
 // propellers, cranks, wheels and gadgets built into each figure, doodles hugging it.
-//   Node: module.exports        Browser: inlined into index.html by build.js -> window.MisfitGen
+//   Node: module.exports        Browser: inlined into index.html by build.js -> window.MysfitGen
 // ============================================================
 
 (function () { // own scope: the page script shares the global scope, so nothing here may leak names
@@ -43,9 +43,10 @@ function shadeColor(hex, percent) {
 const CHAIN_THEMES = { bitcoin: '#fe8b00', ethereum: '#3860fd', robinhood: '#00ba05' };
 
 // ---------- traits ----------
-// Every Misfit is assembled: the odd parts (rods with balls, coils, propellers, cranks, wheels, held
+// Every Mysfit is assembled: the odd parts (rods with balls, coils, propellers, cranks, wheels, held
 // gadgets) are built into the figure, and the doodles hug the figure instead of filling empty corners.
 const C = (id, hex, weight, rarity) => ({ id, hex, weight, rarity });
+const PAL = (id, cols, weight, rarity) => ({ id, cols, hex: cols[0], weight, rarity });
 const T = (id, weight, rarity) => ({ id, weight, rarity });
 const TRAITS = {
   background: [
@@ -58,37 +59,31 @@ const TRAITS = {
     T('block', 20, 'common'), T('mask', 16, 'common'), T('pot', 14, 'common'), T('tin', 12, 'uncommon'),
     T('egg', 10, 'uncommon'), T('cube', 18, 'common'), T('tall', 9, 'uncommon'), T('dome', 7, 'rare')
   ],
-  headColor: [
-    C('orange', '#ff901c', 16, 'common'), C('pink', '#ff3589', 14, 'common'), C('teal', '#2ca8b2', 13, 'common'),
-    C('mustard', '#ffb411', 12, 'common'), C('sky', '#31a2f9', 10, 'uncommon'), C('olive', '#a78441', 9, 'uncommon'),
-    C('lime', '#96e127', 8, 'uncommon'), C('tomato', '#ff2b12', 7, 'rare'), C('violet', '#8c4fda', 6, 'rare')
-  ],
-  trim: [
-    C('pink', '#ff559d', 18, 'common'), C('yellow', '#ffd028', 18, 'common'), C('sky', '#53b9fe', 16, 'common'),
-    C('red', '#ff2b12', 12, 'uncommon'), C('lime', '#a3e932', 12, 'uncommon'), C('violet', '#9761ea', 8, 'rare'), C('orange', '#ff942d', 10, 'uncommon')
+  // one harmonious palette per piece: [head, body, trim, accent]; head and body may swap
+  palette: [
+    PAL('sunset', ['#ff7a2f', '#ff3f7f', '#ffd23f', '#7b4fd6'], 12, 'common'), PAL('candy', ['#ff4f9a', '#4fb0ff', '#ffd23f', '#ff8a2a'], 12, 'common'),
+    PAL('lagoon', ['#22b3ae', '#ff7b54', '#ffd166', '#2f6fd6'], 11, 'common'), PAL('citrus', ['#ffb000', '#33b36b', '#ff5a36', '#2a9df4'], 10, 'common'),
+    PAL('ocean', ['#2f7de1', '#2fc9bf', '#ffd23f', '#ff6b6b'], 10, 'common'), PAL('berry', ['#b04fd6', '#ff5c8a', '#ffcf3f', '#2fb5c9'], 9, 'uncommon'),
+    PAL('tomato', ['#e8402a', '#f2b632', '#2e8b8b', '#f28fb0'], 9, 'uncommon'), PAL('bubblegum', ['#ff6fb0', '#9a7dff', '#5fd8ff', '#ffe066'], 8, 'uncommon'),
+    PAL('mint_choc', ['#36c79a', '#8c5a3c', '#ffcf8a', '#ff6f61'], 7, 'uncommon'), PAL('forest', ['#5fa84a', '#e0a03a', '#c4442b', '#3a7ca5'], 6, 'rare'),
+    PAL('lavender', ['#9a6fd0', '#ffcf3f', '#ff7aa8', '#3fc3a1'], 6, 'rare')
   ],
   bodyShape: [
     T('panel_box', 20, 'common'), T('trapezoid', 18, 'common'), T('barrel', 15, 'common'), T('bellows', 12, 'uncommon'),
     T('round', 10, 'uncommon'), T('pot', 10, 'uncommon'), T('tiny', 12, 'uncommon'), T('head_only', 12, 'uncommon')
   ],
-  bodyColor: [
-    C('pink', '#ff3589', 15, 'common'), C('sky', '#31a2f9', 14, 'common'), C('grey', '#b3bcc2', 14, 'common'),
-    C('teal', '#2ca8b2', 12, 'common'), C('mustard', '#ffb411', 11, 'uncommon'), C('orange', '#ff901c', 10, 'uncommon'),
-    C('lime', '#96e127', 8, 'uncommon'), C('brown', '#8b623e', 6, 'rare'), C('violet', '#8c4fda', 5, 'rare')
-  ],
-  limbColor: [
-    C('silver', '#c4ccd2', 28, 'common'), C('navy', '#31518a', 18, 'common'), C('sky', '#53b9fe', 14, 'uncommon'),
-    C('pink', '#fe729f', 12, 'uncommon'), C('yellow', '#ffd128', 12, 'uncommon'), C('mint', '#72d7af', 8, 'rare')
-  ],
+  limbColor: [C('silver', '#c4ccd2', 40, 'common'), C('graphite', '#4a4f5c', 24, 'common'), C('navy', '#33508a', 20, 'uncommon'), C('bone', '#ece6da', 16, 'uncommon')],
   eyes: [
     T('big_yellow', 32, 'common'), T('ringed', 16, 'common'), T('googly', 14, 'common'), T('mismatched', 10, 'uncommon'),
     T('beady', 8, 'uncommon'), T('sleepy', 5, 'uncommon'), T('cyclops', 5, 'rare'), T('spiral', 4, 'rare'),
     T('hearts', 2, 'rare'), T('stars', 2, 'rare')
   ],
+  brows: [T('none', 30, 'common'), T('raised', 18, 'common'), T('angry', 14, 'uncommon'), T('worried', 14, 'uncommon'), T('quirked', 14, 'uncommon'), T('unibrow', 10, 'rare')],
+  cheeks: [T('none', 46, 'common'), T('blush', 30, 'common'), T('freckles', 14, 'uncommon'), T('bandage', 10, 'rare')],
   nose: [T('none', 30, 'common'), T('triangle', 26, 'common'), T('button', 18, 'common'), T('bolt', 14, 'uncommon'), T('long', 8, 'rare'), T('bulb', 4, 'rare')],
   mouth: [
     T('wide_grin', 26, 'common'), T('toothy_box', 16, 'common'), T('smile', 14, 'common'), T('gap_tooth', 10, 'uncommon'),
-    T('zigzag', 10, 'uncommon'), T('ooh', 9, 'uncommon'), T('grille', 8, 'uncommon'), T('fangs', 7, 'rare')
+    T('zigzag', 10, 'uncommon'), T('ooh', 9, 'uncommon'), T('grille', 8, 'uncommon'), T('fangs', 7, 'rare'), T('tongue', 9, 'uncommon'), T('wonky', 9, 'uncommon')
   ],
   topper: [
     T('ball_antenna', 18, 'common'), T('twin_bobbles', 14, 'common'), T('propeller', 12, 'uncommon'), T('coil', 11, 'uncommon'),
@@ -112,36 +107,39 @@ const TRAITS = {
 
 // 1/1-only values: the engine swaps these in for one-of-ones (unless the trait is locked)
 const OO_BG = [C('midnight', '#1d2338', 3, 'oneOfOne'), C('blueprint', '#24508f', 3, 'oneOfOne'), C('gold_leaf', '#e9c46a', 2, 'oneOfOne'), C('bubblegum', '#ff9fd0', 2, 'oneOfOne')];
-const OO_HEAD = [C('chrome', '#d8dee3', 3, 'oneOfOne'), C('gold', '#f8bd00', 3, 'oneOfOne'), C('rainbow', '#ff4784', 2, 'oneOfOne')];
+const OO_PAL = [ // 1/1-only palettes: always used for one-of-ones
+  PAL('chrome', ['#d3dade', '#9aa5ad', '#ffffff', '#6b7680'], 3, 'oneOfOne'), PAL('gold', ['#f0c02c', '#c48a12', '#fff1b0', '#8a5a00'], 3, 'oneOfOne'),
+  PAL('neon', ['#2bff88', '#ff2bd6', '#22e5ff', '#fff200'], 2, 'oneOfOne'), PAL('prism', ['#ff4784', '#3ea7a2', '#ffc116', '#8c6bc8'], 2, 'oneOfOne')
+];
 const ONE_OF_ONE = {
   background: (rng) => weightedPick(rng, OO_BG),
-  headColor: (rng) => weightedPick(rng, OO_HEAD)
+  palette: (rng) => weightedPick(rng, OO_PAL)
 };
 
 const CATEGORY_META = [
-  { key: 'headShape', label: 'Head' }, { key: 'headColor', label: 'Head color', swatch: 'hex' }, { key: 'trim', label: 'Trim', swatch: 'hex' },
-  { key: 'eyes', label: 'Eyes' }, { key: 'nose', label: 'Nose' }, { key: 'mouth', label: 'Mouth' },
+  { key: 'headShape', label: 'Head' }, { key: 'palette', label: 'Palette', swatch: 'hex' },
+  { key: 'eyes', label: 'Eyes' }, { key: 'brows', label: 'Brows' }, { key: 'nose', label: 'Nose' }, { key: 'mouth', label: 'Mouth' }, { key: 'cheeks', label: 'Cheeks' },
   { key: 'topper', label: 'Topper' }, { key: 'ears', label: 'Side parts' },
-  { key: 'bodyShape', label: 'Body' }, { key: 'bodyColor', label: 'Body color', swatch: 'hex' }, { key: 'chest', label: 'Chest' },
+  { key: 'bodyShape', label: 'Body' }, { key: 'chest', label: 'Chest' },
   { key: 'arms', label: 'Arms' }, { key: 'legs', label: 'Legs' }, { key: 'limbColor', label: 'Limb color', swatch: 'hex' },
   { key: 'pose', label: 'Pose' },
   { key: 'confetti', label: 'Doodles' }, { key: 'shadow', label: 'Floor glow', swatch: 'hex' },
   { key: 'paper', label: 'Paper' }, { key: 'background', label: 'Background', swatch: 'hex' }
 ];
 const MAJOR = ['headShape', 'eyes', 'topper', 'ears', 'bodyShape', 'legs'];
-const ORDER = ['background', 'paper', 'headShape', 'headColor', 'trim', 'bodyShape', 'bodyColor', 'limbColor', 'eyes', 'nose', 'mouth',
+const ORDER = ['background', 'paper', 'headShape', 'palette', 'bodyShape', 'limbColor', 'eyes', 'brows', 'nose', 'mouth', 'cheeks',
   'topper', 'ears', 'chest', 'arms', 'legs', 'pose', 'shadow', 'confetti'];
 
 // ---------- drawing helpers ----------
 const INK = '#1c1512';
 const DARK_BG = ['midnight', 'blueprint', 'black'];
-const BRIGHT = ['#ff901c', '#ff3589', '#2ca8b2', '#ffc318', '#31a2f9', '#96e127', '#8c4fda', '#ff2b12'];
+let BRIGHT = ['#ff901c', '#ff3589', '#2ca8b2', '#ffc318', '#31a2f9', '#96e127', '#8c4fda', '#ff2b12'];
 let HID = 0, AR = Math.random; // AR: motion-only random stream, reseeded per render // per-render id suffix so clip paths / gradients never collide when many SVGs share a page
 const f = (n) => Math.round(n * 10) / 10;
 function att(o) { let s = ''; for (const k in o) if (o[k] !== undefined && o[k] !== null) s += ` ${k}="${o[k]}"`; return s; }
-const P = (d, fill, sw, extra) => `<path${att(Object.assign({ d, fill: fill || 'none', stroke: INK, 'stroke-width': sw == null ? 4 : sw, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }, extra || {}))}/>`;
-const CIR = (cx, cy, r, fill, sw, extra) => `<circle${att(Object.assign({ cx: f(cx), cy: f(cy), r: f(r), fill, stroke: sw === 0 ? undefined : INK, 'stroke-width': sw == null ? 4 : sw }, extra || {}))}/>`;
-const ELL = (cx, cy, rx, ry, fill, sw, extra) => `<ellipse${att(Object.assign({ cx: f(cx), cy: f(cy), rx: f(rx), ry: f(ry), fill, stroke: sw === 0 ? undefined : INK, 'stroke-width': sw == null ? 4 : sw }, extra || {}))}/>`;
+const P = (d, fill, sw, extra) => `<path${att(Object.assign({ d, fill: fill || 'none', stroke: INK, 'stroke-width': sw == null ? 5 : sw, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }, extra || {}))}/>`;
+const CIR = (cx, cy, r, fill, sw, extra) => `<circle${att(Object.assign({ cx: f(cx), cy: f(cy), r: f(r), fill, stroke: sw === 0 ? undefined : INK, 'stroke-width': sw == null ? 5 : sw }, extra || {}))}/>`;
+const ELL = (cx, cy, rx, ry, fill, sw, extra) => `<ellipse${att(Object.assign({ cx: f(cx), cy: f(cy), rx: f(rx), ry: f(ry), fill, stroke: sw === 0 ? undefined : INK, 'stroke-width': sw == null ? 5 : sw }, extra || {}))}/>`;
 function wobRect(rng, x, y, w, h, r) {
   const j = () => (rng() - 0.5) * 3;
   const a = [x + j(), y + j()], b = [x + w + j(), y + j()], c = [x + w + j(), y + h + j()], d = [x + j(), y + h + j()];
@@ -158,10 +156,10 @@ const anim = (on, s) => (on ? s : '');
 const pick = (rng, arr) => arr[Math.floor(rng() * arr.length)];
 const rod = (x1, y1, x2, y2, sw) => P(`M${f(x1)} ${f(y1)}L${f(x2)} ${f(y2)}`, 'none', sw || 4);
 // shiny ball: the building block of the whole family (rod ends, knobs, joints)
-const ball = (x, y, r, col) => CIR(x, y, r, col, 3.5) + `<path d="M${f(x - r * 0.55)} ${f(y - r * 0.05)} A${f(r * 0.55)} ${f(r * 0.55)} 0 0 1 ${f(x - r * 0.05)} ${f(y - r * 0.55)}" stroke="#fff" stroke-width="${f(Math.max(2, r * 0.25))}" fill="none" stroke-linecap="round" opacity=".85"/>`;
+const ball = (x, y, r, col) => CIR(x, y, r, col, 4.2) + `<path d="M${f(x - r * 0.55)} ${f(y - r * 0.05)} A${f(r * 0.55)} ${f(r * 0.55)} 0 0 1 ${f(x - r * 0.05)} ${f(y - r * 0.55)}" stroke="#fff" stroke-width="${f(Math.max(2, r * 0.25))}" fill="none" stroke-linecap="round" opacity=".85"/>`;
 const halfBall = (x, y, r, c1, c2) => CIR(x, y, r, c1, 0) + `<path d="M${f(x - r)} ${f(y)} A${f(r)} ${f(r)} 0 0 1 ${f(x + r)} ${f(y)}Z" fill="${c2}"/>` + CIR(x, y, r, 'none', 3.5);
 // outlined tube: thick ink under a coloured stroke
-const tube = (d, col, w, band) => P(d, 'none', (w || 8) + 7) + P(d, 'none', w || 8, { stroke: col }) + (band ? P(d, 'none', w || 8, { stroke: shadeColor(col, -32), 'stroke-dasharray': '6 5', 'stroke-linecap': 'butt' }) : '');
+const tube = (d, col, w, band) => P(d, 'none', (w || 8) + 8.5) + P(d, 'none', w || 8, { stroke: col }) + (band ? P(d, 'none', w || 8, { stroke: shadeColor(col, -32), 'stroke-dasharray': '6 5', 'stroke-linecap': 'butt' }) : '');
 const sway = (on, cx, cy, deg, dur, ph) => (on ? `<animateTransform attributeName="transform" type="rotate" values="${-deg} ${f(cx)} ${f(cy)};${deg} ${f(cx)} ${f(cy)};${-deg} ${f(cx)} ${f(cy)}" dur="${dur}s" begin="-${ph || 0}s" repeatCount="indefinite"/>` : '');
 
 // ---------- paper + doodles ----------
@@ -180,7 +178,7 @@ function drawPaper(bg, paper, rng) {
 // doodles sit in a band hugging the figure (denser above the head), never off in the corners
 function drawDoodles(kind, rng, live, inkCol) {
   if (kind.id === 'none') return '';
-  const n = { busy: 13, some: 10, lots: 17, stars_only: 10 }[kind.id] || 12;
+  const n = { busy: 10, some: 7, lots: 13, stars_only: 8 }[kind.id] || 9;
   const placed = []; let s = '';
   for (let tries = 0; placed.length < n && tries < 900; tries++) {
     const a = Math.PI * (0.9 + rng() * 1.2), d = rng();
@@ -215,27 +213,38 @@ function drawDoodles(kind, rng, live, inkCol) {
 
 // ---------- head ----------
 function drawHead(shape, fill, hex, trim, rng) {
+  const g = drawHead0(shape, fill, hex, trim, rng);
+  if (g.m) { // shadow side + highlight, clipped to the head's main shape
+    const xs = g.m.match(/-?\d+(\.\d+)?/g).map(Number), xsX = xs.filter((_, i) => i % 2 === 0), ysY = xs.filter((_, i) => i % 2 === 1);
+    const minX = Math.min(...xsX), maxX = Math.max(...xsX), minY = Math.min(...ysY), w = maxX - minX;
+    g.svg += `<clipPath id="hs${HID}"><path d="${g.m}"/></clipPath><g clip-path="url(#hs${HID})"><rect x="${f(maxX - w * 0.26)}" y="${f(minY - 10)}" width="${f(w)}" height="200" fill="#1c1512" opacity=".17"/></g>`
+      + `<path d="M${f(minX + w * 0.13)} ${f(minY + 34)} Q${f(minX + w * 0.14)} ${f(minY + 14)} ${f(minX + w * 0.34)} ${f(minY + 11)}" stroke="#fff" stroke-width="5.5" fill="none" stroke-linecap="round" opacity=".6"/>`;
+  }
+  return g;
+}
+
+function drawHead0(shape, fill, hex, trim, rng) {
   const dk = shadeColor(hex, -20), lt = shadeColor(hex, 25);
   const hi = (d) => `<path d="${d}" stroke="#fff" stroke-width="5" fill="none" stroke-linecap="round" opacity=".55"/>`;
   switch (shape) {
-    case 'block': return { cx: 240, top: 108, hb: 224, w: 128, eyeY: 154, noseY: 178, mouthY: 200, sL: [176, 160], sR: [304, 160],
-      svg: P(wobRect(rng, 176, 108, 128, 116, 10), fill) + P('M292 120V212', 'none', 6, { stroke: dk, opacity: '.45' }) + [[186, 118], [294, 118], [186, 214], [294, 214]].map(([x, y]) => CIR(x, y, 2.6, INK, 0)).join('') };
-    case 'cube': return { cx: 234, top: 98, hb: 224, w: 108, eyeY: 158, noseY: 180, mouthY: 202, sL: [180, 168], sR: [312, 156],
-      svg: P('M180 118 L204 98 L312 98 L288 118 Z', lt) + P('M288 118 L312 98 L312 204 L288 224 Z', dk) + P(wobRect(rng, 180, 118, 108, 106, 4), fill) + CIR(300, 160, 5, trim, 2.5) };
-    case 'dome': return { cx: 240, top: 92, hb: 234, w: 88, eyeY: 140, noseY: 158, mouthY: 174, sL: [190, 214], sR: [290, 214], glass: true,
+    case 'block': { const m = wobRect(rng, 176, 108, 128, 116, 10); return { m, cx: 240, top: 108, hb: 224, w: 128, eyeY: 154, noseY: 178, mouthY: 200, sL: [176, 160], sR: [304, 160],
+      svg: P(m, fill) + P('M292 120V212', 'none', 6, { stroke: dk, opacity: '.45' }) + [[186, 118], [294, 118], [186, 214], [294, 214]].map(([x, y]) => CIR(x, y, 2.6, INK, 0)).join('') }; }
+    case 'cube': { const m = wobRect(rng, 180, 118, 108, 106, 4); return { m, cx: 234, top: 98, hb: 224, w: 108, eyeY: 158, noseY: 180, mouthY: 202, sL: [180, 168], sR: [312, 156],
+      svg: P('M180 118 L204 98 L312 98 L288 118 Z', lt) + P('M288 118 L312 98 L312 204 L288 224 Z', dk) + P(m, fill) + CIR(300, 160, 5, trim, 2.5) }; }
+    case 'dome': { const m = null; return { m, cx: 240, top: 92, hb: 234, w: 88, eyeY: 140, noseY: 158, mouthY: 174, sL: [190, 214], sR: [290, 214], glass: true,
       svg: P(wobRect(rng, 190, 194, 100, 40, 6), fill) + P('M196 196 C196 118 218 92 240 92 C262 92 284 118 284 196 Z', '#ffed92', 4, { 'fill-opacity': '.94' })
-        + hi('M210 150 Q210 116 232 104') + P('M206 224 L214 206 L222 224Z', trim, 2.5) + CIR(240, 214, 6, '#fff', 2.5) + P('M255 207h13v13h-13z', shadeColor(trim, -25), 2.5) };
-    case 'mask': return { cx: 240, top: 100, hb: 236, w: 116, eyeY: 160, noseY: 184, mouthY: 208, sL: [184, 166], sR: [296, 166],
+        + hi('M210 150 Q210 116 232 104') + P('M206 224 L214 206 L222 224Z', trim, 2.5) + CIR(240, 214, 6, '#fff', 2.5) + P('M255 207h13v13h-13z', shadeColor(trim, -25), 2.5) }; }
+    case 'mask': { const m = 'M180 112 Q240 96 300 112 L296 180 Q290 226 240 238 Q190 226 184 180 Z'; return { m, cx: 240, top: 100, hb: 236, w: 116, eyeY: 160, noseY: 184, mouthY: 208, sL: [184, 166], sR: [296, 166],
       svg: P('M180 112 Q240 96 300 112 L296 180 Q290 226 240 238 Q190 226 184 180 Z', fill) + P('M181 116 Q240 100 299 116 L298 136 Q240 122 182 136Z', trim, 3.5)
-        + CIR(240, 121, 6, '#fff', 2.5) + ELL(196, 200, 8, 5, '#ff6a9a', 0, { opacity: '.75' }) + ELL(284, 200, 8, 5, '#ff6a9a', 0, { opacity: '.75' }) };
-    case 'pot': return { cx: 240, top: 90, hb: 226, w: 112, eyeY: 166, noseY: 188, mouthY: 208, sL: [184, 172], sR: [296, 172],
-      svg: P('M180 132 L300 132 L292 226 L188 226Z', fill) + P('M188 118 L195 90 L285 90 L292 118Z', trim) + P(wobRect(rng, 166, 116, 148, 16, 6), shadeColor(trim, -15)) + P('M200 100H280', 'none', 3, { stroke: '#fff', opacity: '.6' }) };
-    case 'egg': return { cx: 240, top: 90, hb: 238, w: 120, eyeY: 154, noseY: 178, mouthY: 202, sL: [177, 168], sR: [303, 168],
-      svg: ELL(240, 164, 64, 74, fill) + hi('M196 140 Q200 112 222 100') + P('M182 178 Q240 196 298 178', 'none', 3, { stroke: dk, opacity: '.6' }) };
-    case 'tin': return { cx: 240, top: 95, hb: 226, w: 112, eyeY: 160, noseY: 182, mouthY: 204, sL: [184, 166], sR: [296, 166],
-      svg: P(wobRect(rng, 184, 106, 112, 120, 6), fill) + ELL(240, 106, 56, 11, lt) + P('M186 128 Q240 140 294 128', 'none', 3) + P('M186 212 Q240 224 294 212', 'none', 3) + hi('M198 140V196') };
-    default: return { cx: 240, top: 94, hb: 230, w: 86, eyeY: 142, noseY: 172, mouthY: 202, sL: [198, 170], sR: [282, 170],
-      svg: P(wobRect(rng, 198, 94, 84, 136, 14), fill) + P('M212 108H268', 'none', 6, { stroke: trim }) + P('M212 216H268', 'none', 6, { stroke: trim }) };
+        + CIR(240, 121, 6, '#fff', 2.5) + ELL(196, 200, 8, 5, '#ff6a9a', 0, { opacity: '.75' }) + ELL(284, 200, 8, 5, '#ff6a9a', 0, { opacity: '.75' }) }; }
+    case 'pot': { const m = 'M180 132 L300 132 L292 226 L188 226Z'; return { m, cx: 240, top: 90, hb: 226, w: 112, eyeY: 166, noseY: 188, mouthY: 208, sL: [184, 172], sR: [296, 172],
+      svg: P('M180 132 L300 132 L292 226 L188 226Z', fill) + P('M188 118 L195 90 L285 90 L292 118Z', trim) + P(wobRect(rng, 166, 116, 148, 16, 6), shadeColor(trim, -15)) + P('M200 100H280', 'none', 3, { stroke: '#fff', opacity: '.6' }) }; }
+    case 'egg': { const m = 'M176 164 A64 74 0 1 0 304 164 A64 74 0 1 0 176 164Z'; return { m, cx: 240, top: 90, hb: 238, w: 120, eyeY: 154, noseY: 178, mouthY: 202, sL: [177, 168], sR: [303, 168],
+      svg: ELL(240, 164, 64, 74, fill) + hi('M196 140 Q200 112 222 100') + P('M182 178 Q240 196 298 178', 'none', 3, { stroke: dk, opacity: '.6' }) }; }
+    case 'tin': { const m = wobRect(rng, 184, 106, 112, 120, 6); return { m, cx: 240, top: 95, hb: 226, w: 112, eyeY: 160, noseY: 182, mouthY: 204, sL: [184, 166], sR: [296, 166],
+      svg: P(m, fill) + ELL(240, 106, 56, 11, lt) + P('M186 128 Q240 140 294 128', 'none', 3) + P('M186 212 Q240 224 294 212', 'none', 3) + hi('M198 140V196') }; }
+    default: { const m = wobRect(rng, 198, 94, 84, 136, 14); return { m, cx: 240, top: 94, hb: 230, w: 86, eyeY: 142, noseY: 172, mouthY: 202, sL: [198, 170], sR: [282, 170],
+      svg: P(m, fill) + P('M212 108H268', 'none', 6, { stroke: trim }) + P('M212 216H268', 'none', 6, { stroke: trim }) }; }
   }
 }
 
@@ -270,6 +279,31 @@ function drawEyes(kind, g, rng, live) {
   return s;
 }
 
+function drawBrows(kind, g, eyesKind) {
+  if (kind === 'none') return '';
+  const dx = g.glass ? 22 : Math.max(20, Math.min(30, g.w * 0.25)), L = g.cx - dx, R = g.cx + dx, y = g.eyeY - (g.w < 100 ? 26 : 29);
+  const B = (d) => P(d, 'none', 6);
+  if (eyesKind === 'cyclops') return kind === 'unibrow' || kind === 'raised' ? B(`M${g.cx - 22} ${y - 4} Q${g.cx} ${y - 16} ${g.cx + 22} ${y - 4}`) : B(`M${g.cx - 22} ${y - 10} L${g.cx + 22} ${kind === 'angry' ? y + 2 : y - 14}`);
+  switch (kind) {
+    case 'raised': return B(`M${L - 13} ${y + 2} Q${L} ${y - 9} ${L + 13} ${y + 2}`) + B(`M${R - 13} ${y + 2} Q${R} ${y - 9} ${R + 13} ${y + 2}`);
+    case 'angry': return B(`M${L - 14} ${y - 6} L${L + 12} ${y + 5}`) + B(`M${R + 14} ${y - 6} L${R - 12} ${y + 5}`);
+    case 'worried': return B(`M${L - 14} ${y + 4} L${L + 12} ${y - 7}`) + B(`M${R + 14} ${y + 4} L${R - 12} ${y - 7}`);
+    case 'quirked': return B(`M${L - 13} ${y - 2} Q${L} ${y - 14} ${L + 13} ${y - 4}`) + B(`M${R - 13} ${y + 3} L${R + 13} ${y + 3}`);
+    case 'unibrow': return P(`M${L - 16} ${y} Q${g.cx} ${y + 8} ${R + 16} ${y}`, 'none', 8);
+  }
+  return '';
+}
+
+function drawCheeks(kind, g) {
+  const y = g.mouthY - 14, dx = g.w * 0.36, L = g.cx - dx, R = g.cx + dx;
+  switch (kind) {
+    case 'blush': return ELL(L, y, 10, 6, '#ff5c8a', 0, { opacity: '.55' }) + ELL(R, y, 10, 6, '#ff5c8a', 0, { opacity: '.55' });
+    case 'freckles': return [[-5, -3], [3, -5], [0, 3]].map(([a, b]) => CIR(L + a, y + b, 1.8, '#7a3b22', 0) + CIR(R + a, y + b, 1.8, '#7a3b22', 0)).join('');
+    case 'bandage': return `<g transform="rotate(-25 ${R} ${y})">${P(`M${R - 13} ${y - 5}h26v10h-26z`, '#f3d2a8', 3)}${P(`M${R - 4} ${y - 5}v10M${R + 4} ${y - 5}v10`, 'none', 1.5, { stroke: '#c99a6a' })}</g>`;
+  }
+  return '';
+}
+
 function drawNose(kind, g, hex, rng) {
   const x = g.cx, y = g.noseY;
   switch (kind) {
@@ -301,6 +335,8 @@ function drawMouth(kind, g, rng) {
     case 'gap_tooth': return P(`M${f(x0 + 2)} ${y - 6} Q${cx} ${y + 14} ${f(x1 - 2)} ${y - 6}`, 'none', 5) + P(`M${cx - 6} ${y + 3}h12v10h-12z`, '#fff', 3);
     case 'zigzag': { let d = `M${f(x0)} ${y}`; for (let i = 1; i <= 6; i++) d += `L${f(x0 + (w / 6) * i)} ${i % 2 ? y - 8 : y + 6}`; return P(d, 'none', 5); }
     case 'ooh': return ELL(cx, y, 10, 13, '#5e2222');
+    case 'tongue': return P(`M${f(x0 + 2)} ${y - 6} Q${cx} ${y + 16} ${f(x1 - 2)} ${y - 6}Z`, '#5b2a2a', 4) + P(`M${cx - 4} ${y + 2} Q${cx + 4} ${y + 22} ${cx + 14} ${y + 4}Z`, '#ff6f91', 3.5);
+    case 'wonky': return P(`M${f(x0 + 2)} ${y + 2} Q${f(cx - 6)} ${y + 12} ${f(x1 - 2)} ${y - 12}`, 'none', 5.5) + P(`M${f(x1 - 8)} ${y - 16}L${f(x1 + 2)} ${y - 8}`, 'none', 4);
     case 'grille': { let s = P(wobRect(rng, x0, y - 12, w, 26, 4), '#5a6166'); for (let k = -6; k <= 6; k += 6) s += P(`M${f(x0 + 6)} ${y + k}H${f(x1 - 6)}`, 'none', 2.5, { stroke: '#cfd6da' }); return s; }
     case 'fangs': return P(`M${f(x0)} ${y - 4} Q${cx} ${y + 8} ${f(x1)} ${y - 4}`, 'none', 5) + P(`M${cx - 14} ${y}L${cx - 9} ${y + 12}L${cx - 4} ${y + 2}Z`, '#fff', 2.5) + P(`M${cx + 4} ${y + 2}L${cx + 9} ${y + 12}L${cx + 14} ${y}Z`, '#fff', 2.5);
   }
@@ -519,11 +555,14 @@ function renderFromTraits(picks, index, seed, opts) {
   HID = index + '_' + ((seed ?? 0) >>> 0) + (live ? 'a' : '');
   AR = mulberry32(((seed ?? 0) * 5099 + index * 104723 + 11) >>> 0);
   const p = picks, dark = DARK_BG.includes(p.background.id);
-  const headFill = p.headColor.id === 'rainbow' ? `url(#rb${HID})` : p.headColor.hex;
-  const g = drawHead(p.headShape.id, headFill, p.headColor.hex, p.trim.hex, rng);
+  const pal = p.palette.cols.slice(); if (rng() < 0.5) [pal[0], pal[1]] = [pal[1], pal[0]];
+  BRIGHT = pal; // doodles, toppers and side parts all draw from this piece's palette
+  const headHex = pal[0], bodyHex = pal[1], trimHex = pal[2];
+  const headFill = p.palette.id === 'prism' ? `url(#rb${HID})` : headHex;
+  const g = drawHead(p.headShape.id, headFill, headHex, trimHex, rng);
   const headOnly = p.bodyShape.id === 'head_only', BS = 0.8, drop = headOnly ? 50 : 0;
-  const b0 = drawBody(headOnly ? 'tiny' : p.bodyShape.id, p.bodyColor.hex, rng);
-  // bodies are small next to the big heads; head-only Misfits grow their limbs straight from the head
+  const b0 = drawBody(headOnly ? 'tiny' : p.bodyShape.id, bodyHex, rng);
+  // bodies are small next to the big heads; head-only Mysfits grow their limbs straight from the head
   const body = headOnly ? { top: g.hb, bot: g.hb + drop + 2, hw: g.w * 0.62, sy: g.hb + drop - 26, hipX: 26, chestY: 0, svg: '' }
     : { top: b0.top, bot: b0.top + (b0.bot - b0.top) * BS, hw: b0.hw * BS, sy: b0.top + (b0.sy - b0.top) * BS, hipX: b0.hipX * BS + 2, chestY: b0.top + (b0.chestY - b0.top) * BS,
       svg: `<g transform="translate(240 ${b0.top}) scale(${BS}) translate(-240 ${-b0.top})">${b0.svg}${drawChest(p.chest.id, 240, b0.chestY, rng, live, p.bodyShape.id === 'tiny')}</g>` };
@@ -531,16 +570,22 @@ function renderFromTraits(picks, index, seed, opts) {
   let s = `<defs><linearGradient id="rb${HID}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff4784"/><stop offset=".35" stop-color="#ffc116"/><stop offset=".65" stop-color="#3ea7a2"/><stop offset="1" stop-color="#7c4dd1"/></linearGradient>`
     + `<radialGradient id="fg${HID}"><stop offset="0" stop-color="${p.shadow.hex}"/><stop offset=".7" stop-color="${p.shadow.hex}" stop-opacity=".85"/><stop offset="1" stop-color="${p.shadow.hex}" stop-opacity="0"/></radialGradient>`
     + `<filter id="lo${HID}" x="-5%" y="-5%" width="110%" height="110%"><feMorphology in="SourceAlpha" operator="dilate" radius="2.2" result="d"/><feFlood flood-color="#f7ead3"/><feComposite in2="d" operator="in"/><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter>`
+    + `<filter id="tn${HID}"><feColorMatrix type="matrix" values="0 0 0 0 ${f(parseInt(pal[3].slice(1, 3), 16) / 255 * 100) / 100} 0 0 0 0 ${f(parseInt(pal[3].slice(3, 5), 16) / 255 * 100) / 100} 0 0 0 0 ${f(parseInt(pal[3].slice(5, 7), 16) / 255 * 100) / 100} 0 0 0 1 0"/></filter>`
     + `<filter id="hd${HID}" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="${(index % 61) + 1}"/><feDisplacementMap in="SourceGraphic" scale="3"/></filter></defs>`;
   s += drawPaper(p.background, p.paper, rng);
+  if (o.isOneOfOne) { // 1/1s: a sunburst behind the figure
+    let rays = ''; for (let i = 0; i < 18; i++) { const a0 = (i / 18) * Math.PI * 2, a1 = a0 + Math.PI / 30; rays += `M240 200L${f(240 + Math.cos(a0) * 420)} ${f(200 + Math.sin(a0) * 420)}L${f(240 + Math.cos(a1) * 420)} ${f(200 + Math.sin(a1) * 420)}Z`; }
+    const spin = live ? `<animateTransform attributeName="transform" type="rotate" values="0 240 200;360 240 200" dur="40s" repeatCount="indefinite"/>` : '';
+    s += `<g opacity="${dark ? 0.22 : 0.3}">${spin}<path d="${rays}" fill="${pal[2]}"/></g>`;
+  }
   s += ELL(240, 438, jump ? 84 : 112, jump ? 13 : 19, `url(#fg${HID})`, 0);
   const doodles = drawDoodles(p.confetti, rng, live, dark ? '#fadfb0' : INK);
   // ---- figure ----
   let r = '';
-  r += drawLegs(p.legs.id, body, pose, lc, p.trim.hex, rng, live);
+  r += drawLegs(p.legs.id, body, pose, lc, trimHex, rng, live);
   const [poseL, poseR] = POSE_ARMS[pose];
-  const aL = drawArm(p.arms.id, [240 - body.hw + 4, body.sy], poseL, -1, lc, rng, p.trim.hex);
-  const aR = drawArm(p.arms.id, [240 + body.hw - 4, body.sy], poseR, 1, lc, rng, p.trim.hex);
+  const aL = drawArm(p.arms.id, [240 - body.hw + 4, body.sy], poseL, -1, lc, rng, trimHex);
+  const aR = drawArm(p.arms.id, [240 + body.hw - 4, body.sy], poseR, 1, lc, rng, trimHex);
   const wave0 = false ? `<animateTransform attributeName="transform" type="rotate" values="0 ${240 + body.hw - 4} ${body.sy};-16 ${240 + body.hw - 4} ${body.sy};0 ${240 + body.hw - 4} ${body.sy}" dur=".8s" repeatCount="indefinite"/>` : '';
   const neckTop = g.hb - 6, neckH = body.top - neckTop + 6;
   if (!headOnly) r += P(wobRect(rng, 228, neckTop, 24, neckH, 4), shadeColor(lc, -8), 3.5) + (neckH > 14 ? P(`M229 ${neckTop + neckH / 2}H251`, 'none', 2.5) : '');
@@ -549,15 +594,15 @@ function renderFromTraits(picks, index, seed, opts) {
   const flex = (h) => (live ? sway(true, h[0], h[1], f(10 + AR() * 18), f(0.7 + AR() * 1.4), f(AR() * 2)) : '');
   r += `<g>${swL}${aL.arm}</g><g>${swR}${aR.arm}</g>`;
   r += body.svg;
-  const ears = drawEars(p.ears.id, g, p.trim.hex, rng, live);
+  const ears = drawEars(p.ears.id, g, trimHex, rng, live);
   const tilt = f((rng() - 0.5) * 18), HS = 1.32;
   let hd2 = ears.back + drawTopper(p.topper.id, g, rng, live) + g.svg + ears.front;
-  if (p.headColor.id === 'chrome') hd2 += `<path d="M${g.cx - 40} ${g.eyeY - 30} Q${g.cx - 26} ${g.eyeY - 40} ${g.cx - 8} ${g.eyeY - 38}" stroke="#fff" stroke-width="6" fill="none" stroke-linecap="round" opacity=".9"/>`;
-  hd2 += drawEyes(p.eyes.id, g, rng, live) + drawNose(p.nose.id, g, p.headColor.hex, rng) + drawMouth(p.mouth.id, g, rng);
+  if (p.palette.id === 'chrome') hd2 += `<path d="M${g.cx - 40} ${g.eyeY - 30} Q${g.cx - 26} ${g.eyeY - 40} ${g.cx - 8} ${g.eyeY - 38}" stroke="#fff" stroke-width="6" fill="none" stroke-linecap="round" opacity=".9"/>`;
+  hd2 += drawEyes(p.eyes.id, g, rng, live) + drawBrows(p.brows.id, g, p.eyes.id) + drawNose(p.nose.id, g, headHex, rng) + drawMouth(p.mouth.id, g, rng) + drawCheeks(p.cheeks.id, g);
   r += `<g transform="translate(0 ${drop}) translate(${g.cx} ${g.hb - 4}) rotate(${tilt}) scale(${HS}) translate(${-g.cx} ${-(g.hb - 4)})"><g>${live ? sway(true, g.cx, g.hb - 4, f(2 + AR() * 4), f(1.6 + AR() * 2.4), f(AR() * 2)) : ''}${hd2}</g></g>`;
   r += `<g>${swL}<g>${flex(aL.h)}${aL.hand}</g></g><g>${swR}<g>${flex(aR.h)}${aR.hand}</g></g>`;
   let bob = '', bob2 = '';
-  if (live) { // every Misfit mixes two motions with its own timing and size
+  if (live) { // every Mysfit mixes two motions with its own timing and size
     const d1 = f(1.4 + AR() * 1.8), d2 = f(2.2 + AR() * 2.4), amp = f(3 + AR() * 6), deg = f(2 + AR() * 4);
     const moves = {
       bob: `<animateTransform attributeName="transform" type="translate" values="0 0;0 ${-amp};0 0" dur="${d1}s" repeatCount="indefinite"/>`,
@@ -573,13 +618,13 @@ function renderFromTraits(picks, index, seed, opts) {
   // the hand-drawn wobble filter is skipped while animating (it would be redrawn every frame)
   const hd = live ? '' : ` filter="url(#hd${HID})"`;
   const lean = f((rng() - 0.5) * 8);
-  s += `<g${hd}><g${dark ? ` filter="url(#lo${HID})"` : ''}>${doodles}<g transform="translate(240 434) rotate(${lean}) scale(.86) translate(-240 -434) translate(0 ${jump})"><g>${bob}<g>${bob2}${r}</g></g></g></g></g>`;
+  s += `<g${hd}><g${dark ? ` filter="url(#lo${HID})"` : ''}>${doodles}${live ? '' : `<use href="#fg2${HID}" transform="translate(7 6)" filter="url(#tn${HID})" opacity=".3"/>`}<g id="fg2${HID}" transform="translate(240 434) rotate(${lean}) scale(.86) translate(-240 -434) translate(0 ${jump})"><g>${bob}<g>${bob2}${r}</g></g></g></g></g>`;
   return `<svg width="480" height="480" viewBox="0 0 480 480" xmlns="http://www.w3.org/2000/svg">${s}</svg>`;
 }
 
 function pickTraits(rng, tier, isOneOfOne) {
   const picks = {};
-  for (const k of ORDER) picks[k] = (isOneOfOne && ONE_OF_ONE[k] && rng() < 0.7) ? ONE_OF_ONE[k](rng) : pickByRarity(rng, TRAITS[k], tier);
+  for (const k of ORDER) picks[k] = (isOneOfOne && ONE_OF_ONE[k] && (k === 'palette' || rng() < 0.7)) ? ONE_OF_ONE[k](rng) : pickByRarity(rng, TRAITS[k], tier);
   return picks;
 }
 function generatePiece(index, seed, tier, opts) {
@@ -614,6 +659,6 @@ const api = {
   mulberry32, weightedPick, pickByRarity, shadeColor, CHAIN_THEMES
 };
 const hasRealDOM = typeof document !== 'undefined' && typeof document.createElement === 'function';
-if (hasRealDOM && typeof window !== 'undefined') window.MisfitGen = api;
+if (hasRealDOM && typeof window !== 'undefined') window.MysfitGen = api;
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })();
