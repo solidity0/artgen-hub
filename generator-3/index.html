@@ -2836,9 +2836,18 @@ render();
 .tile .art .live { position: absolute; inset: 0; opacity: 0; transition: opacity .25s; }
 .tile .art .live.on { opacity: 1; }
 .tile .art .live svg { display: block; width: 100%; height: 100%; }
+.lb-anim { margin-left:auto; margin-right:8px; height:32px; padding:0 12px; font:inherit; font-size:11px; letter-spacing:.06em; cursor:pointer; background:transparent; color:inherit; border:1px solid var(--border); opacity:.85; }
+.lb-anim.active { opacity:1; background:var(--accent, #6b7cff); border-color:var(--accent, #6b7cff); color:#fff; }
 body.grid-scrolling .tile .art .live { display: none; }
 </style>
 <script>
+/* smooth start: animated art is written with negative begin times (each motion already part-way through),
+   which made everything snap into motion at once. For live display the art starts from its still pose
+   and each motion eases in a moment later instead (the same moment for motions that share a phase). */
+function smoothStart(svg, i) {
+  const k = ((i | 0) * 0.37) % 1;
+  return String(svg).replace(/begin="-([\d.]+)s"/g, (m, x) => `begin="${(0.3 + ((+x + k) % 2.2)).toFixed(2)}s"`);
+}
 const ANIM_SRC = p => getDisplaySVG(p);
 /* live gallery: with "animate" on, the tiles on screen play the animated pieces (characters and
    backgrounds). Scrolling stays smooth: while you scroll, tiles show the fast cached bitmaps and the
@@ -2877,9 +2886,11 @@ const ANIM_SRC = p => getDisplaySVG(p);
       if (ema > 22 && tickFps > 12) tickFps -= 3; else if (ema < 18.5 && tickFps < 30) tickFps += 3;
     }
     if (now - lastTick < 1000 / tickFps - 3) return;
+    // clocks advance by the time since the last step, capped, so after a pause (scrolling, hidden tab) the
+    // motion carries on from where it was instead of jumping
+    const dt = Math.min(0.1, (now - lastTick) / 1000);
     lastTick = now;
-    const t = now / 1000;
-    for (const s of ticking) { if (!s.isConnected) { ticking.delete(s); continue; } try { s.setCurrentTime(t + (s._off || 0)); } catch (e) {} }
+    for (const s of ticking) { if (!s.isConnected) { ticking.delete(s); continue; } try { s._t = (s._t || 0) + dt; s.setCurrentTime(s._t); } catch (e) {} }
   })(performance.now());
   function clearLive() { urls.clear(); ticking.clear(); }
   function refresh() {
@@ -2915,12 +2926,12 @@ const ANIM_SRC = p => getDisplaySVG(p);
         try {
           const svg = await svgFor(i);
           if (!l.isConnected || l.dataset.idx != i) { l.remove(); continue; }
-          l.innerHTML = svg;
+          l.innerHTML = smoothStart(svg, i);
           const s = l.firstElementChild;
           if (s && s.pauseAnimations) {
-            // every card runs on its own clock offset, so blinks, hops and flickers never line up across cards
-            s._off = ((i * 2654435761) % 1000003) / 1000003 * 37;
-            s.pauseAnimations(); s.setCurrentTime(performance.now() / 1000 + s._off); ticking.add(s);
+            // each card's clock starts at 0 (its still pose) and its motions ease in one by one
+            s._t = 0;
+            s.pauseAnimations(); s.setCurrentTime(0); ticking.add(s);
           }
           requestAnimationFrame(() => l.classList.add('on'));
         } catch (e) { l.remove(); }
@@ -2943,14 +2954,38 @@ const ANIM_SRC = p => getDisplaySVG(p);
   const tg = document.getElementById('animate-toggle');
   if (tg) tg.addEventListener('click', () => setTimeout(() => { clearLive(); refresh(); }, 0));
   // viewer: generators with a light live composite (ANIM_VIEW) show it instead of the full animated SVG
-  if (typeof ANIM_VIEW === 'function' && typeof openLightbox === 'function') {
+  // viewer: its own animate button, so one piece can be animated (or stilled) without the gallery toggle.
+  // It opens matching the gallery toggle. Generators with a light live composite (ANIM_VIEW) show that.
+  if (typeof openLightbox === 'function') {
     const baseOpen = openLightbox;
-    openLightbox = function (idx) {
-      baseOpen(idx);
-      if (!currentAnimate) return;
-      const p = currentPieces[idx];
-      ANIM_VIEW(p).then(svg => { if (svg && lbIdx === idx) { const prev = document.getElementById('lb-preview'); prev.innerHTML = svg; } }).catch(() => {});
-    };
+    const lbTop = document.querySelector('#lightbox .lb-top');
+    const ab = document.createElement('button');
+    ab.type = 'button'; ab.className = 'lb-anim'; ab.id = 'lb-anim-btn';
+    ab.title = 'Animate just this piece (the gallery toggle stays as it is)';
+    if (lbTop) lbTop.insertBefore(ab, document.getElementById('lb-close-btn'));
+    let lbOn = false;
+    const label = () => { ab.textContent = 'animate: ' + (lbOn ? 'on' : 'off'); ab.classList.toggle('active', lbOn); };
+    // the piece as still or animated art, whatever the gallery toggle says (it is flipped only while the art is built)
+    async function lbSvg(p, on) {
+      const was = currentAnimate;
+      currentAnimate = on;
+      let pending = null, svg = null;
+      try {
+        if (on && typeof ANIM_VIEW === 'function') pending = ANIM_VIEW(p);
+        else if (typeof getDisplaySVG === 'function') svg = getDisplaySVG(p);
+        else svg = on ? p.svg : (p.svgStatic || p.svg);
+      } finally { currentAnimate = was; }
+      if (pending) svg = await pending.catch(() => null);
+      if (!svg && on) { currentAnimate = true; try { svg = typeof getDisplaySVG === 'function' ? getDisplaySVG(p) : p.svg; } finally { currentAnimate = was; } }
+      return svg;
+    }
+    async function showLb(idx) {
+      label();
+      const svg = await lbSvg(currentPieces[idx], lbOn);
+      if (svg && lbIdx === idx) document.getElementById('lb-preview').innerHTML = lbOn ? smoothStart(svg, idx) : svg;
+    }
+    openLightbox = function (idx) { baseOpen(idx); lbOn = !!currentAnimate; showLb(idx).catch(() => {}); };
+    ab.addEventListener('click', () => { if (lbIdx < 0 || lbIdx == null) return; lbOn = !lbOn; showLb(lbIdx).catch(() => {}); });
   }
 })();
 </script>

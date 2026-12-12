@@ -1489,11 +1489,19 @@ function liveBodyMove(r, px, py, neckY) {
     case 'lean': { const v = [0, -a * 2, -a * 2, a * 2, a * 2, 0]; type = 'skewX'; vals = v.map(fx); neck = v.map(t => `${fx(-h * tan(t))} 0`); keys = '0;.15;.4;.55;.8;1'; dur = fx(6 + r() * 3); break; } // leans one way, holds, then the other
     default: { type = 'translate'; vals = ['0 0', `${fx(-3 - a)} 0`, `${fx(3 + a)} 0`, '0 0']; neck = vals; keys = '0;.3;.7;1'; dur = fx(4 + r() * 2); break; } // shuffles side to side
   }
+  // in and out: on top of the side-to-side moves, the figure slowly comes a little toward the viewer and
+  // back (a gentle scale from its base), on its own slower rhythm. Breathe already does this.
+  let io = '', ioClose = '', ioFollow = '', ioFollowClose = '';
+  if (kind !== 'breathe') {
+    const z = 1 + 0.018 + r() * 0.012, iod = fx(5 + r() * 3);
+    io = at(an('scale', ['1 1', `${fx(z)} ${fx(z)}`, '1 1'], '0;.5;1', iod)); ioClose = '</g></g></g>';
+    ioFollow = `<g>${an('translate', ['0 0', `0 ${fx(-h * (z - 1))}`, '0 0'], '0;.5;1', iod)}<g>`; ioFollowClose = '</g></g>';
+  }
   return {
     kind,
-    open: `<g data-body="${kind}">` + at(an(type, vals, keys, dur)), close: '</g></g></g></g>',
+    open: `<g data-body="${kind}">` + io + at(an(type, vals, keys, dur)), close: '</g></g></g>' + ioClose + '</g>',
     // the head rides on the neck: it moves with the neck top but keeps its own shape and its own movement
-    follow: { open: `<g data-follow="${kind}">${an('translate', neck, keys, dur)}<g>`, close: '</g></g>' }
+    follow: { open: `<g data-follow="${kind}">${ioFollow}${an('translate', neck, keys, dur)}<g>`, close: '</g>' + ioFollowClose + '</g>' }
   };
 }
 
