@@ -159,7 +159,7 @@ const rod = (x1, y1, x2, y2, sw) => P(`M${f(x1)} ${f(y1)}L${f(x2)} ${f(y2)}`, 'n
 const ball = (x, y, r, col) => CIR(x, y, r, col, 3.5) + `<path d="M${f(x - r * 0.55)} ${f(y - r * 0.05)} A${f(r * 0.55)} ${f(r * 0.55)} 0 0 1 ${f(x - r * 0.05)} ${f(y - r * 0.55)}" stroke="#fff" stroke-width="${f(Math.max(2, r * 0.25))}" fill="none" stroke-linecap="round" opacity=".85"/>`;
 const halfBall = (x, y, r, c1, c2) => CIR(x, y, r, c1, 0) + `<path d="M${f(x - r)} ${f(y)} A${f(r)} ${f(r)} 0 0 1 ${f(x + r)} ${f(y)}Z" fill="${c2}"/>` + CIR(x, y, r, 'none', 3.5);
 // outlined tube: thick ink under a coloured stroke
-const tube = (d, col, w, band) => P(d, 'none', (w || 8) + 7) + P(d, 'none', w || 8, { stroke: col }) + (band ? P(d, 'none', w || 8, { stroke: shadeColor(col, -32), 'stroke-dasharray': '4 6', 'stroke-linecap': 'butt' }) : '');
+const tube = (d, col, w, band) => P(d, 'none', (w || 8) + 7) + P(d, 'none', w || 8, { stroke: col }) + (band ? P(d, 'none', w || 8, { stroke: shadeColor(col, -32), 'stroke-dasharray': '6 5', 'stroke-linecap': 'butt' }) : '');
 const sway = (on, cx, cy, deg, dur, ph) => (on ? `<animateTransform attributeName="transform" type="rotate" values="${-deg} ${f(cx)} ${f(cy)};${deg} ${f(cx)} ${f(cy)};${-deg} ${f(cx)} ${f(cy)}" dur="${dur}s" begin="-${ph || 0}s" repeatCount="indefinite"/>` : '');
 
 // ---------- paper + doodles ----------
@@ -265,7 +265,7 @@ function drawEyes(kind, g, rng, live) {
 function drawNose(kind, g, hex, rng) {
   const x = g.cx, y = g.noseY;
   switch (kind) {
-    case 'triangle': return P(`M${x} ${y - 9} L${x + 8} ${y + 7} L${x - 8} ${y + 7} Z`, shadeColor(hex, -38), 3);
+    case 'triangle': return P(`M${x} ${y - 12} L${x + 11} ${y + 9} L${x - 11} ${y + 9} Z`, shadeColor(hex, -45), 3.5);
     case 'button': return ball(x, y, 6, '#e8503e');
     case 'bolt': return CIR(x, y, 6.5, '#c9d1d6', 3) + P(`M${x - 4} ${y - 1}L${x + 4} ${y + 1}`, 'none', 2);
     case 'long': return P(wobRect(rng, x - 3, y - 5, 30, 10, 4), '#f6a04d', 3) + ball(x + 30, y, 6, '#e8503e');
@@ -284,9 +284,10 @@ function drawMouth(kind, g, rng) {
       return s;
     }
     case 'toothy_box': {
-      let s = P(wobRect(rng, x0, y - 11, w, 22, 6), '#fff');
-      for (let i = 1; i < 6; i++) s += P(`M${f(x0 + (w / 6) * i)} ${y - 11}V${y + 11}`, 'none', 2.5);
-      return s + P(`M${f(x0)} ${y}H${f(x1)}`, 'none', 2.5);
+      const W = Math.min(80, g.w * 0.64), X0 = cx - W / 2;
+      let s = P(wobRect(rng, X0, y - 11, W, 22, 5), '#fff');
+      for (let i = 1; i < 8; i++) s += P(`M${f(X0 + (W / 8) * i)} ${y - 11}V${y + 11}`, 'none', 2.5);
+      return s + P(`M${f(X0)} ${y}H${f(X0 + W)}`, 'none', 2.5);
     }
     case 'smile': return P(`M${f(x0 + 4)} ${y - 6} Q${cx} ${y + 16} ${f(x1 - 4)} ${y - 6}`, 'none', 5);
     case 'gap_tooth': return P(`M${f(x0 + 2)} ${y - 6} Q${cx} ${y + 14} ${f(x1 - 2)} ${y - 6}`, 'none', 5) + P(`M${cx - 6} ${y + 3}h12v10h-12z`, '#fff', 3);
@@ -310,13 +311,13 @@ function drawTopper(kind, g, rng, live) {
       return rod(x, t + 6, x, t - 30) + `<g transform="translate(${x} ${t - 32})"><g>${spin}${rod(-40, 0, 40, 0, 4)}${ELL(-22, 0, 18, 6, c1, 3)}${ELL(22, 0, 18, 6, c2, 3)}${ball(-44, 0, 7, c2)}${ball(44, 0, 7, c1)}</g></g>` + ball(x, t - 32, 5, INK);
     }
     case 'coil': {
-      let d = ''; const N = 140, xa = x - g.w / 2 + 14, xb = x + g.w / 2 - 14;
+      let d = ''; const N = 190, [xa, ya] = g.sL, [xb, yb] = g.sR, H = (ya + yb) / 2 - t + 50;
       for (let i = 0; i <= N; i++) {
-        const u = i / N, a = u * Math.PI * 2 * 8, bx = xa + (xb - xa) * u, by = t + 8 - Math.sin(Math.PI * u) * 52;
-        d += (i ? 'L' : 'M') + f(bx - Math.sin(a) * 9) + ' ' + f(by + (Math.cos(a) - 1) * 9);
+        const u = i / N, a = u * Math.PI * 2 * 10, sw = Math.sin(Math.PI * u), bx = xa + 4 + (xb - xa - 8) * u + (u < 0.5 ? -1 : 1) * Math.pow(Math.abs(Math.cos(Math.PI * u)), 0.6) * sw * 34, by = ya + (yb - ya) * u - sw * H;
+        d += (i ? 'L' : 'M') + f(bx - Math.sin(a) * 11) + ' ' + f(by + (Math.cos(a) - 1) * 11);
       }
       const wob = live ? `<animateTransform attributeName="transform" type="translate" values="0 0;0 -5;0 0" dur=".9s" repeatCount="indefinite"/>` : '';
-      return `<g>${wob}${P(d, 'none', 3.5)}</g>`;
+      return `<g>${wob}${P(d, 'none', 3.5)}</g>` + rod(x, t + 6, x, t - 10, 5) + ball(x, t - 14, 7, '#f6a04d');
     }
     case 'spark': {
       const fl = live ? `<animate attributeName="opacity" values="1;.2;1" dur=".7s" repeatCount="indefinite"/>` : '';
@@ -404,7 +405,7 @@ function drawChest(kind, cx, cy, rng, live, small) {
 const ARM_POSES = { down: [[-18, 36], [-28, 74]], down_out: [[-30, 30], [-54, 66]], bow: [[-42, 34], [-32, 76]] };
 const POSE_ARMS = { standing: ['down', 'down'], bowlegged: ['down_out', 'down_out'], relaxed: ['bow', 'bow'], lopsided: ['down', 'down_out'], jumping: ['down_out', 'down_out'] };
 
-function drawArm(kind, s, poseKey, side, lc, rng) {
+function drawArm(kind, s, poseKey, side, lc, rng, trimHex) {
   // side: -1 = left, 1 = right (mirror the offsets)
   const [eo, ho] = ARM_POSES[poseKey];
   let e = [s[0] + (side < 0 ? eo[0] : -eo[0]), s[1] + eo[1]], h = [s[0] + (side < 0 ? ho[0] : -ho[0]), s[1] + ho[1]];
@@ -429,7 +430,7 @@ function drawArm(kind, s, poseKey, side, lc, rng) {
   if (kind === 'jointed' || kind === 'thin') {
     const c = [h[0] + Math.cos(ang) * 9, h[1] + Math.sin(ang) * 9], r = 12, a1 = ang + 0.8, a2 = ang - 0.8;
     const d = `M${f(c[0] + Math.cos(a1) * r)} ${f(c[1] + Math.sin(a1) * r)} A${r} ${r} 0 1 1 ${f(c[0] + Math.cos(a2) * r)} ${f(c[1] + Math.sin(a2) * r)}`;
-    hand = P(d, 'none', 15) + P(d, 'none', 8, { stroke: '#fdfaf3' });
+    hand = P(d, 'none', 15) + P(d, 'none', 8, { stroke: kind === 'jointed' ? trimHex : '#fdfaf3' });
   } else if (kind === 'pincer') {
     const c = [h[0] + Math.cos(ang) * 4, h[1] + Math.sin(ang) * 4];
     const prong = (o) => { const a = ang + o, b = ang + o * 0.2; return `M${f(c[0])} ${f(c[1])} Q${f(c[0] + Math.cos(a) * 16)} ${f(c[1] + Math.sin(a) * 16)} ${f(c[0] + Math.cos(b) * 20)} ${f(c[1] + Math.sin(b) * 20)}`; };
@@ -517,8 +518,8 @@ function renderFromTraits(picks, index, seed, opts) {
   let r = '';
   r += drawLegs(p.legs.id, body, pose, lc, p.trim.hex, rng, live);
   const [poseL, poseR] = POSE_ARMS[pose];
-  const aL = drawArm(p.arms.id, [240 - body.hw + 4, body.sy], poseL, -1, lc, rng);
-  const aR = drawArm(p.arms.id, [240 + body.hw - 4, body.sy], poseR, 1, lc, rng);
+  const aL = drawArm(p.arms.id, [240 - body.hw + 4, body.sy], poseL, -1, lc, rng, p.trim.hex);
+  const aR = drawArm(p.arms.id, [240 + body.hw - 4, body.sy], poseR, 1, lc, rng, p.trim.hex);
   const wave = false ? `<animateTransform attributeName="transform" type="rotate" values="0 ${240 + body.hw - 4} ${body.sy};-16 ${240 + body.hw - 4} ${body.sy};0 ${240 + body.hw - 4} ${body.sy}" dur=".8s" repeatCount="indefinite"/>` : '';
   const neckTop = g.hb - 6, neckH = body.top - neckTop + 6;
   if (!headOnly) r += P(wobRect(rng, 228, neckTop, 24, neckH, 4), shadeColor(lc, -8), 3.5) + (neckH > 14 ? P(`M229 ${neckTop + neckH / 2}H251`, 'none', 2.5) : '');
