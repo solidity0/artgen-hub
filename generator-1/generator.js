@@ -1446,7 +1446,13 @@ function liveFaceMarks(p, r) {
   const sc = (vals, keys, dur) => `<g transform="translate(${cx} ${cy})"><g><animateTransform attributeName="transform" type="scale" values="${vals}" keyTimes="${keys}" calcMode="spline" keySplines="${ez(vals.split(';').length)}" dur="${dur}s" begin="-${ph}s" repeatCount="indefinite"/><g transform="translate(${-cx} ${-cy})">`;
   let m = p.mouth || '';
   const id = p.mouthId;
-  if (id === 'waveform') m = sc('1 1;1.04 1.6;.97 .55;1.02 1.3;1 1', '0;.25;.5;.75;1', fx(1.8 + r())) + m + '</g></g></g>';           // the trace pulses like a live signal
+  if (id === 'waveform') {                                                                                                          // the trace changes shape like a live signal
+    const xs = [-50, -38, -26, -14, -2, 10, 22, 34, 46, 50], frames = [];
+    for (let k = 0; k < 4; k++) frames.push(xs.map((dx, i) => `${i ? 'L' : 'M'} ${cx + dx} ${fx(cy + (i === 0 || i === xs.length - 1 ? 0 : (r() - 0.5) * 30))}`).join(' '));
+    frames[0] = (m.match(/ d="([^"]*)"/) || [])[1] || frames[0]; // starts and ends on the still shape
+    frames.push(frames[0]);
+    m = m.replace('/>', `><animate attributeName="d" values="${frames.join(';')}" keyTimes="0;.25;.5;.75;1" calcMode="spline" keySplines="${ez(5)}" dur="${fx(2.4 + r() * 1.2)}s" begin="-${ph}s" repeatCount="indefinite"/></path>`);
+  }
   else if (id === 'grin' || id === 'fangs') m = sc('1 1;1 1;1 .82;1 1;1 1', '0;.55;.68;.8;1', fx(3 + r() * 1.5)) + m + '</g></g></g>';   // a clench now and then
   else if (id === 'shout') m = sc('1 1;1.06 1.14;1 1', '0;.5;1', fx(2 + r())) + m + '</g></g></g>';                                     // the shout swells
   else if (id === 'zipper') m = `<g><animateTransform attributeName="transform" type="translate" values="0 0;0 0;0 -2;0 0" keyTimes="0;.6;.75;1" calcMode="spline" keySplines="${ez(4)}" dur="${fx(3 + r())}s" begin="-${ph}s" repeatCount="indefinite"/>${m}</g>`;
@@ -1458,6 +1464,27 @@ function liveFaceMarks(p, r) {
   // tears slide down a little and fade, then well up again
   const t = p.tears ? `<g><animateTransform attributeName="transform" type="translate" values="0 -4;0 8" dur="${fx(2.2 + r())}s" begin="-${ph}s" repeatCount="indefinite"/><animate attributeName="opacity" values="0;1;1;0" keyTimes="0;.2;.75;1" dur="${fx(2.2 + r())}s" begin="-${ph}s" repeatCount="indefinite"/>${p.tears}</g>` : '';
   return `<g transform="translate(0 -8)">${m}</g>${t}`;
+}
+
+// live body movement: the whole figure moves gently from its base (the head's own movement rides on top).
+// One of: breathe, sway, stretch, lean, shuffle; eased, slow and small. The figure is cropped at the bottom of the
+// canvas, so every move keeps that base edge planted (skew and scale from the base, never rotate or lift). Same { open, close } shape as liveHeadMove.
+var LIVE_BODY_MOVES = ['breathe', 'sway', 'stretch', 'lean', 'shuffle'];
+function liveBodyMove(r, px, py) {
+  const kind = LIVE_BODY_MOVES[Math.floor(r() * LIVE_BODY_MOVES.length)], ph = (r() * 3).toFixed(2), fx = (v) => (+v).toFixed(2);
+  const ez = (n) => Array(n - 1).fill('0.45 0 0.55 1').join(';');
+  const an = (type, vals, keys, dur) => `<animateTransform attributeName="transform" type="${type}" values="${vals.join(';')}" keyTimes="${keys}" calcMode="spline" keySplines="${ez(vals.length)}" dur="${dur}s" begin="-${ph}s" repeatCount="indefinite"/>`;
+  const at = (inner) => `<g transform="translate(${fx(px)} ${fx(py)})"><g>${inner}<g transform="translate(${fx(-px)} ${fx(-py)})">`;
+  const a = 1.2 + r() * 1.3, d = fx(3.5 + r() * 2.5);
+  let open;
+  switch (kind) {
+    case 'breathe': open = at(an('scale', ['1 1', `${fx(1 + a * 0.008)} ${fx(1 + a * 0.016)}`, '1 1'], '0;.45;1', d)); break;      // chest rises and falls
+    case 'sway': open = at(an('skewX', [fx(-a * 1.6), fx(a * 1.6), fx(-a * 1.6)], '0;.5;1', d)); break;                             // rocks side to side over a planted base
+    case 'stretch': open = at(an('scale', ['1 1', `${fx(1 - a * 0.006)} ${fx(1 + a * 0.022)}`, '1 1', '1 1'], '0;.3;.6;1', fx(2.4 + r()))); break; // a springy little stretch up
+    case 'lean': open = at(an('skewX', ['0', fx(-a * 2), fx(-a * 2), fx(a * 2), fx(a * 2), '0'], '0;.15;.4;.55;.8;1', fx(6 + r() * 3))); break; // leans one way, holds, then the other
+    default: open = at(an('translate', ['0 0', `${fx(-3 - a)} 0`, `${fx(3 + a)} 0`, '0 0'], '0;.3;.7;1', fx(4 + r() * 2))); break; // shuffles side to side
+  }
+  return { kind, open: `<g data-body="${kind}">` + open, close: '</g></g></g></g>' };
 }
 
 function composeFreqo(p, seed, index) {
@@ -1504,6 +1531,10 @@ function composeFreqo(p, seed, index) {
   const hmSeed = ((seed ?? 0) * 7717 + (index | 0) * 131 + 1019) >>> 0;
   const hmIn = p.live ? liveHeadMove(mulberry32(hmSeed), 300, 346, 1.25, 0.8) : null;
   const hmAbs = p.live ? liveHeadMove(mulberry32(hmSeed), 300 + (+slouch), 346, 1.25, 0.8) : null;
+  // body movement from the feet (the bottom of the canvas); in-figure and page-coordinate copies, same timing
+  const bmSeed = ((seed ?? 0) * 4111 + (index | 0) * 173 + 2029) >>> 0;
+  const bmIn = p.live ? liveBodyMove(mulberry32(bmSeed), 300, 600) : null;
+  const bmAbs = p.live ? liveBodyMove(mulberry32(bmSeed), 300 + (+slouch), 600) : null;
   const headGrp0 = `<g transform="${headT}">${head}${face}</g>`;
   const headGrp = hmIn ? hmIn.open + headGrp0 + hmIn.close : headGrp0;
   const bodyGrp = `<g transform="translate(300 0) scale(${bodyScaleX} 1) translate(-300 0)">${p.body}</g>`;
@@ -1511,7 +1542,7 @@ function composeFreqo(p, seed, index) {
   const split = /data-split="1"/.test(p.head);
   const gapClip = split ? `<clipPath id="gc${uid}"><rect x="0" y="0" width="282" height="600"/><rect x="318" y="0" width="282" height="600"/><rect x="0" y="346" width="600" height="254"/></clipPath>` : '';
   // the whole figure drifts together, so the neck always stays centred under the head
-  const character = `<g id="ch${uid}"><g transform="translate(${slouch} 0)">${split ? `<g clip-path="url(#gc${uid})">${bodyGrp}</g>` : bodyGrp}${headGrp}</g></g>`;
+  const character = `<g id="ch${uid}"><g transform="translate(${slouch} 0)">${bmIn ? bmIn.open : ''}${split ? `<g clip-path="url(#gc${uid})">${bodyGrp}</g>` : bodyGrp}${headGrp}${bmIn ? bmIn.close : ''}</g></g>`;
   const defs = `<defs>${gapClip}
 <filter id="wb${uid}" x="-10%" y="-10%" width="120%" height="120%"><feTurbulence type="fractalNoise" baseFrequency="0.03" numOctaves="2" seed="${(index % 89) + 3}" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="5" xChannelSelector="R" yChannelSelector="G"/></filter>
 <filter id="ol${uid}" x="-10%" y="-10%" width="120%" height="120%"><feMorphology in="SourceAlpha" operator="dilate" radius="4" result="d"/><feTurbulence type="fractalNoise" baseFrequency="0.05" numOctaves="1" seed="${(index % 53) + 7}" result="n"/><feDisplacementMap in="d" in2="n" scale="4" xChannelSelector="R" yChannelSelector="G" result="dw"/><feFlood flood-color="#17120f"/><feComposite in2="dw" operator="in" result="ink"/><feMerge><feMergeNode in="ink"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
@@ -1548,7 +1579,7 @@ ${grain ? `<rect width="600" height="600" filter="url(#gr${uid})" opacity="0.22"
     // eyes get the same hand-wobble as the still art (same noise, in the same place)
     const wb = (/<filter id="wb[^]*?<\/filter>/.exec(defs) || [''])[0];
     const ol = (/<filter id="ol[^]*?<\/filter>/.exec(defs) || [''])[0];
-    return { char, headChar, move: hmAbs, scene, eyes: `<defs>${wb}${ol}</defs><g filter="url(#wb${uid})">` + vivid(antLayer) + vivid(`<g transform="translate(${slouch} 0)"><g transform="${headT}"><g transform="${faceT}">${eyes}${marks}</g></g></g>`) + '</g>' };
+    return { char, headChar, move: hmAbs, bodyMove: bmAbs, scene, eyes: `<defs>${wb}${ol}</defs><g filter="url(#wb${uid})">` + vivid(antLayer) + vivid(`<g transform="translate(${slouch} 0)"><g transform="${headT}"><g transform="${faceT}">${eyes}${marks}</g></g></g>`) + '</g>' };
   }
   const body3 = `<g transform="translate(${lightLeft ? 16 : -16} 10)" filter="url(#sh${uid})">${character.replace(/id="ch[^"]*"/, '')}</g>
 <g transform="translate(${mis[0].toFixed(1)} ${mis[1].toFixed(1)})" filter="url(#tn${uid})" opacity="0.38">${character.replace(/id="ch[^"]*"/, '')}</g>
@@ -1561,7 +1592,7 @@ ${p.overlay || ''}`;
     return `<svg width="600" height="600" viewBox="0 0 600 600" xmlns="http://www.w3.org/2000/svg">${vivid(defs)}
 <g><rect width="600" height="600" fill="${vivid(p.bgFill)}"/>${vivid(sceneMotion(p.bgPattern, liveBg(p.bgOverlay, seed, index, bgHints), seed, index) + ambientBg(0, 0, 600, 600, uid, seed, index))}
 ${vivid(body3)}
-</g>${hmAbs.open}${vivid(antLayer)}${vivid(`<g transform="translate(${slouch} 0)"><g transform="${headT}"><g transform="${faceT}">${eyes}${marks}</g></g></g>`)}${hmAbs.close}
+</g>${bmAbs.open}${hmAbs.open}${vivid(antLayer)}${vivid(`<g transform="translate(${slouch} 0)"><g transform="${headT}"><g transform="${faceT}">${eyes}${marks}</g></g></g>`)}${hmAbs.close}${bmAbs.close}
 <rect width="600" height="600" filter="url(#gr${uid})" opacity="0.22"/>
 </svg>`;
   }
