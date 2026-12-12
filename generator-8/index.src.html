@@ -55,7 +55,7 @@ main { padding:24px; max-width:1280px; margin:0 auto; }
 .tile .art { flex:1; min-height:0; background:#0e0e0e; }
 .tile:focus-visible { outline:2px solid var(--acid); outline-offset:1px; }
 .tile:hover { border-color:var(--acid); }
-.tile svg, .tile .art img { display:block; width:100%; height:100%; image-rendering:auto; }
+.tile svg, .tile .art img, .tile .art canvas.thumb-c { display:block; width:100%; height:100%; image-rendering:auto; }
 .tile-label { height:24px; line-height:24px; display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; padding:0 7px; font-family:'Space Mono',monospace; font-size:10px; color:var(--white); }
 .tile-label.is-1of1 { color:var(--acid); font-weight:700; }
 .lightbox { display:none; position:fixed; inset:0; z-index:300; background:rgba(0,0,0,.88); align-items:center; justify-content:center; padding:20px; }
@@ -534,21 +534,30 @@ let _thumbGen = 0, _rasterInFlight = 0;
 function thumbPx(el) {
   const box = el.firstChild && el.firstChild.getBoundingClientRect ? el.firstChild.getBoundingClientRect().width : 0;
   // 2x oversampled (capped) so tiles stay sharp when pinch-zoomed on a phone
-  return Math.min(window.matchMedia('(pointer:coarse)').matches ? 640 : 1024, Math.round((box || parseFloat(el.style.width) || 200) * Math.min(3, window.devicePixelRatio || 1) * 2));
+  // phones draw at the screen's own pixel density (no 2x oversampling): grainy art takes several seconds per tile to
+  // encode at 2x on a phone, which left tiles black while scrolling
+  const coarse = window.matchMedia('(pointer:coarse)').matches;
+  return Math.min(coarse ? 480 : 1024, Math.round((box || parseFloat(el.style.width) || 200) * Math.min(3, window.devicePixelRatio || 1) * (coarse ? 1 : 2)));
 }
-function showThumb(el, url) {
+// phones keep the drawn canvas itself (no PNG encoding, which costs seconds per grainy tile on a phone); a capped
+// number of them stay cached, and evicted ones are freed so iPhone's canvas memory cap is never reached
+const THUMB_COARSE = window.matchMedia('(pointer:coarse)').matches, THUMB_CANVAS_LIMIT = 90;
+function freeThumb(v) { if (v.url) URL.revokeObjectURL(v.url); else if (v.canvas && !v.canvas.isConnected) v.canvas.width = v.canvas.height = 0; }
+function showThumb(el, hit) {
+  if (hit && hit.canvas) { hit.canvas.className = 'thumb-c'; el.firstChild.replaceChildren(hit.canvas); el.dataset.ready = '1'; return; }
+  const url = hit && hit.url ? hit.url : hit;
   el.firstChild.innerHTML = '<img src="' + url + '" alt="" decoding="async" draggable="false">';
   el.dataset.ready = '1';
 }
 function cachePut(i, entry) {
   _thumbCache.set(i, entry);
-  if (_thumbCache.size > THUMB_CACHE_LIMIT) { const [k, v] = _thumbCache.entries().next().value; URL.revokeObjectURL(v.url); _thumbCache.delete(k); }
+  if (_thumbCache.size > (entry.canvas ? THUMB_CANVAS_LIMIT : THUMB_CACHE_LIMIT)) { const [k, v] = _thumbCache.entries().next().value; freeThumb(v); _thumbCache.delete(k); }
 }
-function clearThumbCache() { for (const v of _thumbCache.values()) URL.revokeObjectURL(v.url); _thumbCache.clear(); _thumbGen++; }
+function clearThumbCache() { for (const v of _thumbCache.values()) freeThumb(v); _thumbCache.clear(); _thumbGen++; }
 // returns true if the tile was filled (or started filling), false if it must wait for a free slot
 function setThumb(el, i) {
   const px = thumbPx(el), hit = _thumbCache.get(i);
-  if (hit && hit.px === px) { _thumbCache.delete(i); _thumbCache.set(i, hit); showThumb(el, hit.url); return true; }
+  if (hit && hit.px === px) { _thumbCache.delete(i); _thumbCache.set(i, hit); showThumb(el, hit); return true; }
   if (_rasterInFlight >= MAX_RASTER_IN_FLIGHT) return false;
   _rasterInFlight++;
   el.dataset.ready = 'pending';
@@ -563,11 +572,13 @@ function setThumb(el, i) {
   const done = () => { if (finished) return; finished = true; clearTimeout(watchdog); URL.revokeObjectURL(svgUrl); _rasterInFlight--; VG.kick(); };
   const watchdog = setTimeout(() => { if (el.dataset.ready === 'pending') delete el.dataset.ready; done(); }, 8000);
   img.onload = () => {
-    if (gen !== _thumbGen) { done(); return; }
+    // the tile scrolled away while its picture loaded: skip the (slow) drawing, it is redone if the tile comes back
+    if (gen !== _thumbGen || !el.isConnected || el.dataset.idx != i) { if (el.dataset.ready === 'pending') delete el.dataset.ready; done(); return; }
     const c = document.createElement('canvas'); c.width = px; c.height = px;
     const ctx = c.getContext('2d');
     if (!ctx) { delete el.dataset.ready; done(); return; }
     try { ctx.drawImage(img, 0, 0, px, px); } catch (e) { c.width = c.height = 0; delete el.dataset.ready; done(); return; }
+    if (THUMB_COARSE) { const entry = { canvas: c, px }; cachePut(i, entry); showThumb(el, entry); done(); return; }
     c.toBlob((blob) => {
       c.width = c.height = 0;
       if (blob && gen === _thumbGen) {
@@ -935,7 +946,7 @@ render();
   const own = new Map();           // index -> blob url we created (cache-owned urls are not ours to free)
   function thumbUrl(i) {
     const hit = typeof _thumbCache !== 'undefined' && _thumbCache.get(i);
-    if (hit) return hit.url;
+    if (hit && hit.url) return hit.url;
     if (own.has(i)) return own.get(i);
     let svg = galleryThumb(currentPieces[i]);
     svg = svg.replace(/^(<svg\b[^>]*?)\swidth="[\d.]+"\s+height="[\d.]+"/, '$1').replace(/^<svg\b/, '<svg width="160" height="160" preserveAspectRatio="xMidYMid slice"');
