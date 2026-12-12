@@ -556,7 +556,7 @@ function headMove(px, py, inner) {
     case 'tick_tock': r = rot([-a, a], sp(0.8, 1.4), '', ' calcMode="discrete"'); break;
     case 'shake': r = rot([0, 0, -a, a, -a, a, 0, 0], sp(2.6, 4), '0;.5;.56;.62;.68;.74;.8;1'); break;
   }
-  return `<g>${r}<g>${t}${inner}</g></g>`;
+  return `<g data-move="${kind}">${r}<g>${t}${inner}</g></g>`;
 }
 
 function drawBrows(kind, g, eyesKind, live) {
