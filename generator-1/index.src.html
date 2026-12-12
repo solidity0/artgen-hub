@@ -1491,18 +1491,25 @@ async function charPng(parts, px) {
   if (_charPng.size > 120) _charPng.delete(_charPng.keys().next().value);
   return png;
 }
-function liveComposite(parts, png) {
-  return `<svg width="600" height="600" viewBox="0 0 600 600" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">${parts.scene}<image href="${png}" xlink:href="${png}" x="0" y="0" width="600" height="600"/>${parts.eyes}</svg>`;
+function liveComposite(parts, png, headPng) {
+  const img = (u) => `<image href="${u}" xlink:href="${u}" x="0" y="0" width="600" height="600"/>`;
+  const mv = parts.move || { open: '', close: '' };
+  // the head (its own bitmap) and the live eyes on it move together with the head movement
+  return `<svg width="600" height="600" viewBox="0 0 600 600" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">${parts.scene}${img(png)}${mv.open}${headPng ? img(headPng) : ''}${parts.eyes}${mv.close}</svg>`;
 }
+const headParts = (parts) => parts.headChar ? { char: parts.headChar } : null;
 const ANIM_TILE = async p => {
   const parts = p.liveParts;
   if (!parts) return ANIM_SRC(p);
-  return liveComposite(parts, await charPng(parts, 480));
+  const hp = headParts(parts);
+  return liveComposite(parts, await charPng(parts, 480), hp ? await charPng(hp, 480) : null);
 };
 // viewer with animate on: the same light composite, sharper
 const ANIM_VIEW = async p => {
   const parts = p.liveParts;
-  return parts ? liveComposite(parts, await charPng(parts, 1200)) : null;
+  if (!parts) return null;
+  const hp = headParts(parts);
+  return liveComposite(parts, await charPng(parts, 1200), hp ? await charPng(hp, 1200) : null);
 };
 /* live gallery: with "animate" on, the tiles on screen play the animated pieces (characters and
    backgrounds). Scrolling stays smooth: while you scroll, tiles show the fast cached bitmaps and the
