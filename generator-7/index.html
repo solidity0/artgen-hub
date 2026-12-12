@@ -496,7 +496,7 @@ function drawHead0(shape, fill, hex, trim, rng) {
     case 'mask': { const m = 'M180 112 Q240 96 300 112 L296 180 Q290 226 240 238 Q190 226 184 180 Z'; return { m, cx: 240, top: 100, hb: 236, w: 116, eyeY: 164, noseY: 182, mouthY: 200, mw: 52, sL: [184, 166], sR: [296, 166],
       svg: P('M180 112 Q240 96 300 112 L296 180 Q290 226 240 238 Q190 226 184 180 Z', fill) + P('M181 116 Q240 100 299 116 L298 126 Q240 110 182 126Z', trim, 3.5)
         + CIR(240, 108, 5, '#fff', 2.5) + ELL(196, 200, 8, 5, '#ff6a9a', 0, { opacity: '.75' }) + ELL(284, 200, 8, 5, '#ff6a9a', 0, { opacity: '.75' }) }; }
-    case 'pot': { const m = 'M180 124 L300 124 L292 226 L188 226Z'; return { m, cx: 240, top: 82, hb: 226, w: 112, eyeY: 171, noseY: 188, mouthY: 200, sL: [184, 172], sR: [296, 172],
+    case 'pot': { const m = 'M180 124 L300 124 L292 226 L188 226Z'; return { m, cx: 240, top: 82, hb: 226, w: 112, eyeY: 171, noseY: 188, mouthY: 202, sL: [184, 172], sR: [296, 172],
       svg: P('M180 124 L300 124 L292 226 L188 226Z', fill) + P('M188 110 L195 82 L285 82 L292 110Z', trim) + P(wobRect(rng, 166, 108, 148, 16, 6), shadeColor(trim, -15)) + P('M200 92H280', 'none', 3, { stroke: '#fff', opacity: '.6' }) }; }
     case 'egg': { const m = 'M176 164 A64 74 0 1 0 304 164 A64 74 0 1 0 176 164Z'; return { m, cx: 240, top: 90, hb: 238, w: 120, eyeY: 154, noseY: 178, mouthY: 202, sL: [177, 168], sR: [303, 168],
       svg: ELL(240, 164, 64, 74, fill) + hi('M196 140 Q200 112 222 100') + P('M182 178 Q240 196 298 178', 'none', 3, { stroke: dk, opacity: '.6' }) }; }
@@ -629,10 +629,30 @@ function drawNose(kind, g, hex, rng) {
     case 'triangle': return P(`M${x} ${y - 12} L${x + 11} ${y + 9} L${x - 11} ${y + 9} Z`, shadeColor(hex, -45), 3.5);
     case 'button': return ball(x, y, 6, '#ff2b12');
     case 'bolt': return CIR(x, y, 6.5, '#c9d1d6', 3) + P(`M${x - 4} ${y - 1}L${x + 4} ${y + 1}`, 'none', 2);
-    case 'long': return P(wobRect(rng, x - 3, y - 5, 30, 10, 4), '#ff942d', 3) + ball(x + 30, y, 6, '#ff2b12');
+    case 'long': { const n = P(wobRect(rng, x - 9, y + 0.5, 17, 7, 3), '#ff942d', 3) + ball(x + 10, y + 4, 4, '#ff2b12');
+      // the pot head's eyes sit lowest: a smaller nose there so it fits between eyes and mouth
+      return g.noseY - g.eyeY < 18 ? `<g transform="translate(${x - 2} ${y + 4}) scale(.65) translate(${-x - 1} ${-y - 4})">${n}</g>` : n; } // short and low, so it clears the eye above and the mouth below
     case 'bulb': return ball(x, y + 1, 9, '#ff559d');
   }
   return '';
+}
+
+// live: noses move on their own, eased and unhurried: triangles sniff, buttons glow, bolts turn,
+// long noses stretch out and back, bulbs pulse like a light
+function noseLive(svg, kind, g, live) {
+  if (!live || !svg) return svg;
+  const x = g.cx, y = g.noseY - 5, ph = f(AR() * 3), d = (a, b) => f(a + AR() * b);
+  const ez = (n) => Array(n - 1).fill('0.45 0 0.55 1').join(';');
+  const tf = (type, vals, keys, dur) => `<animateTransform attributeName="transform" type="${type}" values="${vals}" keyTimes="${keys}" calcMode="spline" keySplines="${ez(vals.split(';').length)}" dur="${dur}s" begin="-${ph}s" repeatCount="indefinite"/>`;
+  const about = (cx, cy, anim) => `<g transform="translate(${f(cx)} ${f(cy)})"><g>${anim}<g transform="translate(${f(-cx)} ${f(-cy)})">${svg}</g></g></g>`;
+  switch (kind) {
+    case 'triangle': return about(x, y + 9, tf('scale', '1 1;1 1;1.06 .9;1 1;1.06 .9;1 1', '0;.5;.6;.7;.8;1', d(3, 2)));          // two little sniffs
+    case 'button': return `<g><animate attributeName="opacity" values="1;.55;1" keyTimes="0;.5;1" calcMode="spline" keySplines="${ez(3)}" dur="${d(2, 1.5)}s" begin="-${ph}s" repeatCount="indefinite"/>${about(x, y, tf('scale', '1 1;1.15 1.15;1 1', '0;.5;1', d(2, 1.5)))}</g>`; // a glowing LED
+    case 'bolt': return `<g>${tf('rotate', `0 ${x} ${y};0 ${x} ${y};90 ${x} ${y};90 ${x} ${y};0 ${x} ${y}`, '0;.3;.45;.8;1', d(4, 2))}${svg}</g>`; // screwed in, then back out
+    case 'long': return about(x - 9, y + 4, tf('scale', '1 1;1.12 1;1 1', '0;.5;1', d(2.4, 1.6)));                                   // stretches out and back
+    case 'bulb': return about(x, y + 1, tf('scale', '1 1;1.18 1.18;1 1', '0;.5;1', d(1.8, 1.4)));                                 // pulses like a light
+  }
+  return svg;
 }
 
 // live: mouths move on their own rhythm: toothy mouths chatter, 'ooh' pulses, smiles stretch
@@ -957,7 +977,7 @@ function renderFromTraits(picks, index, seed, opts) {
   let hd2 = (dark ? `<g filter="url(#lo${HID})">${wires}</g>` : wires) + g.svg + ears.front;
   if (p.palette.id === 'chrome') hd2 += `<path d="M${g.cx - 40} ${g.eyeY - 30} Q${g.cx - 26} ${g.eyeY - 40} ${g.cx - 8} ${g.eyeY - 38}" stroke="#fff" stroke-width="6" fill="none" stroke-linecap="round" opacity=".9"/>`;
   g.cyc = p.eyes.id === 'cyclops'; // the big single eye pushes nose and mouth lower
-  hd2 += drawEyes(p.eyes.id, g, rng, live) + drawBrows(p.brows.id, g, p.eyes.id, live) + drawNose(p.nose.id, g, headHex, rng) + mouthLive(drawMouth(p.mouth.id, g, rng), p.mouth.id, g, live) + drawCheeks(p.cheeks.id, g, live);
+  hd2 += drawEyes(p.eyes.id, g, rng, live) + drawBrows(p.brows.id, g, p.eyes.id, live) + noseLive(drawNose(p.nose.id, g, headHex, rng), p.nose.id, g, live) + mouthLive(drawMouth(p.mouth.id, g, rng), p.mouth.id, g, live) + drawCheeks(p.cheeks.id, g, live);
   r += `<g transform="translate(0 ${drop}) translate(${g.cx} ${g.hb - 4}) rotate(${tilt}) scale(${HS}) translate(${-g.cx} ${-(g.hb - 4)})">${live ? headMove(g.cx, g.hb - 4, hd2) : hd2}</g>`;
   r += `<g>${swL}<g>${flex(aL.h)}${aL.hand}</g></g><g>${swR}<g>${flex(aR.h)}${aR.hand}</g></g>`;
   if (o.isOneOfOne) {
