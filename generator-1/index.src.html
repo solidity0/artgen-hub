@@ -1495,7 +1495,7 @@ function liveComposite(parts, png, headPng) {
   const img = (u) => `<image href="${u}" xlink:href="${u}" x="0" y="0" width="600" height="600"/>`;
   const mv = parts.move || { open: '', close: '' }, bm = parts.bodyMove || { open: '', close: '' };
   // the head (its own bitmap) and the live eyes on it move together with the head movement
-  return `<svg width="600" height="600" viewBox="0 0 600 600" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">${parts.scene}${bm.open}${img(png)}${mv.open}${headPng ? img(headPng) : ''}${parts.eyes}${mv.close}${bm.close}</svg>`;
+  return `<svg width="600" height="600" viewBox="0 0 600 600" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">${parts.scene}${bm.open}${img(png)}${bm.close}${bm.follow ? bm.follow.open : ''}${mv.open}${headPng ? img(headPng) : ''}${parts.eyes}${mv.close}${bm.follow ? bm.follow.close : ''}</svg>`;
 }
 const headParts = (parts) => parts.headChar ? { char: parts.headChar } : null;
 const ANIM_TILE = async p => {
