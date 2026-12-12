@@ -568,8 +568,17 @@ function drawBrows1(kind, g, eyesKind) {
   return '';
 }
 
-function drawCheeks(kind, g) {
+function drawCheeks(kind, g, live) {
   const y = g.mouthY - 14, dx = g.w * 0.36, L = g.cx - dx, R = g.cx + dx;
+  if (live) { // live: blush glows and puffs, freckles twitch, the bandage wiggles; each at its own pace
+    const dur = f(1.4 + AR() * 1.4), ph = f(AR() * 2);
+    const at = (x, inner, vals) => `<g transform="translate(${f(x)} ${f(y)})"><g><animateTransform attributeName="transform" type="scale" values="${vals}" dur="${dur}s" begin="-${ph}s" repeatCount="indefinite"/><g transform="translate(${f(-x)} ${f(-y)})">${inner}</g></g></g>`;
+    switch (kind) {
+      case 'blush': return [L, R].map(x => `<g><animate attributeName="opacity" values=".55;1;.55" dur="${dur}s" begin="-${ph}s" repeatCount="indefinite"/>${at(x, ELL(x, y, 10, 6, '#ff5c8a', 0, { opacity: '.6' }), '1 1;1.25 1.15;1 1')}</g>`).join('');
+      case 'freckles': return [L, R].map(x => at(x, [[-5, -3], [3, -5], [0, 3]].map(([a, b]) => CIR(x + a, y + b, 1.8, '#7a3b22', 0)).join(''), '1 1;1.15 .85;1 1;1 1')).join('');
+      case 'bandage': return `<g><animateTransform attributeName="transform" type="rotate" values="-6 ${f(R)} ${f(y)};6 ${f(R)} ${f(y)};-6 ${f(R)} ${f(y)}" dur="${dur}s" begin="-${ph}s" repeatCount="indefinite"/>${drawCheeks(kind, g, false)}</g>`;
+    }
+  }
   switch (kind) {
     case 'blush': return ELL(L, y, 10, 6, '#ff5c8a', 0, { opacity: '.55' }) + ELL(R, y, 10, 6, '#ff5c8a', 0, { opacity: '.55' });
     case 'freckles': return [[-5, -3], [3, -5], [0, 3]].map(([a, b]) => CIR(L + a, y + b, 1.8, '#7a3b22', 0) + CIR(R + a, y + b, 1.8, '#7a3b22', 0)).join('');
@@ -913,7 +922,7 @@ function renderFromTraits(picks, index, seed, opts) {
   let hd2 = (dark ? `<g filter="url(#lo${HID})">${wires}</g>` : wires) + g.svg + ears.front;
   if (p.palette.id === 'chrome') hd2 += `<path d="M${g.cx - 40} ${g.eyeY - 30} Q${g.cx - 26} ${g.eyeY - 40} ${g.cx - 8} ${g.eyeY - 38}" stroke="#fff" stroke-width="6" fill="none" stroke-linecap="round" opacity=".9"/>`;
   g.cyc = p.eyes.id === 'cyclops'; // the big single eye pushes nose and mouth lower
-  hd2 += drawEyes(p.eyes.id, g, rng, live) + drawBrows(p.brows.id, g, p.eyes.id, live) + drawNose(p.nose.id, g, headHex, rng) + mouthLive(drawMouth(p.mouth.id, g, rng), p.mouth.id, g, live) + drawCheeks(p.cheeks.id, g);
+  hd2 += drawEyes(p.eyes.id, g, rng, live) + drawBrows(p.brows.id, g, p.eyes.id, live) + drawNose(p.nose.id, g, headHex, rng) + mouthLive(drawMouth(p.mouth.id, g, rng), p.mouth.id, g, live) + drawCheeks(p.cheeks.id, g, live);
   r += `<g transform="translate(0 ${drop}) translate(${g.cx} ${g.hb - 4}) rotate(${tilt}) scale(${HS}) translate(${-g.cx} ${-(g.hb - 4)})"><g>${live ? sway(true, g.cx, g.hb - 4, f(2 + AR() * 4), f(1.6 + AR() * 2.4), f(AR() * 2)) : ''}${hd2}</g></g>`;
   r += `<g>${swL}<g>${flex(aL.h)}${aL.hand}</g></g><g>${swR}<g>${flex(aR.h)}${aR.hand}</g></g>`;
   if (o.isOneOfOne) {
