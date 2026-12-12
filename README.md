@@ -199,7 +199,7 @@ slight hand-drawn wobble, a soft coloured floor glow.
 | bodyShape · chest | 7 (panel box, trapezoid, barrel, bellows, round, pot, tiny) · 8 |
 | arms · legs | 5 (jointed, noodle, spring, pincer, stubby) · 5 (jointed, spring, wheels, pegs, hover) |
 | pose | 5 — standing, bow-legged, relaxed, lopsided, jumping |
-| doodles · floor glow · paper · background | 5 · 5 · 5 · 9 (incl. pure white and black) |
+| doodles · floor glow · paper · background | 5 · 5 · 5 · 13 (incl. pure white and black, bubblegum, blueprint, gold leaf, midnight) |
 
 1/1s always get a special palette (shiny chrome, shiny gold, neon, prism) and sparkles circling the head.
 
