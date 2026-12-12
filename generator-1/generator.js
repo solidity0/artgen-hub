@@ -1473,21 +1473,28 @@ function liveFaceMarks(p, r) {
 // One of: breathe, sway, stretch, lean, shuffle; eased, slow and small. The figure is cropped at the bottom of the
 // canvas, so every move keeps that base edge planted (skew and scale from the base, never rotate or lift). Same { open, close } shape as liveHeadMove.
 var LIVE_BODY_MOVES = ['breathe', 'sway', 'stretch', 'lean', 'shuffle'];
-function liveBodyMove(r, px, py) {
+function liveBodyMove(r, px, py, neckY) {
   const kind = LIVE_BODY_MOVES[Math.floor(r() * LIVE_BODY_MOVES.length)], ph = (r() * 3).toFixed(2), fx = (v) => (+v).toFixed(2);
   const ez = (n) => Array(n - 1).fill('0.45 0 0.55 1').join(';');
   const an = (type, vals, keys, dur) => `<animateTransform attributeName="transform" type="${type}" values="${vals.join(';')}" keyTimes="${keys}" calcMode="spline" keySplines="${ez(vals.length)}" dur="${dur}s" begin="-${ph}s" repeatCount="indefinite"/>`;
   const at = (inner) => `<g transform="translate(${fx(px)} ${fx(py)})"><g>${inner}<g transform="translate(${fx(-px)} ${fx(-py)})">`;
-  const a = 1.2 + r() * 1.3, d = fx(3.5 + r() * 2.5);
-  let open;
+  const a = 1.2 + r() * 1.3, d = fx(3.5 + r() * 2.5), h = py - (neckY == null ? py : neckY);
+  // each move: its transform values, plus where that puts the top of the neck (so the head can follow without being skewed)
+  let type, vals, neck, keys, dur;
+  const tan = (deg) => Math.tan(deg * Math.PI / 180);
   switch (kind) {
-    case 'breathe': open = at(an('scale', ['1 1', `${fx(1 + a * 0.008)} ${fx(1 + a * 0.016)}`, '1 1'], '0;.45;1', d)); break;      // chest rises and falls
-    case 'sway': open = at(an('skewX', [fx(-a * 1.6), fx(a * 1.6), fx(-a * 1.6)], '0;.5;1', d)); break;                             // rocks side to side over a planted base
-    case 'stretch': open = at(an('scale', ['1 1', `${fx(1 - a * 0.006)} ${fx(1 + a * 0.022)}`, '1 1', '1 1'], '0;.3;.6;1', fx(2.4 + r()))); break; // a springy little stretch up
-    case 'lean': open = at(an('skewX', ['0', fx(-a * 2), fx(-a * 2), fx(a * 2), fx(a * 2), '0'], '0;.15;.4;.55;.8;1', fx(6 + r() * 3))); break; // leans one way, holds, then the other
-    default: open = at(an('translate', ['0 0', `${fx(-3 - a)} 0`, `${fx(3 + a)} 0`, '0 0'], '0;.3;.7;1', fx(4 + r() * 2))); break; // shuffles side to side
+    case 'breathe': { const sy = 1 + a * 0.016; type = 'scale'; vals = ['1 1', `${fx(1 + a * 0.008)} ${fx(sy)}`, '1 1']; neck = ['0 0', `0 ${fx(-h * (sy - 1))}`, '0 0']; keys = '0;.45;1'; dur = d; break; } // chest rises and falls
+    case 'sway': { const v = [-a * 1.6, a * 1.6, -a * 1.6]; type = 'skewX'; vals = v.map(fx); neck = v.map(t => `${fx(-h * tan(t))} 0`); keys = '0;.5;1'; dur = d; break; } // rocks over a planted base
+    case 'stretch': { const sy = 1 + a * 0.022; type = 'scale'; vals = ['1 1', `${fx(1 - a * 0.006)} ${fx(sy)}`, '1 1', '1 1']; neck = ['0 0', `0 ${fx(-h * (sy - 1))}`, '0 0', '0 0']; keys = '0;.3;.6;1'; dur = fx(2.4 + r()); break; } // a springy little stretch up
+    case 'lean': { const v = [0, -a * 2, -a * 2, a * 2, a * 2, 0]; type = 'skewX'; vals = v.map(fx); neck = v.map(t => `${fx(-h * tan(t))} 0`); keys = '0;.15;.4;.55;.8;1'; dur = fx(6 + r() * 3); break; } // leans one way, holds, then the other
+    default: { type = 'translate'; vals = ['0 0', `${fx(-3 - a)} 0`, `${fx(3 + a)} 0`, '0 0']; neck = vals; keys = '0;.3;.7;1'; dur = fx(4 + r() * 2); break; } // shuffles side to side
   }
-  return { kind, open: `<g data-body="${kind}">` + open, close: '</g></g></g></g>' };
+  return {
+    kind,
+    open: `<g data-body="${kind}">` + at(an(type, vals, keys, dur)), close: '</g></g></g></g>',
+    // the head rides on the neck: it moves with the neck top but keeps its own shape and its own movement
+    follow: { open: `<g data-follow="${kind}">${an('translate', neck, keys, dur)}<g>`, close: '</g></g>' }
+  };
 }
 
 function composeFreqo(p, seed, index) {
@@ -1534,8 +1541,8 @@ function composeFreqo(p, seed, index) {
   const hmSeed = ((seed ?? 0) * 7717 + (index | 0) * 131 + 1019) >>> 0;
   // body movement from the feet (the bottom of the canvas); in-figure and page-coordinate copies, same timing
   const bmSeed = ((seed ?? 0) * 4111 + (index | 0) * 173 + 2029) >>> 0;
-  const bmIn = p.live ? liveBodyMove(mulberry32(bmSeed), 300, 600) : null;
-  const bmAbs = p.live ? liveBodyMove(mulberry32(bmSeed), 300 + (+slouch), 600) : null;
+  const bmIn = p.live ? liveBodyMove(mulberry32(bmSeed), 300, 600, 346) : null;
+  const bmAbs = p.live ? liveBodyMove(mulberry32(bmSeed), 300 + (+slouch), 600, 346) : null;
   // the head never repeats the body's kind of motion (a swaying body gets a nodding head, not a swaying one)
   const LIKE_BODY = { breathe: ['nod'], sway: ['sway', 'tick_tock'], stretch: ['hop', 'nod'], lean: ['sway', 'tick_tock', 'look_around'], shuffle: ['look_around', 'shake'] };
   const avoid = bmIn ? LIKE_BODY[bmIn.kind] : null;
@@ -1548,7 +1555,7 @@ function composeFreqo(p, seed, index) {
   const split = /data-split="1"/.test(p.head);
   const gapClip = split ? `<clipPath id="gc${uid}"><rect x="0" y="0" width="282" height="600"/><rect x="318" y="0" width="282" height="600"/><rect x="0" y="346" width="600" height="254"/></clipPath>` : '';
   // the whole figure drifts together, so the neck always stays centred under the head
-  const character = `<g id="ch${uid}"><g transform="translate(${slouch} 0)">${bmIn ? bmIn.open : ''}${split ? `<g clip-path="url(#gc${uid})">${bodyGrp}</g>` : bodyGrp}${headGrp}${bmIn ? bmIn.close : ''}</g></g>`;
+  const character = `<g id="ch${uid}"><g transform="translate(${slouch} 0)">${bmIn ? bmIn.open : ''}${split ? `<g clip-path="url(#gc${uid})">${bodyGrp}</g>` : bodyGrp}${bmIn ? bmIn.close + bmIn.follow.open : ''}${headGrp}${bmIn ? bmIn.follow.close : ''}</g></g>`;
   const defs = `<defs>${gapClip}
 <filter id="wb${uid}" x="-10%" y="-10%" width="120%" height="120%"><feTurbulence type="fractalNoise" baseFrequency="0.03" numOctaves="2" seed="${(index % 89) + 3}" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="5" xChannelSelector="R" yChannelSelector="G"/></filter>
 <filter id="ol${uid}" x="-10%" y="-10%" width="120%" height="120%"><feMorphology in="SourceAlpha" operator="dilate" radius="4" result="d"/><feTurbulence type="fractalNoise" baseFrequency="0.05" numOctaves="1" seed="${(index % 53) + 7}" result="n"/><feDisplacementMap in="d" in2="n" scale="4" xChannelSelector="R" yChannelSelector="G" result="dw"/><feFlood flood-color="#17120f"/><feComposite in2="dw" operator="in" result="ink"/><feMerge><feMergeNode in="ink"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
@@ -1598,7 +1605,7 @@ ${p.overlay || ''}`;
     return `<svg width="600" height="600" viewBox="0 0 600 600" xmlns="http://www.w3.org/2000/svg">${vivid(defs)}
 <g><rect width="600" height="600" fill="${vivid(p.bgFill)}"/>${vivid(sceneMotion(p.bgPattern, liveBg(p.bgOverlay, seed, index, bgHints), seed, index) + ambientBg(0, 0, 600, 600, uid, seed, index))}
 ${vivid(body3)}
-</g>${bmAbs.open}${hmAbs.open}${vivid(antLayer)}${vivid(`<g transform="translate(${slouch} 0)"><g transform="${headT}"><g transform="${faceT}">${eyes}${marks}</g></g></g>`)}${hmAbs.close}${bmAbs.close}
+</g>${bmAbs.follow.open}${hmAbs.open}${vivid(antLayer)}${vivid(`<g transform="translate(${slouch} 0)"><g transform="${headT}"><g transform="${faceT}">${eyes}${marks}</g></g></g>`)}${hmAbs.close}${bmAbs.follow.close}
 <rect width="600" height="600" filter="url(#gr${uid})" opacity="0.22"/>
 </svg>`;
   }
