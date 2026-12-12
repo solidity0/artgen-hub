@@ -358,6 +358,35 @@ main { padding:24px; max-width:1280px; margin:0 auto; }
 // ============================================================
 
 // ---------- seeded RNG (deterministic per index/seed) ----------
+// ---------- live head movement (same eight moves in every generator) ----------
+// One of: sway, nod, bobble(head), look_around, double_take, hop, tick_tock, shake, each with its own
+// speed, size and timing from r (a separate seeded stream, so still art never changes).
+// k scales distances, s scales angles (head-only compositions swing less). Returns { open, close };
+// the same pair can wrap several layers (e.g. hair behind the body) and they move in step.
+var LIVE_HEAD_MOVES = ['sway', 'nod', 'bobble', 'look_around', 'double_take', 'hop', 'tick_tock', 'shake'];
+function liveHeadMove(r, px, py, k, s) {
+  k = k || 1; s = s || 1;
+  var kind = LIVE_HEAD_MOVES[Math.floor(r() * LIVE_HEAD_MOVES.length)], a = (3 + r() * 5) * s, ph = (r() * 3).toFixed(2);
+  var fx = function (v) { return (+v).toFixed(2); };
+  var sp = function (lo, hi) { return fx(lo + r() * (hi - lo)); };
+  var R = function (v) { return fx(v) + ' ' + fx(px) + ' ' + fx(py); };
+  var T = function (x, y) { return fx(x * k) + ' ' + fx(y * k); };
+  var rot = function (vals, dur, keys, extra) { return '<animateTransform attributeName="transform" type="rotate" values="' + vals.map(R).join(';') + '"' + (keys ? ' keyTimes="' + keys + '"' : '') + ' dur="' + dur + 's" begin="-' + ph + 's" repeatCount="indefinite"' + (extra || '') + '/>'; };
+  var mov = function (vals, dur, keys) { return '<animateTransform attributeName="transform" type="translate" values="' + vals.map(function (v) { return T(v[0], v[1]); }).join(';') + '"' + (keys ? ' keyTimes="' + keys + '"' : '') + ' dur="' + dur + 's" begin="-' + ph + 's" repeatCount="indefinite"/>'; };
+  var ro = '', tr = '', d, kt;
+  switch (kind) {
+    case 'sway': ro = rot([-a, a, -a], sp(2.4, 4.2)); break;
+    case 'nod': d = sp(1.2, 2); kt = '0;.15;.3;.42;.55;1'; ro = rot([0, a * 0.8, 0, a * 0.5, 0, 0], d, kt); tr = mov([[0, 0], [0, 3], [0, 0], [0, 2], [0, 0], [0, 0]], d, kt); break;
+    case 'bobble': ro = rot([0, a * 1.6, -a * 1.2, a * 0.8, -a * 0.45, a * 0.2, 0, 0], sp(2, 3.2), '0;.08;.18;.28;.38;.48;.58;1'); break;
+    case 'look_around': d = sp(4, 6.5); kt = '0;.1;.35;.45;.7;.8;1'; ro = rot([0, -a * 1.3, -a * 1.3, a * 1.3, a * 1.3, 0, 0], d, kt); tr = mov([[0, 0], [-4, 0], [-4, 0], [4, 0], [4, 0], [0, 0], [0, 0]], d, kt); break;
+    case 'double_take': ro = rot([0, 0, a, 0, a * 2.2, a * 2.2, 0], sp(3, 4.5), '0;.4;.45;.52;.6;.8;1'); break;
+    case 'hop': d = sp(1, 1.6); tr = mov([[0, 0], [0, -9], [0, 0], [0, 1.5], [0, 0], [0, 0]], d, '0;.2;.4;.48;.56;1'); ro = rot([0, -a * 0.4, 0, 0], d, '0;.2;.4;1'); break;
+    case 'tick_tock': ro = rot([-a, a], sp(0.8, 1.4), '', ' calcMode="discrete"'); break;
+    case 'shake': ro = rot([0, 0, -a, a, -a, a, 0, 0], sp(2.6, 4), '0;.5;.56;.62;.68;.74;.8;1'); break;
+  }
+  return { kind: kind, open: '<g data-move="' + kind + '">' + ro + '<g>' + tr, close: '</g></g>' };
+}
+
 function mulberry32(seed) {
   let a = seed >>> 0;
   return function () {
@@ -1765,7 +1794,13 @@ function composeFreqo(p, seed, index) {
   const faceT = `translate(300 292) scale(${faceScale}) translate(-300 -292)`;
   const face = `<g transform="${faceT}">${p.live ? '' : eyes}<g transform="translate(0 -8)">${p.mouth}</g>${p.tears || ''}</g>`;
   const headT = `translate(300 330) rotate(${tilt}) scale(${headScale}) translate(-300 -330)`;
-  const headGrp = `<g transform="${headT}">${head}${face}</g>`;
+  // live: the head gets one of the shared head movements (own seeded stream: the still art never changes).
+  // hmIn moves the head inside the slouched figure; hmAbs is the same move for layers drawn in page coordinates.
+  const hmSeed = ((seed ?? 0) * 7717 + (index | 0) * 131 + 1019) >>> 0;
+  const hmIn = p.live ? liveHeadMove(mulberry32(hmSeed), 300, 346, 1.25, 0.8) : null;
+  const hmAbs = p.live ? liveHeadMove(mulberry32(hmSeed), 300 + (+slouch), 346, 1.25, 0.8) : null;
+  const headGrp0 = `<g transform="${headT}">${head}${face}</g>`;
+  const headGrp = hmIn ? hmIn.open + headGrp0 + hmIn.close : headGrp0;
   const bodyGrp = `<g transform="translate(300 0) scale(${bodyScaleX} 1) translate(-300 0)">${p.body}</g>`;
   // split heads: keep the neck/collar out of the gap so the split reads as a clean opening
   const split = /data-split="1"/.test(p.head);
@@ -1788,22 +1823,27 @@ function composeFreqo(p, seed, index) {
   if (p.live === 'parts') {
     // gallery tiles: the character (with its print texture) is rasterised once on a transparent
     // background by the page; the scene behind it and the eyes on top stay live and cheap to animate
-    const char = `<svg width="600" height="600" viewBox="0 0 600 600" xmlns="http://www.w3.org/2000/svg">${defs}
+    // the body and the head are rasterised separately, so the head can move on its own above the body
+    const printed = (ch, over, grain) => `<svg width="600" height="600" viewBox="0 0 600 600" xmlns="http://www.w3.org/2000/svg">${defs}
 <g filter="url(#vv${uid})">
-<g transform="translate(${lightLeft ? 16 : -16} 10)" filter="url(#sh${uid})">${character.replace(/id="ch[^"]*"/, '')}</g>
-<g transform="translate(${mis[0].toFixed(1)} ${mis[1].toFixed(1)})" filter="url(#tn${uid})" opacity="0.38">${character.replace(/id="ch[^"]*"/, '')}</g>
-<g filter="url(#wb${uid})"><g filter="url(#ol${uid})">${character}</g><rect width="600" height="600" fill="url(#ht${uid})" mask="url(#hm${uid})" opacity="0.3"/></g>
-${p.overlay || ''}
+<g transform="translate(${lightLeft ? 16 : -16} 10)" filter="url(#sh${uid})">${ch.replace(/id="ch[^"]*"/, '')}</g>
+<g transform="translate(${mis[0].toFixed(1)} ${mis[1].toFixed(1)})" filter="url(#tn${uid})" opacity="0.38">${ch.replace(/id="ch[^"]*"/, '')}</g>
+<g filter="url(#wb${uid})"><g filter="url(#ol${uid})">${ch}</g><rect width="600" height="600" fill="url(#ht${uid})" mask="url(#hm${uid})" opacity="0.3"/></g>
+${over}
 </g>
-<rect width="600" height="600" filter="url(#gr${uid})" opacity="0.22"/>
+${grain ? `<rect width="600" height="600" filter="url(#gr${uid})" opacity="0.22"/>` : ''}
 </svg>`;
+    const bodyOnly = `<g id="ch${uid}"><g transform="translate(${slouch} 0)">${split ? `<g clip-path="url(#gc${uid})">${bodyGrp}</g>` : bodyGrp}</g></g>`;
+    const headOnly = `<g id="ch${uid}"><g transform="translate(${slouch} 0)">${headGrp0}</g></g>`;
+    const char = printed(bodyOnly, p.overlay || '', true);
+    const headChar = printed(headOnly, '', false);
     const vv = (/<filter id="vv[^]*?<\/filter>/.exec(defs) || [''])[0];
     // colour lift baked into the colours (exact sRGB maths of the vv filter), so no filter runs per frame
     const scene = vivid(`<rect width="600" height="600" fill="${p.bgFill}"/>${sceneMotion(p.bgPattern, liveBg(p.bgOverlay, seed, index, bgHints), seed, index)}${ambientBg(0, 0, 600, 600, uid, seed, index)}`);
     // eyes get the same hand-wobble as the still art (same noise, in the same place)
     const wb = (/<filter id="wb[^]*?<\/filter>/.exec(defs) || [''])[0];
     const ol = (/<filter id="ol[^]*?<\/filter>/.exec(defs) || [''])[0];
-    return { char, scene, eyes: `<defs>${wb}${ol}</defs><g filter="url(#wb${uid})">` + vivid(antLayer) + vivid(`<g transform="translate(${slouch} 0)"><g transform="${headT}"><g transform="${faceT}">${eyes}</g></g></g>`) + '</g>' };
+    return { char, headChar, move: hmAbs, scene, eyes: `<defs>${wb}${ol}</defs><g filter="url(#wb${uid})">` + vivid(antLayer) + vivid(`<g transform="translate(${slouch} 0)"><g transform="${headT}"><g transform="${faceT}">${eyes}</g></g></g>`) + '</g>' };
   }
   const body3 = `<g transform="translate(${lightLeft ? 16 : -16} 10)" filter="url(#sh${uid})">${character.replace(/id="ch[^"]*"/, '')}</g>
 <g transform="translate(${mis[0].toFixed(1)} ${mis[1].toFixed(1)})" filter="url(#tn${uid})" opacity="0.38">${character.replace(/id="ch[^"]*"/, '')}</g>
@@ -1816,7 +1856,7 @@ ${p.overlay || ''}`;
     return `<svg width="600" height="600" viewBox="0 0 600 600" xmlns="http://www.w3.org/2000/svg">${vivid(defs)}
 <g><rect width="600" height="600" fill="${vivid(p.bgFill)}"/>${vivid(sceneMotion(p.bgPattern, liveBg(p.bgOverlay, seed, index, bgHints), seed, index) + ambientBg(0, 0, 600, 600, uid, seed, index))}
 ${vivid(body3)}
-</g>${vivid(antLayer)}${vivid(`<g transform="translate(${slouch} 0)"><g transform="${headT}"><g transform="${faceT}">${eyes}</g></g></g>`)}
+</g>${hmAbs.open}${vivid(antLayer)}${vivid(`<g transform="translate(${slouch} 0)"><g transform="${headT}"><g transform="${faceT}">${eyes}</g></g></g>`)}${hmAbs.close}
 <rect width="600" height="600" filter="url(#gr${uid})" opacity="0.22"/>
 </svg>`;
   }
@@ -3130,18 +3170,25 @@ async function charPng(parts, px) {
   if (_charPng.size > 120) _charPng.delete(_charPng.keys().next().value);
   return png;
 }
-function liveComposite(parts, png) {
-  return `<svg width="600" height="600" viewBox="0 0 600 600" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">${parts.scene}<image href="${png}" xlink:href="${png}" x="0" y="0" width="600" height="600"/>${parts.eyes}</svg>`;
+function liveComposite(parts, png, headPng) {
+  const img = (u) => `<image href="${u}" xlink:href="${u}" x="0" y="0" width="600" height="600"/>`;
+  const mv = parts.move || { open: '', close: '' };
+  // the head (its own bitmap) and the live eyes on it move together with the head movement
+  return `<svg width="600" height="600" viewBox="0 0 600 600" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">${parts.scene}${img(png)}${mv.open}${headPng ? img(headPng) : ''}${parts.eyes}${mv.close}</svg>`;
 }
+const headParts = (parts) => parts.headChar ? { char: parts.headChar } : null;
 const ANIM_TILE = async p => {
   const parts = p.liveParts;
   if (!parts) return ANIM_SRC(p);
-  return liveComposite(parts, await charPng(parts, 480));
+  const hp = headParts(parts);
+  return liveComposite(parts, await charPng(parts, 480), hp ? await charPng(hp, 480) : null);
 };
 // viewer with animate on: the same light composite, sharper
 const ANIM_VIEW = async p => {
   const parts = p.liveParts;
-  return parts ? liveComposite(parts, await charPng(parts, 1200)) : null;
+  if (!parts) return null;
+  const hp = headParts(parts);
+  return liveComposite(parts, await charPng(parts, 1200), hp ? await charPng(hp, 1200) : null);
 };
 /* live gallery: with "animate" on, the tiles on screen play the animated pieces (characters and
    backgrounds). Scrolling stays smooth: while you scroll, tiles show the fast cached bitmaps and the
