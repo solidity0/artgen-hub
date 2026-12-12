@@ -1,5 +1,5 @@
 /* ==========================================================================
-   INK PUPS — generator.js  (v2 "Scrawl")
+   INK HOUNDS — generator.js  (v2 "Scrawl")
    Crude, thin, wobbly single-weight linework dog heads (head only, no body),
    glowing coloured eyes, textured environmental backgrounds.
    Rarity tiers, curated 1/1 pickers + 1/1-exclusive values, shared-batch dedup.
@@ -1604,7 +1604,7 @@ function ambientBg(x, y, w, h, uid, seed, index) {
 
   function toMetadata(piece, opts) {
     const o = opts || {};
-    const name = (o.collectionName || 'Ink Pups') + ' #' + piece.index;
+    const name = (o.collectionName || 'Ink Hounds') + ' #' + piece.index;
     const attributes = CATEGORY_ORDER.map(c => ({ trait_type: CATEGORY_META[c], value: traitName(c, piece.traits[c]) }));
     if (piece.isOneOfOne) attributes.push({ trait_type: 'Edition', value: '1/1' });
     return {

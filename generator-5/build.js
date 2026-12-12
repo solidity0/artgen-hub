@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* Ink Pups build: inlines generator.js into index.src.html between
+/* Ink Hounds build: inlines generator.js into index.src.html between
    <!-- ENGINE:START --> / <!-- ENGINE:END --> and writes index.html.
    node build.js          → build
    node build.js --check  → verify index.html is up to date + engine sanity (exit 1 on failure) */
