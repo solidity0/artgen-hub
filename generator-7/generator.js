@@ -624,10 +624,10 @@ function renderFromTraits(picks, index, seed, opts) {
     bob = moves[k1]; bob2 = moves[k2];
   }
   // the hand-drawn wobble filter is skipped while animating (it would be redrawn every frame)
-  const hd = live ? '' : ` filter="url(#hd${HID})"`;
+  const hd = ''; // crisp lines: the old wobble filter softened every edge
   const lean = f((rng() - 0.5) * 8);
-  s += `<g${hd}><g>${dark ? `<g filter="url(#lo${HID})">${doodles}</g>` : doodles}${live ? '' : `<use href="#fg2${HID}" transform="translate(7 6)" filter="url(#tn${HID})" opacity=".3"/>`}<g id="fg2${HID}" transform="translate(240 434) rotate(${lean}) scale(.86) translate(-240 -434) translate(0 ${jump})"><g>${bob}<g>${bob2}${r}</g></g></g></g></g>`;
-  return `<svg width="480" height="480" viewBox="0 0 480 480" xmlns="http://www.w3.org/2000/svg">${s}</svg>`;
+  s += `<g${hd}><g>${dark ? `<g filter="url(#lo${HID})">${doodles}</g>` : doodles}<g id="fg2${HID}" transform="translate(240 434) rotate(${lean}) scale(.86) translate(-240 -434) translate(0 ${jump})"><g>${bob}<g>${bob2}${r}</g></g></g></g></g>`;
+  return `<svg width="480" height="480" viewBox="0 0 480 480" xmlns="http://www.w3.org/2000/svg" shape-rendering="geometricPrecision">${s}</svg>`;
 }
 
 function pickTraits(rng, tier, isOneOfOne) {
