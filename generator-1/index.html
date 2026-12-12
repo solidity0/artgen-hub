@@ -121,6 +121,9 @@ main { padding:24px; max-width:1280px; margin:0 auto; }
   transform:translateY(60px); opacity:0; transition:all .3s; max-width:260px;
 }
 .toast.show { transform:translateY(0); opacity:1; }
+.toast { left:12px !important; right:12px !important; margin:0 auto; width:fit-content; max-width:min(380px, calc(100vw - 24px)) !important; text-align:center; cursor:default; }
+/* centred, and on phones lifted above the day/night button so the two never overlap */
+@media (max-width:700px) { .toast { bottom:calc(84px + env(safe-area-inset-bottom,0px)) !important; } }
 
 @media(max-width:600px) {
   header { padding:22px 16px 16px; }
@@ -3653,7 +3656,7 @@ const ANIM_VIEW = async p => {
 
   /* ------------------------------------------------------------------ UI */
   const css = `
-.toast { right:68px !important; cursor:default; }
+.toast { cursor:default; }
 .toast.hub-live { cursor:pointer; border-left-color:var(--acid); }
 .toast .hub-mini { display:block; height:3px; margin-top:6px; background:var(--border); border-radius:2px; overflow:hidden; }
 .toast .hub-mini i { display:block; height:100%; background:var(--acid); width:0; transition:width .3s; }
