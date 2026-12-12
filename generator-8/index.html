@@ -725,7 +725,7 @@ function render(){
 function showToast(msg){const t=document.getElementById('toast');t.textContent=msg;t.classList.add('show');clearTimeout(window._tt);window._tt=setTimeout(()=>t.classList.remove('show'),2600);}
 function downloadSVG(p){const svg=getDisplaySVG(p);const b=new Blob([svg],{type:'image/svg+xml'});const u=URL.createObjectURL(b);const a=document.createElement('a');a.href=u;a.download=getFileSafeName()+'-'+p.index+'.svg';document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(u);showToast('SVG downloaded');}
 function svgToPngBlob(svgString,size){return new Promise((res,rej)=>{try{const b=new Blob([svgString],{type:'image/svg+xml'});const u=URL.createObjectURL(b);const img=new Image();img.onload=()=>{const c=document.createElement('canvas');c.width=size;c.height=size;const ctx=c.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,size,size);ctx.drawImage(img,0,0,size,size);URL.revokeObjectURL(u);c.toBlob(blob=>blob?res(blob):rej(new Error('toBlob')),'image/png');};img.onerror=(e)=>{URL.revokeObjectURL(u);rej(e);};img.src=u;}catch(e){rej(e);}});}
-async function downloadPNG(p){try{ensureSVG(p);const b=await svgToPngBlob(p.svg,1200);const u=URL.createObjectURL(b);const a=document.createElement('a');a.href=u;a.download=getFileSafeName()+'-'+p.index+'.png';document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(u);showToast('PNG downloaded');}catch(e){showToast('PNG render failed — try SVG');}}
+async function downloadPNG(p){try{ensureSVG(p);const b=await svgToPngBlob(p.svg, 2048);const u=URL.createObjectURL(b);const a=document.createElement('a');a.href=u;a.download=getFileSafeName()+'-'+p.index+'.png';document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(u);showToast('PNG downloaded');}catch(e){showToast('PNG render failed — try SVG');}}
 function copySVG(p){const svg=getDisplaySVG(p);navigator.clipboard.writeText(svg).then(()=>showToast('SVG copied')).catch(()=>showToast('Copy failed'));}
 function traitTypeLabel(k){return k.replace(/([A-Z])/g,' $1').replace(/^./,c=>c.toUpperCase());}
 function exportCSV(){if(!currentPieces.length)return;const keys=Object.keys(currentPieces[0].traits);const header=['index',...keys,...keys.map(k=>k+'_rarity'),'isOneOfOne'].join(',');const rows=currentPieces.map(p=>[p.index,...keys.map(k=>p.traits[k]),...keys.map(k=>p.rarity[k]),p.isOneOfOne?'true':'false'].join(','));const b=new Blob([[header,...rows].join('\n')],{type:'text/csv'});const u=URL.createObjectURL(b);const a=document.createElement('a');a.href=u;a.download=getFileSafeName()+'-traits.csv';document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(u);showToast('Trait sheet exported');}
@@ -735,7 +735,7 @@ async function downloadBatchZipOne(_zp, _hz) {
   const BATCH=12;
   for(let start=0;start<_zp.length;start+=BATCH){
     const batch=_zp.slice(start,Math.min(start+BATCH,_zp.length));
-    const results=_zipMetaOnly ? batch.map(p => ({ p, b: null, blob: null })) : await Promise.all(batch.map(p=>svgToPngBlob(ensureSVG(p),1200).then(b=>({p,b})).catch(()=>({p,b:null}))));
+    const results=_zipMetaOnly ? batch.map(p => ({ p, b: null, blob: null })) : await Promise.all(batch.map(p=>svgToPngBlob(ensureSVG(p), 1200).then(b=>({p,b})).catch(()=>({p,b:null}))));
     for(const {p,b} of results){
       if(b)images.file(p.index+'.png',b,{compression:'STORE'});
       if (!_zipMetaOnly) vectors.file(p.index+'.svg',getDisplaySVG(p));
@@ -785,7 +785,7 @@ function closeLightbox(){document.getElementById('lightbox').classList.remove('o
 const GALLERY_ASPECT = 1; // art height / width (square 480x480 canvas)
 // thumbnails use the engine's lite mode (no hatching/grain — invisible at tile size)
 function galleryThumb(p) { return G.renderFromTraits(p.picks, p.index, p.seed, { isOneOfOne: p.isOneOfOne, lite: true }); }
-function galleryPng(p) { return svgToPngBlob(ensureSVG(p), 1200); }
+function galleryPng(p) { return svgToPngBlob(ensureSVG(p), 2048); }
 
 /* ---------- virtual grid (shared gallery view, same as Generator 5) ----------
    Absolutely-positioned tiles against the page scroll; only tiles entering/leaving the
@@ -803,7 +803,8 @@ let _thumbGen = 0, _rasterInFlight = 0;
 // on screen softens thin lines)
 function thumbPx(el) {
   const box = el.firstChild && el.firstChild.getBoundingClientRect ? el.firstChild.getBoundingClientRect().width : 0;
-  return Math.round((box || parseFloat(el.style.width) || 200) * Math.min(3, window.devicePixelRatio || 1));
+  // 2x oversampled (capped) so tiles stay sharp when pinch-zoomed on a phone
+  return Math.min(1024, Math.round((box || parseFloat(el.style.width) || 200) * Math.min(3, window.devicePixelRatio || 1) * 2));
 }
 function showThumb(el, url) {
   el.firstChild.innerHTML = '<img src="' + url + '" alt="" decoding="async" draggable="false">';
@@ -1781,7 +1782,7 @@ if (typeof svgToPngBlob === 'function') {
   async function pngOf(p) {
     let svg = typeof ensureSVG === 'function' ? ensureSVG(p) : null;
     if (typeof svg !== 'string') svg = p.svg;
-    return svgToPngBlob(svg, 1200);
+    return svgToPngBlob(svg, 2048);
   }
   // Phones only allow the share sheet straight from a tap, with nothing slow in between. So the PNG of the piece in
   // the viewer is made as soon as it opens; the tap then hands it to the share sheet instantly (→ Save Image → Photos).
