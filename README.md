@@ -15,7 +15,7 @@ works on GitHub Pages and can be inscribed on-chain as-is.
 | 4 | **AfterBots** | Hand-inked industrial robots, often with a companion | 🤖 | [generator-4](https://solidity0.github.io/artgen-hub/generator-4/index.html) |
 | 5 | **Ink Pups** | Scrawled ink hellhounds with burning eyes | 🐶 | [generator-5](https://solidity0.github.io/artgen-hub/generator-5/index.html) |
 | 6 | **GRIMKIN** | Undead chibi guys haunting the block after dark | character PNG | [generator-6](https://solidity0.github.io/artgen-hub/generator-6/index.html) |
-| 7 | **MISFITS** | Quirky hand-drawn robots: odd heads, googly eyes, confetti | 🤖 | [generator-7](https://solidity0.github.io/artgen-hub/generator-7/index.html) |
+| 7 | **MYSFITS** | Quirky hand-drawn robots built from odd parts; one of them is a Mysfit | 🤖 | [generator-7](https://solidity0.github.io/artgen-hub/generator-7/index.html) |
 | 8 | **WYRDS** | Flat retro blob monsters with mismatched eyes and riso grain | 👀 | [generator-8](https://solidity0.github.io/artgen-hub/generator-8/index.html) |
 
 Slots 9 and 10 are on the hub as blank "coming soon" cards until their art is ready.
@@ -34,7 +34,7 @@ Slots 9 and 10 are on the hub as blank "coming soon" cards until their art is re
 ├── generator-4/  AfterBots
 ├── generator-5/  Ink Pups
 ├── generator-6/  GRIMKIN
-├── generator-7/  MISFITS
+├── generator-7/  MYSFITS
 └── generator-8/  WYRDS
 ```
 
@@ -179,10 +179,10 @@ this folder is a synced copy — change it there and copy the four files here.
 ---
 
 
-### 7 — MISFITS
-`generator-7/` · `window.MisfitGen`
+### 7 — MYSFITS
+`generator-7/` · `window.MysfitGen`
 
-Hand-drawn cartoon robots assembled from odd parts: balls on rods, coiled wires,
+Hand-drawn cartoon robots (one of them is a Mysfit) assembled from odd parts: balls on rods, coiled wires,
 propellers, cranks, dishes and pipes bolted to their heads, jointed or springy
 limbs with mitten hands, wheels or jets, and a gadget in hand. The doodles (balls
 on sticks, pills, juggling pins, stars) hug the figure. Thick ink outlines with a
@@ -191,14 +191,14 @@ slight hand-drawn wobble, a soft coloured floor glow.
 | Trait | Values |
 |-------|--------|
 | headShape | 8 — block, mask, pot, tin, egg, cube, tall, glass dome |
-| headColor · trim · bodyColor · limbColor | 9 · 7 · 9 · 6 (1/1-only heads: chrome, gold, rainbow) |
+| palette · limbColor | 11 harmonious 4-colour palettes (head, body, trim, accent; doodles use them too) · 4 (1/1-only palettes: chrome, gold, neon, prism) |
 | eyes | 10 — big yellow, googly, mismatched, goggles, beady, spiral, sleepy, cyclops, hearts, stars |
-| nose · mouth | 6 (none, triangle, button, bolt, long, bulb) · 8 (wide grin, toothy box, smile, gap tooth, zigzag, ooh, grille, fangs) |
+| brows · nose · mouth · cheeks | 6 (none, raised, angry, worried, quirked, unibrow) · 6 · 10 (adds tongue, wonky) · 4 (none, blush, freckles, bandage) |
 | topper | 10 — ball antenna, twin bobbles, propeller, coil, spark, halo, egg on a stick, wind-up key, flower pot, none |
 | ears (side parts) | 8 — ball rods, none, discs, bolts, dish, lollipop, crank, pipes |
 | bodyShape · chest | 7 (panel box, trapezoid, barrel, bellows, round, pot, tiny) · 8 |
 | arms · legs | 5 (jointed, noodle, spring, pincer, stubby) · 5 (jointed, spring, wheels, pegs, hover) |
-| pose · holding | 6 (standing, waving, cheering, arms out, dancing, jumping) · 7 (none, lollipop, balloon, wrench, flower, star wand, magnet) |
+| pose | 5 — standing, bow-legged, relaxed, lopsided, jumping |
 | doodles · floor glow · paper · background | 5 · 5 · 5 · 7 (1/1-only: midnight, blueprint, gold leaf, bubblegum) |
 
 ### 8 — WYRDS
