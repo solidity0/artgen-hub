@@ -50,7 +50,8 @@ const T = (id, weight, rarity) => ({ id, weight, rarity });
 const TRAITS = {
   background: [
     C('cream', '#f7ead3', 34, 'common'), C('paper', '#f1e6d0', 22, 'common'), C('peach', '#f9dcc8', 12, 'uncommon'),
-    C('mint', '#dcefe2', 10, 'uncommon'), C('sky', '#dbe8f4', 10, 'uncommon'), C('butter', '#f8eeb8', 7, 'rare'), C('lilac', '#e6ddf3', 5, 'rare')
+    C('mint', '#dcefe2', 10, 'uncommon'), C('sky', '#dbe8f4', 10, 'uncommon'), C('butter', '#f8eeb8', 7, 'rare'), C('lilac', '#e6ddf3', 5, 'rare'),
+    C('white', '#ffffff', 12, 'uncommon'), C('black', '#141414', 9, 'uncommon')
   ],
   paper: [T('plain', 74, 'common'), T('speckled', 14, 'uncommon'), T('grid', 5, 'rare'), T('dots', 5, 'rare'), T('stripes', 2, 'rare')],
   headShape: [
@@ -133,6 +134,7 @@ const ORDER = ['background', 'paper', 'headShape', 'headColor', 'trim', 'bodySha
 
 // ---------- drawing helpers ----------
 const INK = '#1c1512';
+const DARK_BG = ['midnight', 'blueprint', 'black'];
 const BRIGHT = ['#ff901c', '#ff3589', '#2ca8b2', '#ffc318', '#31a2f9', '#96e127', '#8c4fda', '#ff2b12'];
 let HID = 0, AR = Math.random; // AR: motion-only random stream, reseeded per render // per-render id suffix so clip paths / gradients never collide when many SVGs share a page
 const f = (n) => Math.round(n * 10) / 10;
@@ -165,7 +167,7 @@ const sway = (on, cx, cy, deg, dur, ph) => (on ? `<animateTransform attributeNam
 // ---------- paper + doodles ----------
 function drawPaper(bg, paper, rng) {
   let s = `<rect width="480" height="480" fill="${bg.hex}"/>`;
-  const dark = ['midnight', 'blueprint'].includes(bg.id);
+  const dark = DARK_BG.includes(bg.id);
   const line = dark ? shadeColor(bg.hex, 18) : shadeColor(bg.hex, -14);
   if (paper.id === 'speckled') for (let i = 0; i < 90; i++) s += `<circle cx="${f(rng() * 480)}" cy="${f(rng() * 480)}" r="${f(0.6 + rng() * 1.3)}" fill="${line}" opacity=".55"/>`;
   if (paper.id === 'grid') { for (let k = 24; k < 480; k += 32) s += `<path d="M${k} 0V480M0 ${k}H480" stroke="${line}" stroke-width="1.2" opacity=".6"/>`; }
@@ -466,7 +468,7 @@ function drawLegs(kind, body, pose, lc, shoe, rng, live) {
       ls += tube(`M${f(hx)} ${hipY} L${f(wx)} ${wy}`, lc, 7) + CIR(wx, wy, 21, '#3a3532') + `<g>${spin}${CIR(wx, wy, 13, '#c9d1d6', 3)}${rod(wx - 13, wy, wx + 13, wy, 3)}${rod(wx, wy - 13, wx, wy + 13, 3)}</g>` + ball(wx, wy, 4, shoe);
       s += legWrap(ls, side, hx); continue;
     }
-    if (kind === 'hover') s += legWrap(ls, side, hx); continue;
+    if (kind === 'hover') continue;
     if (jump) {
       const k = [hx + side * 22, hipY + 30], a = [hx + side * 8, hipY + 58];
       ls += tube(`M${f(hx)} ${hipY} L${f(k[0])} ${f(k[1])} L${f(a[0])} ${f(a[1])}`, lc, 8) + ball(k[0], k[1], 6.5, shadeColor(lc, -12)) + shoeAt(a[0], a[1] + 6, side);
@@ -515,7 +517,7 @@ function renderFromTraits(picks, index, seed, opts) {
   const rng = mulberry32(((seed ?? 0) * 31337 + index * 7919) >>> 0);
   HID = index + '_' + ((seed ?? 0) >>> 0) + (live ? 'a' : '');
   AR = mulberry32(((seed ?? 0) * 5099 + index * 104723 + 11) >>> 0);
-  const p = picks, dark = ['midnight', 'blueprint'].includes(p.background.id);
+  const p = picks, dark = DARK_BG.includes(p.background.id);
   const headFill = p.headColor.id === 'rainbow' ? `url(#rb${HID})` : p.headColor.hex;
   const g = drawHead(p.headShape.id, headFill, p.headColor.hex, p.trim.hex, rng);
   const headOnly = p.bodyShape.id === 'head_only', BS = 0.8, drop = headOnly ? 50 : 0;
@@ -527,6 +529,7 @@ function renderFromTraits(picks, index, seed, opts) {
   const lc = p.limbColor.hex, pose = p.pose.id, jump = pose === 'jumping' ? -24 : p.legs.id === 'hover' ? -16 : 0;
   let s = `<defs><linearGradient id="rb${HID}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff4784"/><stop offset=".35" stop-color="#ffc116"/><stop offset=".65" stop-color="#3ea7a2"/><stop offset="1" stop-color="#7c4dd1"/></linearGradient>`
     + `<radialGradient id="fg${HID}"><stop offset="0" stop-color="${p.shadow.hex}"/><stop offset=".7" stop-color="${p.shadow.hex}" stop-opacity=".85"/><stop offset="1" stop-color="${p.shadow.hex}" stop-opacity="0"/></radialGradient>`
+    + `<filter id="lo${HID}" x="-5%" y="-5%" width="110%" height="110%"><feMorphology in="SourceAlpha" operator="dilate" radius="2.2" result="d"/><feFlood flood-color="#f7ead3"/><feComposite in2="d" operator="in"/><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter>`
     + `<filter id="hd${HID}" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="${(index % 61) + 1}"/><feDisplacementMap in="SourceGraphic" scale="3"/></filter></defs>`;
   s += drawPaper(p.background, p.paper, rng);
   s += ELL(240, 438, jump ? 84 : 112, jump ? 13 : 19, `url(#fg${HID})`, 0);
@@ -569,7 +572,7 @@ function renderFromTraits(picks, index, seed, opts) {
   // the hand-drawn wobble filter is skipped while animating (it would be redrawn every frame)
   const hd = live ? '' : ` filter="url(#hd${HID})"`;
   const lean = f((rng() - 0.5) * 8);
-  s += `<g${hd}>${doodles}<g transform="translate(240 434) rotate(${lean}) scale(.86) translate(-240 -434) translate(0 ${jump})"><g>${bob}<g>${bob2}${r}</g></g></g></g>`;
+  s += `<g${hd}><g${dark ? ` filter="url(#lo${HID})"` : ''}>${doodles}<g transform="translate(240 434) rotate(${lean}) scale(.86) translate(-240 -434) translate(0 ${jump})"><g>${bob}<g>${bob2}${r}</g></g></g></g></g>`;
   return `<svg width="480" height="480" viewBox="0 0 480 480" xmlns="http://www.w3.org/2000/svg">${s}</svg>`;
 }
 
