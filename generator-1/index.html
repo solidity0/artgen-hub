@@ -928,7 +928,7 @@ function headMarkup(shapeId, colorHex, rng, bgFill) {
     }
     case 'antenna': {
       const rodTopY = cy - ry - 38;
-      return `<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="${baseHex}"${strokeAttr}/><line x1="${cx}" y1="${cy - ry}" x2="${cx}" y2="${rodTopY}" stroke="${baseHex}" stroke-width="6" stroke-linecap="round"/><circle cx="${cx}" cy="${rodTopY}" r="9" fill="${baseHex}"${strokeAttr}/>`;
+      return `<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="${baseHex}"${strokeAttr}/><g data-ant="1"><line x1="${cx}" y1="${cy - ry}" x2="${cx}" y2="${rodTopY}" stroke="${baseHex}" stroke-width="6" stroke-linecap="round"/><circle cx="${cx}" cy="${rodTopY}" r="9" fill="${baseHex}"${strokeAttr}/></g>`;
     }
     case 'vented': {
       // same horizontal-box footprint as 'monitor', plus a grille of thin
@@ -1741,6 +1741,18 @@ function composeFreqo(p, seed, index) {
   const tnInk = p.live === true ? vividHex(ink2) : ink2;
   const mis = [(1.5 + r() * 3) * (r() < 0.5 ? -1 : 1), (1 + r() * 2.5) * (r() < 0.5 ? -1 : 1)];
   const lightLeft = r() < 0.5;
+  // live: the antenna comes off the printed head and moves on the live layer (sways from its base, the tip bobs)
+  let head = p.head, antLayer = '';
+  if (p.live) {
+    const m = /<g data-ant="1">([\s\S]*?)<\/g>/.exec(head);
+    if (m) {
+      head = head.replace(m[0], '');
+      const dur = (1.8 + r() * 1.4).toFixed(2), ph = (r() * 2).toFixed(2);
+      const sway = `<animateTransform attributeName="transform" type="rotate" values="-8 300 87;9 300 87;-5 300 87;-8 300 87" keyTimes="0;0.45;0.75;1" dur="${dur}s" begin="-${ph}s" repeatCount="indefinite"/>`;
+      const bob = `<animateTransform attributeName="transform" type="translate" values="0 0;0 -4;0 1;0 0" dur="${(dur * 0.5).toFixed(2)}s" begin="-${ph}s" repeatCount="indefinite"/>`;
+      antLayer = `<g filter="url(#ol${uid})"><g transform="translate(${slouch} 0)"><g transform="translate(300 330) rotate(${tilt}) scale(${headScale}) translate(-300 -330)"><g>${sway}<g>${bob}${m[1]}</g></g></g></g></g>`;
+    }
+  }
   // split heads: each eye moves out with its own half of the head and is trimmed at the split, so an eye
   // (spirals, big glows) never crosses the gap. A single centred eye (cyclops) stays as it is.
   const splitHead = /data-split="1"/.test(p.head);
@@ -1753,7 +1765,7 @@ function composeFreqo(p, seed, index) {
   const faceT = `translate(300 292) scale(${faceScale}) translate(-300 -292)`;
   const face = `<g transform="${faceT}">${p.live ? '' : eyes}<g transform="translate(0 -8)">${p.mouth}</g>${p.tears || ''}</g>`;
   const headT = `translate(300 330) rotate(${tilt}) scale(${headScale}) translate(-300 -330)`;
-  const headGrp = `<g transform="${headT}">${p.head}${face}</g>`;
+  const headGrp = `<g transform="${headT}">${head}${face}</g>`;
   const bodyGrp = `<g transform="translate(300 0) scale(${bodyScaleX} 1) translate(-300 0)">${p.body}</g>`;
   // split heads: keep the neck/collar out of the gap so the split reads as a clean opening
   const split = /data-split="1"/.test(p.head);
@@ -1790,7 +1802,8 @@ ${p.overlay || ''}
     const scene = vivid(`<rect width="600" height="600" fill="${p.bgFill}"/>${sceneMotion(p.bgPattern, liveBg(p.bgOverlay, seed, index, bgHints), seed, index)}${ambientBg(0, 0, 600, 600, uid, seed, index)}`);
     // eyes get the same hand-wobble as the still art (same noise, in the same place)
     const wb = (/<filter id="wb[^]*?<\/filter>/.exec(defs) || [''])[0];
-    return { char, scene, eyes: `<defs>${wb}</defs><g filter="url(#wb${uid})">` + vivid(`<g transform="translate(${slouch} 0)"><g transform="${headT}"><g transform="${faceT}">${eyes}</g></g></g>`) + '</g>' };
+    const ol = (/<filter id="ol[^]*?<\/filter>/.exec(defs) || [''])[0];
+    return { char, scene, eyes: `<defs>${wb}${ol}</defs><g filter="url(#wb${uid})">` + vivid(antLayer) + vivid(`<g transform="translate(${slouch} 0)"><g transform="${headT}"><g transform="${faceT}">${eyes}</g></g></g>`) + '</g>' };
   }
   const body3 = `<g transform="translate(${lightLeft ? 16 : -16} 10)" filter="url(#sh${uid})">${character.replace(/id="ch[^"]*"/, '')}</g>
 <g transform="translate(${mis[0].toFixed(1)} ${mis[1].toFixed(1)})" filter="url(#tn${uid})" opacity="0.38">${character.replace(/id="ch[^"]*"/, '')}</g>
@@ -1803,7 +1816,7 @@ ${p.overlay || ''}`;
     return `<svg width="600" height="600" viewBox="0 0 600 600" xmlns="http://www.w3.org/2000/svg">${vivid(defs)}
 <g><rect width="600" height="600" fill="${vivid(p.bgFill)}"/>${vivid(sceneMotion(p.bgPattern, liveBg(p.bgOverlay, seed, index, bgHints), seed, index) + ambientBg(0, 0, 600, 600, uid, seed, index))}
 ${vivid(body3)}
-</g>${vivid(`<g transform="translate(${slouch} 0)"><g transform="${headT}"><g transform="${faceT}">${eyes}</g></g></g>`)}
+</g>${vivid(antLayer)}${vivid(`<g transform="translate(${slouch} 0)"><g transform="${headT}"><g transform="${faceT}">${eyes}</g></g></g>`)}
 <rect width="600" height="600" filter="url(#gr${uid})" opacity="0.22"/>
 </svg>`;
   }
