@@ -3088,6 +3088,8 @@ async function stillLayers(svg, tilePx) {
     const root = host.querySelector('svg');
     if (!root) return svg;
     if (root.pauseAnimations) root.pauseAnimations();
+    // let the browser lay the copy out in a frame of its own before measuring it
+    await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
     const vb = root.viewBox && root.viewBox.baseVal && root.viewBox.baseVal.width ? root.viewBox.baseVal : { width: +root.getAttribute('width') || 600 };
     const rootCTM = root.getScreenCTM(), rootK = Math.sqrt(Math.abs(rootCTM.a * rootCTM.d - rootCTM.b * rootCTM.c));
     // anything animated, plus its ancestors, stays live
@@ -3137,7 +3139,7 @@ async function stillLayers(svg, tilePx) {
       for (const e of chain) { open += '<g' + STILL_INHERIT.filter((a) => e.hasAttribute(a)).map((a) => ' ' + a + '="' + e.getAttribute(a).replace(/"/g, '&quot;') + '"').join('') + '>'; close += '</g>'; }
       const rootAttrs = STILL_INHERIT.filter((a) => root.hasAttribute(a)).map((a) => ' ' + a + '="' + root.getAttribute(a) + '"').join('');
       const doc = '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"' + (root.id ? ' id="' + root.id + '"' : '') + rootAttrs + ' viewBox="' + [x0, y0, x1 - x0, y1 - y0].map((v) => v.toFixed(2)).join(' ') + '" width="' + W + '" height="' + H + '" preserveAspectRatio="none">' + defsCopy + open + run.map((el) => el.outerHTML).join('') + close + '</svg>';
-      jobs.push(stillRaster(doc, W, H).then((png) => {
+      jobs.push(() => stillRaster(doc, W, H).then((png) => {
         const im = document.createElementNS('http://www.w3.org/2000/svg', 'image');
         im.setAttribute('href', png); im.setAttribute('x', x0.toFixed(2)); im.setAttribute('y', y0.toFixed(2));
         im.setAttribute('width', (x1 - x0).toFixed(2)); im.setAttribute('height', (y1 - y0).toFixed(2)); im.setAttribute('preserveAspectRatio', 'none');
@@ -3155,7 +3157,9 @@ async function stillLayers(svg, tilePx) {
       flush(parent, run);
     };
     walk(root);
-    await Promise.all(jobs);
+    // one layer at a time with a breather between, so building a live tile never freezes the page
+    // (all at once, their image encodes piled up into 200ms+ stalls right after animate was switched on)
+    for (const job of jobs) { await job(); await new Promise((r) => (window.requestIdleCallback ? requestIdleCallback(r, { timeout: 60 }) : setTimeout(r, 16))); }
     return root.outerHTML;
   } catch (e) { return svg; } finally { host.remove(); }
 }
@@ -3222,7 +3226,9 @@ const ANIM_TILE = async p => {
     if (scrolling || !ticking.size || document.hidden) return;
     if (now > adjustAt) {
       adjustAt = now + 500;
-      if (ema > 22 && tickFps > 12) tickFps -= 3; else if (ema < 18.5 && tickFps < 30) tickFps += 3;
+      // tiles still being built make frames slow for a moment: don't mistake that for a slow page (it used to
+      // drop the motion to 12fps, then take seconds to climb back, so animate looked laggy before it got smooth)
+      if (!pumping && ema > 22 && tickFps > 12) tickFps -= 3; else if (ema < 18.5 && tickFps < 30) tickFps = Math.min(30, tickFps + 6);
     }
     if (now - lastTick < 1000 / tickFps - 3) return;
     // clocks advance by the time since the last step, capped, so after a pause (scrolling, hidden tab) the
@@ -3265,6 +3271,8 @@ const ANIM_TILE = async p => {
         if (scrolling) { l._q = 1; pendingLive.unshift([l, i]); break; }
         try {
           const svg = await svgFor(i);
+          // decode the tile's pictures in the background first, so showing it doesn't stall a frame
+          await Promise.all([...svg.matchAll(/href="(data:image\/[^"]+)"/g)].map((m) => { const im = new Image(); im.src = m[1]; return im.decode ? im.decode().catch(() => {}) : 0; }));
           if (!l.isConnected || l.dataset.idx != i) { l.remove(); continue; }
           l.innerHTML = smoothStart(svg, i);
           const s = l.firstElementChild;
