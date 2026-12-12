@@ -520,7 +520,7 @@ function drawEyes(kind, g, rng, live) {
     case 'googly': return s + CIR(L, y, r, '#fff') + CIR(R, y, r, '#fff') + pupil(L, y, 7) + pupil(R, y, 7);
     case 'mismatched': return s + CIR(L - 2, y - 2, r + 5, '#fff') + CIR(R + 2, y + 3, r - 5, '#ffcd29') + pupil(L - 2, y - 2, 7) + pupil(R + 2, y + 3, 4);
     case 'beady': return s + CIR(L, y, r - 4, '#fff', 3.5) + CIR(R, y, r - 4, '#fff', 3.5) + pupil(L, y, 5.5) + pupil(R, y, 5.5);
-    case 'cyclops': return (g.glass ? P(`M${g.cx} 196V${y + r + 6}`, 'none', 4) : '') + CIR(g.cx, y, r + 8, '#ffcd29') + CIR(g.cx, y, r - 2, '#fff', 3) + pupil(g.cx, y, 8);
+    case 'cyclops': { const y = g.eyeY - 4; return (g.glass ? P(`M${g.cx} 196V${y + r + 6}`, 'none', 4) : '') + CIR(g.cx, y, r + 8, '#ffcd29') + CIR(g.cx, y, r - 2, '#fff', 3) + pupil(g.cx, y, 8); }
     case 'goggles': return s + CIR(L, y, r + 2, '#9aa7ad') + CIR(R, y, r + 2, '#9aa7ad') + CIR(L, y, r - 6, '#fffbe8', 3) + CIR(R, y, r - 6, '#fffbe8', 3) + pupil(L, y, 4.5) + pupil(R, y, 4.5) + P(`M${L + r + 2} ${y}H${R - r - 2}`, 'none', 4);
     case 'sleepy': return s + CIR(L, y, r - 1, '#fff') + CIR(R, y, r - 1, '#fff') + pupil(L, y + 5, 5.5) + pupil(R, y + 5, 5.5)
       + P(`M${L - r + 1} ${y} A${r - 1} ${r - 1} 0 0 1 ${L + r - 1} ${y}Z`, '#b9c0c4') + P(`M${R - r + 1} ${y} A${r - 1} ${r - 1} 0 0 1 ${R + r - 1} ${y}Z`, '#b9c0c4');
@@ -564,7 +564,8 @@ function drawCheeks(kind, g) {
 }
 
 function drawNose(kind, g, hex, rng) {
-  const x = g.cx, y = g.noseY;
+  if (g.cyc) return ''; // the big single eye takes the nose's place
+  const x = g.cx, y = g.noseY - 5; // nose sits a little higher so it never touches the mouth
   switch (kind) {
     case 'triangle': return P(`M${x} ${y - 12} L${x + 11} ${y + 9} L${x - 11} ${y + 9} Z`, shadeColor(hex, -45), 3.5);
     case 'button': return ball(x, y, 6, '#ff2b12');
@@ -575,8 +576,21 @@ function drawNose(kind, g, hex, rng) {
   return '';
 }
 
+// live: mouths move on their own rhythm: toothy mouths chatter, 'ooh' pulses, smiles stretch
+function mouthLive(svg, kind, g, live) {
+  if (!live || !svg) return svg;
+  const cx = g.cx, cy = g.mouthY + (g.cyc ? 6 : 4), d = (a, b) => f(a + AR() * b), ph = f(AR() * 2);
+  const T = (vals, keys, dur) => `<animateTransform attributeName="transform" type="scale" values="${vals}"${keys ? ` keyTimes="${keys}"` : ''} dur="${dur}s" begin="-${ph}s" repeatCount="indefinite"/>`;
+  let a;
+  if (['toothy_box', 'wide_grin', 'grille', 'fangs'].includes(kind)) a = T('1 1;1 1;1 .62;1 1;1 .7;1 1', '0;.45;.55;.65;.75;1', d(1.1, 1.2));
+  else if (kind === 'ooh') a = T('1 1;.78 .72;1 1', '', d(1, 0.8));
+  else if (kind === 'tongue') a = T('1 1;1.06 1.18;1 1', '', d(0.8, 0.6));
+  else a = T('1 1;1.12 .86;1 1', '', d(1.6, 1.2));
+  return `<g transform="translate(${cx} ${cy})"><g>${a}<g transform="translate(${-cx} ${-cy})">${svg}</g></g></g>`;
+}
+
 function drawMouth(kind, g, rng) {
-  const y = g.mouthY, cx = g.cx, w = Math.min(68, g.w * 0.56), x0 = cx - w / 2, x1 = cx + w / 2;
+  const y = g.mouthY + (g.cyc ? 6 : 4), cx = g.cx, w = Math.min(68, g.w * 0.56), x0 = cx - w / 2, x1 = cx + w / 2;
   switch (kind) {
     case 'wide_grin': {
       const lo = (t) => y - 8 + 2 * t * (1 - t) * 34, up = (t) => y - 8 + 2 * t * (1 - t) * 10;
@@ -593,7 +607,7 @@ function drawMouth(kind, g, rng) {
     case 'smile': return P(`M${f(x0 + 4)} ${y - 6} Q${cx} ${y + 16} ${f(x1 - 4)} ${y - 6}`, 'none', 5);
     case 'gap_tooth': return P(`M${f(x0 + 2)} ${y - 6} Q${cx} ${y + 14} ${f(x1 - 2)} ${y - 6}`, 'none', 5) + P(`M${cx - 6} ${y + 3}h12v10h-12z`, '#fff', 3);
     case 'zigzag': { let d = `M${f(x0)} ${y}`; for (let i = 1; i <= 6; i++) d += `L${f(x0 + (w / 6) * i)} ${i % 2 ? y - 8 : y + 6}`; return P(d, 'none', 5); }
-    case 'ooh': return ELL(cx, y, 10, 13, '#5e2222');
+    case 'ooh': return ELL(cx, y + 2, 9, 11, '#5e2222');
     case 'tongue': return P(`M${f(x0 + 2)} ${y - 6} Q${cx} ${y + 16} ${f(x1 - 2)} ${y - 6}Z`, '#5b2a2a', 4) + P(`M${cx - 4} ${y + 2} Q${cx + 4} ${y + 22} ${cx + 14} ${y + 4}Z`, '#ff6f91', 3.5);
     case 'wonky': return P(`M${f(x0 + 2)} ${y + 2} Q${f(cx - 6)} ${y + 12} ${f(x1 - 2)} ${y - 12}`, 'none', 5.5) + P(`M${f(x1 - 8)} ${y - 16}L${f(x1 + 2)} ${y - 8}`, 'none', 4);
     case 'grille': { let s = P(wobRect(rng, x0, y - 12, w, 26, 4), '#5a6166'); for (let k = -6; k <= 6; k += 6) s += P(`M${f(x0 + 6)} ${y + k}H${f(x1 - 6)}`, 'none', 2.5, { stroke: '#cfd6da' }); return s; }
@@ -865,7 +879,8 @@ function renderFromTraits(picks, index, seed, opts) {
   const wires = ears.back + drawTopper(p.topper.id, g, rng, live);
   let hd2 = (dark ? `<g filter="url(#lo${HID})">${wires}</g>` : wires) + g.svg + ears.front;
   if (p.palette.id === 'chrome') hd2 += `<path d="M${g.cx - 40} ${g.eyeY - 30} Q${g.cx - 26} ${g.eyeY - 40} ${g.cx - 8} ${g.eyeY - 38}" stroke="#fff" stroke-width="6" fill="none" stroke-linecap="round" opacity=".9"/>`;
-  hd2 += drawEyes(p.eyes.id, g, rng, live) + drawBrows(p.brows.id, g, p.eyes.id) + drawNose(p.nose.id, g, headHex, rng) + drawMouth(p.mouth.id, g, rng) + drawCheeks(p.cheeks.id, g);
+  g.cyc = p.eyes.id === 'cyclops'; // the big single eye pushes nose and mouth lower
+  hd2 += drawEyes(p.eyes.id, g, rng, live) + drawBrows(p.brows.id, g, p.eyes.id) + drawNose(p.nose.id, g, headHex, rng) + mouthLive(drawMouth(p.mouth.id, g, rng), p.mouth.id, g, live) + drawCheeks(p.cheeks.id, g);
   r += `<g transform="translate(0 ${drop}) translate(${g.cx} ${g.hb - 4}) rotate(${tilt}) scale(${HS}) translate(${-g.cx} ${-(g.hb - 4)})"><g>${live ? sway(true, g.cx, g.hb - 4, f(2 + AR() * 4), f(1.6 + AR() * 2.4), f(AR() * 2)) : ''}${hd2}</g></g>`;
   r += `<g>${swL}<g>${flex(aL.h)}${aL.hand}</g></g><g>${swR}<g>${flex(aR.h)}${aR.hand}</g></g>`;
   if (o.isOneOfOne) {
