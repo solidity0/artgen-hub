@@ -1871,8 +1871,10 @@ function composeFreqo(p, seed, index) {
   const hmSeed = ((seed ?? 0) * 7717 + (index | 0) * 131 + 1019) >>> 0;
   // body movement from the feet (the bottom of the canvas); in-figure and page-coordinate copies, same timing
   const bmSeed = ((seed ?? 0) * 4111 + (index | 0) * 173 + 2029) >>> 0;
-  const bmIn = p.live ? liveBodyMove(mulberry32(bmSeed), 300, 600, 346) : null;
-  const bmAbs = p.live ? liveBodyMove(mulberry32(bmSeed), 300 + (+slouch), 600, 346) : null;
+  // body movements are switched off (only the head and face animate); set BODY_MOVES to true to bring them back
+  const BODY_MOVES = false;
+  const bmIn = p.live && BODY_MOVES ? liveBodyMove(mulberry32(bmSeed), 300, 600, 346) : null;
+  const bmAbs = p.live && BODY_MOVES ? liveBodyMove(mulberry32(bmSeed), 300 + (+slouch), 600, 346) : null;
   // the head never repeats the body's kind of motion (a swaying body gets a nodding head, not a swaying one)
   const LIKE_BODY = { breathe: ['nod'], sway: ['sway', 'tick_tock'], stretch: ['hop', 'nod'], lean: ['sway', 'tick_tock', 'look_around'], shuffle: ['look_around', 'shake'] };
   const avoid = bmIn ? LIKE_BODY[bmIn.kind] : null;
@@ -1935,7 +1937,7 @@ ${p.overlay || ''}`;
     return `<svg width="600" height="600" viewBox="0 0 600 600" xmlns="http://www.w3.org/2000/svg">${vivid(defs)}
 <g><rect width="600" height="600" fill="${vivid(p.bgFill)}"/>${vivid(sceneMotion(p.bgPattern, liveBg(p.bgOverlay, seed, index, bgHints), seed, index) + ambientBg(0, 0, 600, 600, uid, seed, index))}
 ${vivid(body3)}
-</g>${bmAbs.follow.open}${hmAbs.open}${vivid(antLayer)}${vivid(`<g transform="translate(${slouch} 0)"><g transform="${headT}"><g transform="${faceT}">${eyes}${marks}</g></g></g>`)}${hmAbs.close}${bmAbs.follow.close}
+</g>${bmAbs ? bmAbs.follow.open : ''}${hmAbs.open}${vivid(antLayer)}${vivid(`<g transform="translate(${slouch} 0)"><g transform="${headT}"><g transform="${faceT}">${eyes}${marks}</g></g></g>`)}${hmAbs.close}${bmAbs ? bmAbs.follow.close : ''}
 <rect width="600" height="600" filter="url(#gr${uid})" opacity="0.22"/>
 </svg>`;
   }
