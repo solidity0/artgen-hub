@@ -574,7 +574,7 @@ function headMarkup(shapeId, colorHex, rng, bgFill) {
       // to before) — reads as a genuine hole through to the background
       // instead of exposing the neck/body construction underneath.
       const gap = 18; // 14 originally; +4 per side because the print outline now eats into the gap
-      // no plug here: composeFreqlet clips the neck/body out of the gap instead, so nothing shows
+      // no plug here: composeFreqo clips the neck/body out of the gap instead, so nothing shows
       // through and no outline bridges the split
       // contrast stroke only on the outer curves, not down the straight inner edges (that read as a stray line in the neck)
       const L = `M ${cx} ${cy - ry} A ${rx} ${ry} 0 0 0 ${cx} ${cy + ry}`, R = `M ${cx} ${cy - ry} A ${rx} ${ry} 0 0 1 ${cx} ${cy + ry}`;
@@ -1405,7 +1405,7 @@ function sceneMotion(pattern, overlay, seed, index) {
   }
 }
 
-function composeFreqlet(p, seed, index) {
+function composeFreqo(p, seed, index) {
   const r = mulberry32(((seed ?? 0) * 7919 + (index | 0) * 104729 + 77) >>> 0);
   const uid = 'd' + (seed ?? 0) + '_' + index;
   const tilt = ((r() - 0.5) * 9).toFixed(2);              // head cocked left / right
@@ -1545,7 +1545,7 @@ function generatePiece(index, seed, tier, opts) {
   const accessoryPart = accessoryMarkup(rng, accessory.id, { eyeShape: eyeShape.id, eyeR: size.eyeR, noMouth: eyeOpts.noMouth });
   const tears = accessory.id === 'tears';
   const build = pickBuild(seed, index);
-  const svg = composeFreqlet({ live: animate, bgPattern: background.pattern, oneEye: eyeShape.id === 'cyclops', wide: build.id === 'wide', bgFill: background.fill, bgOverlay, body: bodyPart, head: headPart,
+  const svg = composeFreqo({ live: animate, bgPattern: background.pattern, oneEye: eyeShape.id === 'cyclops', wide: build.id === 'wide', bgFill: background.fill, bgOverlay, body: bodyPart, head: headPart,
     eyes: eyesMarkup(eyeShape.id, eyeColor.hex, size.eyeR, size.glowR, eyeOpts), mouth: mouthMarkup(mouth.id, headShape.id),
     tears: tears ? accessoryPart : '', overlay: tears ? '' : accessoryPart }, seed, index);
 
@@ -1613,7 +1613,7 @@ function characterName(index, seed) {
 const api = { characterName,
   generatePiece, generateBatch, TRAITS, TIER_FALLBACK,
   mulberry32, weightedPick, pickByRarity, shade,
-  featureBody, fixHeadColor, fixSplitMouth, pickBuild, bodyMarkup, headMarkup, eyesMarkup, mouthMarkup, backgroundOverlay, accessoryMarkup, composeFreqlet,
+  featureBody, fixHeadColor, fixSplitMouth, pickBuild, bodyMarkup, headMarkup, eyesMarkup, mouthMarkup, backgroundOverlay, accessoryMarkup, composeFreqo,
   BLACK_HEAD_COLORS, BLACK_BODY_COLORS, DARK_BACKGROUNDS_FOR_BLACK_COMBO
 };
 if (typeof module !== 'undefined' && module.exports) {
