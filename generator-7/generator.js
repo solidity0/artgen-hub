@@ -52,10 +52,10 @@ const TRAITS = {
     C('cream', '#f7ead3', 34, 'common'), C('paper', '#f1e6d0', 22, 'common'), C('peach', '#f9dcc8', 12, 'uncommon'),
     C('mint', '#dcefe2', 10, 'uncommon'), C('sky', '#dbe8f4', 10, 'uncommon'), C('butter', '#f8eeb8', 7, 'rare'), C('lilac', '#e6ddf3', 5, 'rare')
   ],
-  paper: [T('plain', 56, 'common'), T('speckled', 22, 'uncommon'), T('grid', 10, 'uncommon'), T('dots', 8, 'rare'), T('stripes', 4, 'rare')],
+  paper: [T('plain', 74, 'common'), T('speckled', 14, 'uncommon'), T('grid', 5, 'rare'), T('dots', 5, 'rare'), T('stripes', 2, 'rare')],
   headShape: [
     T('block', 20, 'common'), T('mask', 16, 'common'), T('pot', 14, 'common'), T('tin', 12, 'uncommon'),
-    T('egg', 12, 'uncommon'), T('cube', 10, 'uncommon'), T('tall', 9, 'uncommon'), T('dome', 7, 'rare')
+    T('egg', 10, 'uncommon'), T('cube', 18, 'common'), T('tall', 9, 'uncommon'), T('dome', 7, 'rare')
   ],
   headColor: [
     C('orange', '#f39a3d', 16, 'common'), C('pink', '#ec5f9a', 14, 'common'), C('teal', '#3fa7b0', 13, 'common'),
@@ -163,7 +163,7 @@ const rod = (x1, y1, x2, y2, sw) => P(`M${f(x1)} ${f(y1)}L${f(x2)} ${f(y2)}`, 'n
 const ball = (x, y, r, col) => CIR(x, y, r, col, 3.5) + `<path d="M${f(x - r * 0.55)} ${f(y - r * 0.05)} A${f(r * 0.55)} ${f(r * 0.55)} 0 0 1 ${f(x - r * 0.05)} ${f(y - r * 0.55)}" stroke="#fff" stroke-width="${f(Math.max(2, r * 0.25))}" fill="none" stroke-linecap="round" opacity=".85"/>`;
 const halfBall = (x, y, r, c1, c2) => CIR(x, y, r, c1, 0) + `<path d="M${f(x - r)} ${f(y)} A${f(r)} ${f(r)} 0 0 1 ${f(x + r)} ${f(y)}Z" fill="${c2}"/>` + CIR(x, y, r, 'none', 3.5);
 // outlined tube: thick ink under a coloured stroke
-const tube = (d, col, w) => P(d, 'none', (w || 8) + 7) + P(d, 'none', w || 8, { stroke: col });
+const tube = (d, col, w, band) => P(d, 'none', (w || 8) + 7) + P(d, 'none', w || 8, { stroke: col }) + (band ? P(d, 'none', w || 8, { stroke: shadeColor(col, -32), 'stroke-dasharray': '4 6', 'stroke-linecap': 'butt' }) : '');
 const sway = (on, cx, cy, deg, dur, ph) => (on ? `<animateTransform attributeName="transform" type="rotate" values="${-deg} ${f(cx)} ${f(cy)};${deg} ${f(cx)} ${f(cy)};${-deg} ${f(cx)} ${f(cy)}" dur="${dur}s" begin="-${ph || 0}s" repeatCount="indefinite"/>` : '');
 
 // ---------- paper + doodles ----------
@@ -181,18 +181,17 @@ function drawPaper(bg, paper, rng) {
 // doodles sit in a band hugging the figure (denser above the head), never off in the corners
 function drawDoodles(kind, rng, live, inkCol) {
   if (kind.id === 'none') return '';
-  const n = { busy: 22, some: 15, lots: 30, stars_only: 16 }[kind.id] || 18;
+  const n = { busy: 13, some: 10, lots: 17, stars_only: 10 }[kind.id] || 12;
   const placed = []; let s = '';
   for (let tries = 0; placed.length < n && tries < 900; tries++) {
-    const a = rng() * Math.PI * 2, d = 1.04 + rng() * 0.36;
-    const x = 240 + Math.cos(a) * 122 * d, y = 236 + Math.sin(a) * 176 * d;
-    if (x < 18 || x > 462 || y < 16 || y > 408) continue;
-    if (y > 330 && Math.abs(x - 240) < 150) continue; // keep the feet and floor clear
-    if (placed.some(([px, py]) => (px - x) ** 2 + (py - y) ** 2 < 30 * 30)) continue;
+    const a = Math.PI * (0.9 + rng() * 1.2), d = rng();
+    const x = 240 + Math.cos(a) * (118 + d * 92), y = 176 + Math.sin(a) * (104 + d * 70);
+    if (x < 26 || x > 454 || y < 22 || y > 300) continue;
+    if (placed.some(([px, py]) => (px - x) ** 2 + (py - y) ** 2 < 50 * 50)) continue;
     placed.push([x, y]);
     const c1 = pick(rng, BRIGHT), c2 = pick(rng, BRIGHT);
     const k = kind.id === 'stars_only' ? (rng() < 0.55 ? 0 : 1) : Math.floor(rng() * 10);
-    const rot = Math.floor(rng() * 360), sz = 0.8 + rng() * 0.5;
+    const rot = Math.floor(rng() * 360), sz = 0.8 + rng() * 0.45;
     let g = '';
     if (k === 0) g = P(star(0, 0, 10 * sz), c1, 2.5);
     else if (k === 1) g = P(sparkle(0, 0, 10 * sz), inkCol, 0);
@@ -203,9 +202,9 @@ function drawDoodles(kind, rng, live, inkCol) {
     else if (k === 6) g = halfBall(0, 0, 7 * sz, c1, c2);
     else if (k === 7) g = rod(-9, 0, 9, 0, 3) + ball(-11, 0, 5, c1) + ball(11, 0, 5, c2);                   // dumbbell
     else if (k === 8) g = P('M-12 4L-6 -4L0 4L6 -4L12 4', 'none', 3, { stroke: c1 });
-    else g = CIR(0, 0, 3.5 * sz, inkCol, 0);
+    else g = CIR(0, 0, 9 * sz, 'none', 4) + rod(6 * sz, 6 * sz, 16 * sz, 16 * sz, 5); // magnifier ring
     const fl = live ? `<animateTransform attributeName="transform" type="translate" values="0 0;0 ${f(-3 - rng() * 4)};0 0" dur="${f(1.8 + rng() * 2)}s" begin="-${f(rng() * 2)}s" repeatCount="indefinite"/>` : '';
-    s += `<g transform="translate(${f(x)} ${f(y)})"><g>${fl}<g transform="rotate(${rot})">${g}</g></g></g>`;
+    s += `<g transform="translate(${f(x)} ${f(y)})"><g>${fl}<g transform="rotate(${rot}) scale(1.75)">${g}</g></g></g>`;
   }
   return s;
 }
@@ -237,7 +236,7 @@ function drawHead(shape, fill, hex, trim, rng) {
 }
 
 function drawEyes(kind, g, rng, live) {
-  const y = g.eyeY, dx = g.glass ? 22 : Math.max(20, Math.min(30, g.w * 0.25)), L = g.cx - dx, R = g.cx + dx, r = g.w < 100 ? 15 : 17;
+  const y = g.eyeY, dx = g.glass ? 22 : Math.max(20, Math.min(30, g.w * 0.25)), L = g.cx - dx, R = g.cx + dx, r = g.w < 100 ? 16 : 19;
   const lookX = (rng() - 0.5) * 7, lookY = (rng() - 0.5) * 5;
   const wig = live ? `<animateTransform attributeName="transform" type="translate" values="0 0;3 -2;-3 1;0 0" dur="${f(1.8 + rng())}s" repeatCount="indefinite"/>` : '';
   const pupil = (x, yy, pr) => `<g>${wig}${CIR(x + lookX, yy + lookY, pr, INK, 0)}${CIR(x + lookX - pr * 0.3, yy + lookY - pr * 0.35, Math.max(1.2, pr * 0.3), '#fff', 0)}</g>`;
@@ -405,7 +404,7 @@ function drawChest(kind, cx, cy, rng, live, small) {
 }
 
 // ---------- limbs ----------
-const ARM_POSES = { down: [[-24, 30], [-32, 66]], up: [[-34, -6], [-38, -54]], out: [[-34, 4], [-66, -10]], low_out: [[-30, 26], [-60, 44]] };
+const ARM_POSES = { down: [[-24, 30], [-32, 66]], up: [[-40, -6], [-62, -40]], out: [[-34, 4], [-66, -10]], low_out: [[-30, 26], [-60, 44]] };
 const POSE_ARMS = { standing: ['down', 'down'], waving: ['down', 'up'], cheering: ['up', 'up'], arms_out: ['out', 'out'], dancing: ['up', 'low_out'], jumping: ['up', 'out'] };
 
 function drawArm(kind, s, poseKey, side, lc, rng) {
@@ -424,16 +423,16 @@ function drawArm(kind, s, poseKey, side, lc, rng) {
     arm = P(d, 'none', 7) + P(d, 'none', 3, { stroke: lc });
   } else if (kind === 'noodle') {
     const mx = (s[0] + h[0]) / 2, my = (s[1] + h[1]) / 2, bend = side * 18;
-    arm = tube(`M${f(s[0])} ${f(s[1])} Q${f(e[0] + bend * 0.3)} ${f(e[1] + 12)} ${f(mx)} ${f(my)} T${f(h[0])} ${f(h[1])}`, lc, 7);
+    arm = tube(`M${f(s[0])} ${f(s[1])} Q${f(e[0] + bend * 0.3)} ${f(e[1] + 12)} ${f(mx)} ${f(my)} T${f(h[0])} ${f(h[1])}`, lc, 7, true);
   } else {
-    arm = tube(`M${f(s[0])} ${f(s[1])} L${f(e[0])} ${f(e[1])} L${f(h[0])} ${f(h[1])}`, lc, kind === 'stubby' ? 11 : 8);
+    arm = tube(`M${f(s[0])} ${f(s[1])} L${f(e[0])} ${f(e[1])} L${f(h[0])} ${f(h[1])}`, lc, kind === 'stubby' ? 11 : 8, kind === 'jointed');
     if (kind !== 'stubby') arm += ball(e[0], e[1], 6.5, shadeColor(lc, -12));
   }
   // hands
   if (kind === 'jointed' || kind === 'noodle') {
-    const c = [h[0] + Math.cos(ang) * 7, h[1] + Math.sin(ang) * 7], r = 10, a1 = ang + 0.85, a2 = ang - 0.85;
+    const c = [h[0] + Math.cos(ang) * 9, h[1] + Math.sin(ang) * 9], r = 12, a1 = ang + 0.8, a2 = ang - 0.8;
     const d = `M${f(c[0] + Math.cos(a1) * r)} ${f(c[1] + Math.sin(a1) * r)} A${r} ${r} 0 1 1 ${f(c[0] + Math.cos(a2) * r)} ${f(c[1] + Math.sin(a2) * r)}`;
-    hand = P(d, 'none', 13) + P(d, 'none', 6, { stroke: lc });
+    hand = P(d, 'none', 15) + P(d, 'none', 8, { stroke: '#fdfaf3' });
   } else if (kind === 'pincer') {
     const c = [h[0] + Math.cos(ang) * 4, h[1] + Math.sin(ang) * 4];
     const prong = (o) => { const a = ang + o, b = ang + o * 0.2; return `M${f(c[0])} ${f(c[1])} Q${f(c[0] + Math.cos(a) * 16)} ${f(c[1] + Math.sin(a) * 16)} ${f(c[0] + Math.cos(b) * 20)} ${f(c[1] + Math.sin(b) * 20)}`; };
@@ -468,7 +467,7 @@ function drawLegs(kind, body, pose, lc, shoe, rng, live) {
       s += P(wobRect(rng, hx - 9, hipY - 2, 18, footY - 14 - hipY, 5), lc, 4) + ELL(hx + side * 4, footY - 6, 17, 11, shoe);
     } else {
       const k = [hx + side * 6, (hipY + footY) / 2 - 4];
-      s += tube(`M${f(hx)} ${hipY} L${f(k[0])} ${f(k[1])} L${f(hx + side * 2)} ${footY - 10}`, lc, 8) + ball(k[0], k[1], 6.5, shadeColor(lc, -12)) + shoeAt(hx + side * 2, footY, side);
+      s += tube(`M${f(hx)} ${hipY} L${f(k[0])} ${f(k[1])} L${f(hx + side * 2)} ${footY - 10}`, lc, 8, true) + ball(k[0], k[1], 6.5, shadeColor(lc, -12)) + shoeAt(hx + side * 2, footY, side);
     }
   }
   if (kind === 'hover') {
@@ -524,14 +523,17 @@ function renderFromTraits(picks, index, seed, opts) {
   r += aL.arm + `<g>${wave}${aR.arm}</g>`;
   r += body.svg + drawChest(p.chest.id, 240, body.chestY, rng, live, p.bodyShape.id === 'tiny');
   const ears = drawEars(p.ears.id, g, p.trim.hex, rng, live);
-  r += ears.back + drawTopper(p.topper.id, g, rng, live) + g.svg + ears.front;
-  if (p.headColor.id === 'chrome') r += `<path d="M${g.cx - 40} ${g.eyeY - 30} Q${g.cx - 26} ${g.eyeY - 40} ${g.cx - 8} ${g.eyeY - 38}" stroke="#fff" stroke-width="6" fill="none" stroke-linecap="round" opacity=".9"/>`;
-  r += drawEyes(p.eyes.id, g, rng, live) + drawNose(p.nose.id, g, p.headColor.hex, rng) + drawMouth(p.mouth.id, g, rng);
+  const tilt = f((rng() - 0.5) * 18), HS = 1.32;
+  let hd2 = ears.back + drawTopper(p.topper.id, g, rng, live) + g.svg + ears.front;
+  if (p.headColor.id === 'chrome') hd2 += `<path d="M${g.cx - 40} ${g.eyeY - 30} Q${g.cx - 26} ${g.eyeY - 40} ${g.cx - 8} ${g.eyeY - 38}" stroke="#fff" stroke-width="6" fill="none" stroke-linecap="round" opacity=".9"/>`;
+  hd2 += drawEyes(p.eyes.id, g, rng, live) + drawNose(p.nose.id, g, p.headColor.hex, rng) + drawMouth(p.mouth.id, g, rng);
+  r += `<g transform="translate(${g.cx} ${g.hb - 4}) rotate(${tilt}) scale(${HS}) translate(${-g.cx} ${-(g.hb - 4)})">${hd2}</g>`;
   r += drawHeld(p.holding.id, aL.h, rng, live, p.background.hex) + aL.hand + `<g>${wave}${aR.hand}</g>`;
   const bob = live ? `<animateTransform attributeName="transform" type="translate" values="0 0;0 ${jump ? -14 : -6};0 0" dur="${jump ? 0.9 : 2.4}s" repeatCount="indefinite"/>` : '';
   // the hand-drawn wobble filter is skipped while animating (it would be redrawn every frame)
   const hd = live ? '' : ` filter="url(#hd${HID})"`;
-  s += `<g${hd}>${doodles}<g transform="translate(0 ${jump})"><g>${bob}${r}</g></g></g>`;
+  const lean = f((rng() - 0.5) * 8);
+  s += `<g${hd}>${doodles}<g transform="translate(240 434) rotate(${lean}) scale(.86) translate(-240 -434) translate(0 ${jump})"><g>${bob}${r}</g></g></g>`;
   return `<svg width="480" height="480" viewBox="0 0 480 480" xmlns="http://www.w3.org/2000/svg">${s}</svg>`;
 }
 
