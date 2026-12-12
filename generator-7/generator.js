@@ -68,7 +68,7 @@ const TRAITS = {
   ],
   bodyShape: [
     T('panel_box', 20, 'common'), T('trapezoid', 18, 'common'), T('barrel', 15, 'common'), T('bellows', 12, 'uncommon'),
-    T('round', 12, 'uncommon'), T('pot', 10, 'uncommon'), T('tiny', 9, 'rare')
+    T('round', 10, 'uncommon'), T('pot', 10, 'uncommon'), T('tiny', 12, 'uncommon'), T('head_only', 12, 'uncommon')
   ],
   bodyColor: [
     C('pink', '#ec5f9a', 15, 'common'), C('sky', '#5aa9e6', 14, 'common'), C('grey', '#b3bcc2', 14, 'common'),
@@ -80,9 +80,9 @@ const TRAITS = {
     C('pink', '#f29ab6', 12, 'uncommon'), C('yellow', '#f3cf4a', 12, 'uncommon'), C('mint', '#8fd3b8', 8, 'rare')
   ],
   eyes: [
-    T('big_yellow', 24, 'common'), T('googly', 18, 'common'), T('mismatched', 14, 'common'), T('goggles', 10, 'uncommon'),
-    T('beady', 10, 'uncommon'), T('spiral', 7, 'uncommon'), T('sleepy', 7, 'uncommon'), T('cyclops', 5, 'rare'),
-    T('hearts', 3, 'rare'), T('stars', 2, 'rare')
+    T('big_yellow', 32, 'common'), T('ringed', 16, 'common'), T('googly', 14, 'common'), T('mismatched', 10, 'uncommon'),
+    T('beady', 8, 'uncommon'), T('sleepy', 5, 'uncommon'), T('cyclops', 5, 'rare'), T('spiral', 4, 'rare'),
+    T('hearts', 2, 'rare'), T('stars', 2, 'rare')
   ],
   nose: [T('none', 30, 'common'), T('triangle', 26, 'common'), T('button', 18, 'common'), T('bolt', 14, 'uncommon'), T('long', 8, 'rare'), T('bulb', 4, 'rare')],
   mouth: [
@@ -102,13 +102,9 @@ const TRAITS = {
     T('dial', 16, 'common'), T('buttons', 16, 'common'), T('shapes', 16, 'common'), T('clock', 10, 'uncommon'),
     T('star', 10, 'uncommon'), T('screen', 9, 'uncommon'), T('heart', 6, 'rare'), T('none', 8, 'common')
   ],
-  arms: [T('jointed', 30, 'common'), T('noodle', 22, 'common'), T('spring', 14, 'uncommon'), T('pincer', 12, 'uncommon'), T('stubby', 10, 'uncommon')],
-  legs: [T('jointed', 32, 'common'), T('spring', 14, 'uncommon'), T('wheels', 14, 'uncommon'), T('pegs', 14, 'common'), T('hover', 8, 'rare')],
-  pose: [T('standing', 30, 'common'), T('waving', 24, 'common'), T('cheering', 14, 'uncommon'), T('arms_out', 12, 'uncommon'), T('dancing', 12, 'uncommon'), T('jumping', 8, 'rare')],
-  holding: [
-    T('none', 40, 'common'), T('lollipop', 12, 'uncommon'), T('balloon', 10, 'uncommon'), T('wrench', 10, 'uncommon'),
-    T('flower', 10, 'uncommon'), T('star_wand', 8, 'rare'), T('magnet', 6, 'rare')
-  ],
+  arms: [T('thin', 32, 'common'), T('ball_hands', 26, 'common'), T('jointed', 20, 'uncommon'), T('stubby', 10, 'uncommon')],
+  legs: [T('thin', 30, 'common'), T('jointed', 22, 'common'), T('wheels', 14, 'uncommon'), T('pegs', 12, 'uncommon'), T('spring', 8, 'rare'), T('hover', 6, 'rare')],
+  pose: [T('standing', 34, 'common'), T('bowlegged', 24, 'common'), T('relaxed', 18, 'uncommon'), T('lopsided', 14, 'uncommon'), T('jumping', 10, 'rare')],
   shadow: [C('blue', '#9cc3e6', 24, 'common'), C('pink', '#f2a7c3', 22, 'common'), C('yellow', '#f4d06b', 18, 'common'), C('lilac', '#c3b0e6', 12, 'uncommon'), C('mint', '#a6dcc4', 10, 'uncommon')],
   confetti: [T('busy', 34, 'common'), T('some', 26, 'common'), T('lots', 18, 'uncommon'), T('stars_only', 8, 'uncommon'), T('none', 4, 'rare')]
 };
@@ -127,13 +123,13 @@ const CATEGORY_META = [
   { key: 'topper', label: 'Topper' }, { key: 'ears', label: 'Side parts' },
   { key: 'bodyShape', label: 'Body' }, { key: 'bodyColor', label: 'Body color', swatch: 'hex' }, { key: 'chest', label: 'Chest' },
   { key: 'arms', label: 'Arms' }, { key: 'legs', label: 'Legs' }, { key: 'limbColor', label: 'Limb color', swatch: 'hex' },
-  { key: 'pose', label: 'Pose' }, { key: 'holding', label: 'Holding' },
+  { key: 'pose', label: 'Pose' },
   { key: 'confetti', label: 'Doodles' }, { key: 'shadow', label: 'Floor glow', swatch: 'hex' },
   { key: 'paper', label: 'Paper' }, { key: 'background', label: 'Background', swatch: 'hex' }
 ];
-const MAJOR = ['headShape', 'eyes', 'topper', 'ears', 'bodyShape', 'legs', 'holding'];
+const MAJOR = ['headShape', 'eyes', 'topper', 'ears', 'bodyShape', 'legs'];
 const ORDER = ['background', 'paper', 'headShape', 'headColor', 'trim', 'bodyShape', 'bodyColor', 'limbColor', 'eyes', 'nose', 'mouth',
-  'topper', 'ears', 'chest', 'arms', 'legs', 'pose', 'holding', 'shadow', 'confetti'];
+  'topper', 'ears', 'chest', 'arms', 'legs', 'pose', 'shadow', 'confetti'];
 
 // ---------- drawing helpers ----------
 const INK = '#2b2320';
@@ -244,6 +240,7 @@ function drawEyes(kind, g, rng, live) {
   if (g.glass) s += P(`M${L} 196 Q${L - 8} ${y + 28} ${L} ${y + r}`, 'none', 4) + P(`M${R} 196 Q${R + 8} ${y + 28} ${R} ${y + r}`, 'none', 4); // eyes on stalks
   switch (kind) {
     case 'big_yellow': return s + CIR(L, y, r + 1, '#ffd23f') + CIR(R, y, r + 1, '#ffd23f') + pupil(L, y, 4.5) + pupil(R, y, 4.5);
+    case 'ringed': return s + CIR(L, y, r + 3, '#f6a04d') + CIR(R, y, r + 3, '#f6a04d') + CIR(L, y, r - 4, '#ffd23f', 3) + CIR(R, y, r - 4, '#ffd23f', 3) + pupil(L, y, 4) + pupil(R, y, 4);
     case 'googly': return s + CIR(L, y, r, '#fff') + CIR(R, y, r, '#fff') + pupil(L, y, 7) + pupil(R, y, 7);
     case 'mismatched': return s + CIR(L - 2, y - 2, r + 5, '#fff') + CIR(R + 2, y + 3, r - 5, '#ffd23f') + pupil(L - 2, y - 2, 7) + pupil(R + 2, y + 3, 4);
     case 'beady': return s + CIR(L, y, r - 4, '#fff', 3.5) + CIR(R, y, r - 4, '#fff', 3.5) + pupil(L, y, 5.5) + pupil(R, y, 5.5);
@@ -404,8 +401,8 @@ function drawChest(kind, cx, cy, rng, live, small) {
 }
 
 // ---------- limbs ----------
-const ARM_POSES = { down: [[-24, 30], [-32, 66]], up: [[-40, -6], [-62, -40]], out: [[-34, 4], [-66, -10]], low_out: [[-30, 26], [-60, 44]] };
-const POSE_ARMS = { standing: ['down', 'down'], waving: ['down', 'up'], cheering: ['up', 'up'], arms_out: ['out', 'out'], dancing: ['up', 'low_out'], jumping: ['up', 'out'] };
+const ARM_POSES = { down: [[-18, 36], [-28, 74]], down_out: [[-30, 30], [-54, 66]], bow: [[-42, 34], [-32, 76]] };
+const POSE_ARMS = { standing: ['down', 'down'], bowlegged: ['down_out', 'down_out'], relaxed: ['bow', 'bow'], lopsided: ['down', 'down_out'], jumping: ['down_out', 'down_out'] };
 
 function drawArm(kind, s, poseKey, side, lc, rng) {
   // side: -1 = left, 1 = right (mirror the offsets)
@@ -426,10 +423,10 @@ function drawArm(kind, s, poseKey, side, lc, rng) {
     arm = tube(`M${f(s[0])} ${f(s[1])} Q${f(e[0] + bend * 0.3)} ${f(e[1] + 12)} ${f(mx)} ${f(my)} T${f(h[0])} ${f(h[1])}`, lc, 7, true);
   } else {
     arm = tube(`M${f(s[0])} ${f(s[1])} L${f(e[0])} ${f(e[1])} L${f(h[0])} ${f(h[1])}`, lc, kind === 'stubby' ? 11 : 8, kind === 'jointed');
-    if (kind !== 'stubby') arm += ball(e[0], e[1], 6.5, shadeColor(lc, -12));
+    if (kind === 'jointed') arm += ball(e[0], e[1], 6.5, shadeColor(lc, -12));
   }
   // hands
-  if (kind === 'jointed' || kind === 'noodle') {
+  if (kind === 'jointed' || kind === 'thin') {
     const c = [h[0] + Math.cos(ang) * 9, h[1] + Math.sin(ang) * 9], r = 12, a1 = ang + 0.8, a2 = ang - 0.8;
     const d = `M${f(c[0] + Math.cos(a1) * r)} ${f(c[1] + Math.sin(a1) * r)} A${r} ${r} 0 1 1 ${f(c[0] + Math.cos(a2) * r)} ${f(c[1] + Math.sin(a2) * r)}`;
     hand = P(d, 'none', 15) + P(d, 'none', 8, { stroke: '#fdfaf3' });
@@ -437,7 +434,7 @@ function drawArm(kind, s, poseKey, side, lc, rng) {
     const c = [h[0] + Math.cos(ang) * 4, h[1] + Math.sin(ang) * 4];
     const prong = (o) => { const a = ang + o, b = ang + o * 0.2; return `M${f(c[0])} ${f(c[1])} Q${f(c[0] + Math.cos(a) * 16)} ${f(c[1] + Math.sin(a) * 16)} ${f(c[0] + Math.cos(b) * 20)} ${f(c[1] + Math.sin(b) * 20)}`; };
     hand = P(prong(0.9), 'none', 10) + P(prong(0.9), 'none', 4, { stroke: '#c9d1d6' }) + P(prong(-0.9), 'none', 10) + P(prong(-0.9), 'none', 4, { stroke: '#c9d1d6' }) + ball(c[0], c[1], 6, shadeColor(lc, -12));
-  } else hand = ball(h[0], h[1], kind === 'stubby' ? 10 : 8, lc);
+  } else hand = ball(h[0], h[1], kind === 'stubby' ? 10 : 11, kind === 'ball_hands' ? '#f7d046' : lc);
   return { arm, hand, h };
 }
 
@@ -466,8 +463,8 @@ function drawLegs(kind, body, pose, lc, shoe, rng, live) {
     } else if (kind === 'pegs') {
       s += P(wobRect(rng, hx - 9, hipY - 2, 18, footY - 14 - hipY, 5), lc, 4) + ELL(hx + side * 4, footY - 6, 17, 11, shoe);
     } else {
-      const k = [hx + side * 6, (hipY + footY) / 2 - 4];
-      s += tube(`M${f(hx)} ${hipY} L${f(k[0])} ${f(k[1])} L${f(hx + side * 2)} ${footY - 10}`, lc, 8, true) + ball(k[0], k[1], 6.5, shadeColor(lc, -12)) + shoeAt(hx + side * 2, footY, side);
+      const bow = pose === 'bowlegged' || pose === 'relaxed' ? 18 : 8, k = [hx + side * bow, (hipY + footY) / 2 - 4], fx = hx + side * (bow > 8 ? 6 : 3);
+      s += tube(`M${f(hx)} ${hipY} L${f(k[0])} ${f(k[1])} L${f(fx)} ${footY - 10}`, lc, 7, kind === 'jointed') + (kind === 'jointed' ? ball(k[0], k[1], 6.5, shadeColor(lc, -12)) : '') + shoeAt(fx, footY, side);
     }
   }
   if (kind === 'hover') {
@@ -503,7 +500,12 @@ function renderFromTraits(picks, index, seed, opts) {
   const p = picks, dark = ['midnight', 'blueprint'].includes(p.background.id);
   const headFill = p.headColor.id === 'rainbow' ? `url(#rb${HID})` : p.headColor.hex;
   const g = drawHead(p.headShape.id, headFill, p.headColor.hex, p.trim.hex, rng);
-  const body = drawBody(p.bodyShape.id, p.bodyColor.hex, rng);
+  const headOnly = p.bodyShape.id === 'head_only', BS = 0.8, drop = headOnly ? 50 : 0;
+  const b0 = drawBody(headOnly ? 'tiny' : p.bodyShape.id, p.bodyColor.hex, rng);
+  // bodies are small next to the big heads; head-only Misfits grow their limbs straight from the head
+  const body = headOnly ? { top: g.hb, bot: g.hb + drop + 2, hw: g.w * 0.62, sy: g.hb + drop - 26, hipX: 26, chestY: 0, svg: '' }
+    : { top: b0.top, bot: b0.top + (b0.bot - b0.top) * BS, hw: b0.hw * BS, sy: b0.top + (b0.sy - b0.top) * BS, hipX: b0.hipX * BS + 2, chestY: b0.top + (b0.chestY - b0.top) * BS,
+      svg: `<g transform="translate(240 ${b0.top}) scale(${BS}) translate(-240 ${-b0.top})">${b0.svg}${drawChest(p.chest.id, 240, b0.chestY, rng, live, p.bodyShape.id === 'tiny')}</g>` };
   const lc = p.limbColor.hex, pose = p.pose.id, jump = pose === 'jumping' ? -24 : p.legs.id === 'hover' ? -16 : 0;
   let s = `<defs><linearGradient id="rb${HID}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ef6f9a"/><stop offset=".35" stop-color="#f6c234"/><stop offset=".65" stop-color="#4fa7a3"/><stop offset="1" stop-color="#8c6bc8"/></linearGradient>`
     + `<radialGradient id="fg${HID}"><stop offset="0" stop-color="${p.shadow.hex}"/><stop offset=".7" stop-color="${p.shadow.hex}" stop-opacity=".7"/><stop offset="1" stop-color="${p.shadow.hex}" stop-opacity="0"/></radialGradient>`
@@ -517,18 +519,18 @@ function renderFromTraits(picks, index, seed, opts) {
   const [poseL, poseR] = POSE_ARMS[pose];
   const aL = drawArm(p.arms.id, [240 - body.hw + 4, body.sy], poseL, -1, lc, rng);
   const aR = drawArm(p.arms.id, [240 + body.hw - 4, body.sy], poseR, 1, lc, rng);
-  const wave = live && pose === 'waving' ? `<animateTransform attributeName="transform" type="rotate" values="0 ${240 + body.hw - 4} ${body.sy};-16 ${240 + body.hw - 4} ${body.sy};0 ${240 + body.hw - 4} ${body.sy}" dur=".8s" repeatCount="indefinite"/>` : '';
+  const wave = false ? `<animateTransform attributeName="transform" type="rotate" values="0 ${240 + body.hw - 4} ${body.sy};-16 ${240 + body.hw - 4} ${body.sy};0 ${240 + body.hw - 4} ${body.sy}" dur=".8s" repeatCount="indefinite"/>` : '';
   const neckTop = g.hb - 6, neckH = body.top - neckTop + 6;
-  r += P(wobRect(rng, 228, neckTop, 24, neckH, 4), shadeColor(lc, -8), 3.5) + (neckH > 14 ? P(`M229 ${neckTop + neckH / 2}H251`, 'none', 2.5) : '');
+  if (!headOnly) r += P(wobRect(rng, 228, neckTop, 24, neckH, 4), shadeColor(lc, -8), 3.5) + (neckH > 14 ? P(`M229 ${neckTop + neckH / 2}H251`, 'none', 2.5) : '');
   r += aL.arm + `<g>${wave}${aR.arm}</g>`;
-  r += body.svg + drawChest(p.chest.id, 240, body.chestY, rng, live, p.bodyShape.id === 'tiny');
+  r += body.svg;
   const ears = drawEars(p.ears.id, g, p.trim.hex, rng, live);
   const tilt = f((rng() - 0.5) * 18), HS = 1.32;
   let hd2 = ears.back + drawTopper(p.topper.id, g, rng, live) + g.svg + ears.front;
   if (p.headColor.id === 'chrome') hd2 += `<path d="M${g.cx - 40} ${g.eyeY - 30} Q${g.cx - 26} ${g.eyeY - 40} ${g.cx - 8} ${g.eyeY - 38}" stroke="#fff" stroke-width="6" fill="none" stroke-linecap="round" opacity=".9"/>`;
   hd2 += drawEyes(p.eyes.id, g, rng, live) + drawNose(p.nose.id, g, p.headColor.hex, rng) + drawMouth(p.mouth.id, g, rng);
-  r += `<g transform="translate(${g.cx} ${g.hb - 4}) rotate(${tilt}) scale(${HS}) translate(${-g.cx} ${-(g.hb - 4)})">${hd2}</g>`;
-  r += drawHeld(p.holding.id, aL.h, rng, live, p.background.hex) + aL.hand + `<g>${wave}${aR.hand}</g>`;
+  r += `<g transform="translate(0 ${drop}) translate(${g.cx} ${g.hb - 4}) rotate(${tilt}) scale(${HS}) translate(${-g.cx} ${-(g.hb - 4)})">${hd2}</g>`;
+  r += aL.hand + `<g>${wave}${aR.hand}</g>`;
   const bob = live ? `<animateTransform attributeName="transform" type="translate" values="0 0;0 ${jump ? -14 : -6};0 0" dur="${jump ? 0.9 : 2.4}s" repeatCount="indefinite"/>` : '';
   // the hand-drawn wobble filter is skipped while animating (it would be redrawn every frame)
   const hd = live ? '' : ` filter="url(#hd${HID})"`;
