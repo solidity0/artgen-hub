@@ -236,17 +236,17 @@ function drawHead0(shape, fill, hex, trim, rng) {
     case 'dome': { const m = null; return { m, cx: 240, top: 92, hb: 234, w: 88, eyeY: 140, noseY: 158, mouthY: 174, sL: [190, 214], sR: [290, 214], glass: true,
       svg: P(wobRect(rng, 190, 194, 100, 40, 6), fill) + P('M196 196 C196 118 218 92 240 92 C262 92 284 118 284 196 Z', '#ffed92', 4, { 'fill-opacity': '.94' })
         + hi('M210 150 Q210 116 232 104') + P('M206 224 L214 206 L222 224Z', trim, 2.5) + CIR(240, 214, 6, '#fff', 2.5) + P('M255 207h13v13h-13z', shadeColor(trim, -25), 2.5) }; }
-    case 'mask': { const m = 'M180 112 Q240 96 300 112 L296 180 Q290 226 240 238 Q190 226 184 180 Z'; return { m, cx: 240, top: 100, hb: 236, w: 116, eyeY: 156, noseY: 178, mouthY: 198, mw: 52, sL: [184, 166], sR: [296, 166],
-      svg: P('M180 112 Q240 96 300 112 L296 180 Q290 226 240 238 Q190 226 184 180 Z', fill) + P('M181 116 Q240 100 299 116 L298 136 Q240 122 182 136Z', trim, 3.5)
-        + CIR(240, 121, 6, '#fff', 2.5) + ELL(196, 200, 8, 5, '#ff6a9a', 0, { opacity: '.75' }) + ELL(284, 200, 8, 5, '#ff6a9a', 0, { opacity: '.75' }) }; }
-    case 'pot': { const m = 'M180 132 L300 132 L292 226 L188 226Z'; return { m, cx: 240, top: 90, hb: 226, w: 112, eyeY: 162, noseY: 182, mouthY: 200, sL: [184, 172], sR: [296, 172],
-      svg: P('M180 132 L300 132 L292 226 L188 226Z', fill) + P('M188 118 L195 90 L285 90 L292 118Z', trim) + P(wobRect(rng, 166, 116, 148, 16, 6), shadeColor(trim, -15)) + P('M200 100H280', 'none', 3, { stroke: '#fff', opacity: '.6' }) }; }
+    case 'mask': { const m = 'M180 112 Q240 96 300 112 L296 180 Q290 226 240 238 Q190 226 184 180 Z'; return { m, cx: 240, top: 100, hb: 236, w: 116, eyeY: 160, noseY: 180, mouthY: 199, mw: 52, sL: [184, 166], sR: [296, 166],
+      svg: P('M180 112 Q240 96 300 112 L296 180 Q290 226 240 238 Q190 226 184 180 Z', fill) + P('M181 116 Q240 100 299 116 L298 126 Q240 110 182 126Z', trim, 3.5)
+        + CIR(240, 108, 5, '#fff', 2.5) + ELL(196, 200, 8, 5, '#ff6a9a', 0, { opacity: '.75' }) + ELL(284, 200, 8, 5, '#ff6a9a', 0, { opacity: '.75' }) }; }
+    case 'pot': { const m = 'M180 124 L300 124 L292 226 L188 226Z'; return { m, cx: 240, top: 82, hb: 226, w: 112, eyeY: 167, noseY: 186, mouthY: 200, sL: [184, 172], sR: [296, 172],
+      svg: P('M180 124 L300 124 L292 226 L188 226Z', fill) + P('M188 110 L195 82 L285 82 L292 110Z', trim) + P(wobRect(rng, 166, 108, 148, 16, 6), shadeColor(trim, -15)) + P('M200 92H280', 'none', 3, { stroke: '#fff', opacity: '.6' }) }; }
     case 'egg': { const m = 'M176 164 A64 74 0 1 0 304 164 A64 74 0 1 0 176 164Z'; return { m, cx: 240, top: 90, hb: 238, w: 120, eyeY: 154, noseY: 178, mouthY: 202, sL: [177, 168], sR: [303, 168],
       svg: ELL(240, 164, 64, 74, fill) + hi('M196 140 Q200 112 222 100') + P('M182 178 Q240 196 298 178', 'none', 3, { stroke: dk, opacity: '.6' }) }; }
     case 'tin': { const m = wobRect(rng, 184, 106, 112, 120, 6); return { m, cx: 240, top: 95, hb: 226, w: 112, eyeY: 158, noseY: 180, mouthY: 198, sL: [184, 166], sR: [296, 166],
-      svg: P(m, fill) + ELL(240, 106, 56, 11, lt) + P('M186 128 Q240 140 294 128', 'none', 3) + P('M186 216 Q198 220 210 221', 'none', 3) + P('M270 221 Q282 220 294 216', 'none', 3) + hi('M198 140V196') }; }
-    default: { const m = wobRect(rng, 198, 94, 84, 136, 14); return { m, cx: 240, top: 94, hb: 230, w: 86, eyeY: 142, noseY: 170, mouthY: 196, sL: [198, 170], sR: [282, 170],
-      svg: P(m, fill) + P('M212 108H268', 'none', 6, { stroke: trim }) + P('M212 220H224', 'none', 6, { stroke: trim }) + P('M256 220H268', 'none', 6, { stroke: trim }) }; }
+      svg: P(m, fill) + ELL(240, 106, 56, 11, lt) + P('M186 128 Q196 131 206 133', 'none', 3) + P('M274 133 Q284 131 294 128', 'none', 3) + P('M186 216 Q198 220 210 221', 'none', 3) + P('M270 221 Q282 220 294 216', 'none', 3) + hi('M198 140V196') }; }
+    default: { const m = wobRect(rng, 198, 94, 84, 136, 14); return { m, cx: 240, top: 94, hb: 230, w: 86, eyeY: 146, noseY: 172, mouthY: 197, sL: [198, 170], sR: [282, 170],
+      svg: P(m, fill) + P('M214 103H266', 'none', 5, { stroke: trim }) + P('M212 220H224', 'none', 6, { stroke: trim }) + P('M256 220H268', 'none', 6, { stroke: trim }) }; }
   }
 }
 
@@ -281,11 +281,18 @@ function drawEyes(kind, g, rng, live) {
   return s;
 }
 
-function drawBrows(kind, g, eyesKind) {
+function drawBrows(kind, g, eyesKind, live) {
+  const out = drawBrows0(kind, g, eyesKind);
+  if (!live || !out) return out;
+  const dur = f(1.6 + AR() * 1.6), ph = f(AR() * 3), lift = kind === 'angry' ? '0 2' : '0 -3';
+  return `<g><animateTransform attributeName="transform" type="translate" values="0 0;0 0;${lift};${lift};0 0" keyTimes="0;.55;.65;.82;1" dur="${dur}s" begin="-${ph}s" repeatCount="indefinite"/>${out}</g>`;
+}
+
+function drawBrows0(kind, g, eyesKind) {
   if (kind === 'none') return '';
   const dx = g.glass ? 22 : Math.max(20, Math.min(30, g.w * 0.25)), L = g.cx - dx, R = g.cx + dx, y = g.eyeY - (g.w < 100 ? 26 : 29);
   const B = (d) => P(d, 'none', 6);
-  if (eyesKind === 'cyclops') return kind === 'unibrow' || kind === 'raised' ? B(`M${g.cx - 22} ${y - 4} Q${g.cx} ${y - 16} ${g.cx + 22} ${y - 4}`) : B(`M${g.cx - 22} ${y - 10} L${g.cx + 22} ${kind === 'angry' ? y + 2 : y - 14}`);
+  if (eyesKind === 'cyclops') return kind === 'unibrow' || kind === 'raised' ? B(`M${g.cx - 22} ${y + 2} Q${g.cx} ${y - 10} ${g.cx + 22} ${y + 2}`) : B(`M${g.cx - 22} ${y - 7} L${g.cx + 22} ${kind === 'angry' ? y + 4 : y - 11}`);
   switch (kind) {
     case 'raised': return B(`M${L - 13} ${y + 2} Q${L} ${y - 9} ${L + 13} ${y + 2}`) + B(`M${R - 13} ${y + 2} Q${R} ${y - 9} ${R + 13} ${y + 2}`);
     case 'angry': return B(`M${L - 14} ${y - 6} L${L + 12} ${y + 5}`) + B(`M${R + 14} ${y - 6} L${R - 12} ${y + 5}`);
@@ -641,7 +648,7 @@ function renderFromTraits(picks, index, seed, opts) {
   let hd2 = (dark ? `<g filter="url(#lo${HID})">${wires}</g>` : wires) + g.svg + ears.front;
   if (p.palette.id === 'chrome') hd2 += `<path d="M${g.cx - 40} ${g.eyeY - 30} Q${g.cx - 26} ${g.eyeY - 40} ${g.cx - 8} ${g.eyeY - 38}" stroke="#fff" stroke-width="6" fill="none" stroke-linecap="round" opacity=".9"/>`;
   g.cyc = p.eyes.id === 'cyclops'; // the big single eye pushes nose and mouth lower
-  hd2 += drawEyes(p.eyes.id, g, rng, live) + drawBrows(p.brows.id, g, p.eyes.id) + drawNose(p.nose.id, g, headHex, rng) + mouthLive(drawMouth(p.mouth.id, g, rng), p.mouth.id, g, live) + drawCheeks(p.cheeks.id, g);
+  hd2 += drawEyes(p.eyes.id, g, rng, live) + drawBrows(p.brows.id, g, p.eyes.id, live) + drawNose(p.nose.id, g, headHex, rng) + mouthLive(drawMouth(p.mouth.id, g, rng), p.mouth.id, g, live) + drawCheeks(p.cheeks.id, g);
   r += `<g transform="translate(0 ${drop}) translate(${g.cx} ${g.hb - 4}) rotate(${tilt}) scale(${HS}) translate(${-g.cx} ${-(g.hb - 4)})"><g>${live ? sway(true, g.cx, g.hb - 4, f(2 + AR() * 4), f(1.6 + AR() * 2.4), f(AR() * 2)) : ''}${hd2}</g></g>`;
   r += `<g>${swL}<g>${flex(aL.h)}${aL.hand}</g></g><g>${swR}<g>${flex(aR.h)}${aR.hand}</g></g>`;
   if (o.isOneOfOne) {
