@@ -3042,7 +3042,9 @@ document.getElementById('animate-toggle').addEventListener('click', () => {
   const btn = document.getElementById('animate-toggle');
   btn.classList.toggle('active', currentAnimate);
   btn.textContent = 'animate: ' + (currentAnimate ? 'on' : 'off');
-  render();
+  // no full re-render: the gallery pictures are the same still art either way, and each piece rebuilds its
+  // moving parts on first use (lazyPiece); the live-tile layer switches the motion on. Re-rendering redrew
+  // every picture first, which is what made animate lag for seconds before it got smooth.
 });
 document.getElementById('reroll-btn').addEventListener('click', () => {
   document.getElementById('seed-input').value = formatWithCommas(Math.floor(Math.random() * 100000));
@@ -3387,7 +3389,10 @@ async function charPng(parts, px) {
   png = await new Promise((res, rej) => {
     const u = URL.createObjectURL(new Blob([parts.char], { type: 'image/svg+xml' }));
     const img = new Image();
-    img.onload = () => { const c = document.createElement('canvas'); c.width = c.height = px; URL.revokeObjectURL(u); const x = c.getContext('2d'); if (!x) { rej(new Error('canvas')); return; } x.drawImage(img, 0, 0, px, px); const d = c.toDataURL('image/png'); c.width = c.height = 0; res(d); };
+    img.onload = () => { const c = document.createElement('canvas'); c.width = c.height = px; URL.revokeObjectURL(u); const x = c.getContext('2d'); if (!x) { rej(new Error('canvas')); return; } x.drawImage(img, 0, 0, px, px);
+      // encode off the page's thread (toDataURL blocked it ~200ms per picture on phones); the blob URL lives as long as the page
+      if (c.toBlob) c.toBlob((b) => { c.width = c.height = 0; b ? res(URL.createObjectURL(b)) : rej(new Error('png')); }, 'image/png');
+      else { const d = c.toDataURL('image/png'); c.width = c.height = 0; res(d); } };
     img.onerror = (e) => { URL.revokeObjectURL(u); rej(e); };
     img.src = u;
   });
@@ -3402,11 +3407,16 @@ function liveComposite(parts, png, headPng) {
   return `<svg width="600" height="600" viewBox="0 0 600 600" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">${parts.scene}${bm.open}${img(png)}${bm.close}${bm.follow ? bm.follow.open : ''}${mv.open}${headPng ? img(headPng) : ''}${parts.eyes}${mv.close}${bm.follow ? bm.follow.close : ''}</svg>`;
 }
 const headParts = (parts) => parts.headChar ? { char: parts.headChar } : null;
+// phones draw tile characters a little smaller (still sharp at tile size): the print texture's filters make each
+// drawing the slowest step of switching animate on, and its cost grows with the area
+const TILE_CHAR_PX = window.matchMedia && matchMedia('(pointer: coarse)').matches ? 400 : 480;
 const ANIM_TILE = async p => {
   const parts = p.liveParts;
   if (!parts) return ANIM_SRC(p);
   const hp = headParts(parts);
-  return liveComposite(parts, await charPng(parts, 480), hp ? await charPng(hp, 480) : null);
+  const body = await charPng(parts, TILE_CHAR_PX);
+  if (hp) await new Promise((r) => (window.requestIdleCallback ? requestIdleCallback(r, { timeout: 80 }) : setTimeout(r, 16)));
+  return liveComposite(parts, body, hp ? await charPng(hp, TILE_CHAR_PX) : null);
 };
 // viewer with animate on: the same light composite, sharper
 const ANIM_VIEW = async p => {
