@@ -1387,8 +1387,9 @@ function backgroundOverlay(rng, pattern) {
     // Sun moved up and into the corners (was cy=90, r=40, x:90-130/470-510) —
     // that overlapped the wider monitor/vented/split head shapes. New
     // position clears every current headShape with 27px+ margin.
-    const sunX = rng() < 0.5 ? 60 + rng() * 35 : 505 + rng() * 35;
-    out += `<circle cx="${sunX.toFixed(1)}" cy="50" r="30" fill="#ffd27a"/><rect x="0" y="470" width="600" height="50" fill="#3f8fb0"/>`;
+    // the same distance from the side edge and the top, like every Gen 1 moon and sun (same two draws as before)
+    const sunLeft = rng() < 0.5, sunD = 46 + rng() * 8, sunX = sunLeft ? sunD : 600 - sunD;
+    out += `<circle cx="${sunX.toFixed(1)}" cy="${sunD.toFixed(1)}" r="30" fill="#ffd27a"/><rect x="0" y="470" width="600" height="50" fill="#3f8fb0"/>`;
     for (let i = 0; i < 3; i++) { const wy = 478 + i * 12; out += `<path d="M 0 ${wy} Q 60 ${wy - 6} 120 ${wy} T 240 ${wy} T 360 ${wy} T 480 ${wy} T 600 ${wy}" fill="none" stroke="#ffffff" stroke-width="2" opacity="0.5"/>`; }
     out += `<rect x="0" y="520" width="600" height="60" fill="#e8d3a0"/>`;
   }
@@ -1423,8 +1424,9 @@ function backgroundOverlay(rng, pattern) {
   else if (pattern === 'desert') {
     // Sun moved up and into the corners — same overlap issue beach had:
     // old position (x:90-130/470-510, r=36) clipped into monitor/vented heads.
-    const sunX = rng() < 0.5 ? 60 + rng() * 35 : 505 + rng() * 35;
-    out += `<circle cx="${sunX.toFixed(1)}" cy="50" r="30" fill="#fff2c0" opacity="0.9"/><path d="M 0 520 Q 150 480 300 510 T 600 500 L 600 600 L 0 600 Z" fill="#c98f4a"/><path d="M 0 560 Q 200 530 400 555 T 600 545 L 600 600 L 0 600 Z" fill="#b97c3a" opacity="0.85"/>`;
+    // the same distance from the side edge and the top, like every Gen 1 moon and sun (same two draws as before)
+    const sunLeft = rng() < 0.5, sunD = 46 + rng() * 8, sunX = sunLeft ? sunD : 600 - sunD;
+    out += `<circle cx="${sunX.toFixed(1)}" cy="${sunD.toFixed(1)}" r="30" fill="#fff2c0" opacity="0.9"/><path d="M 0 520 Q 150 480 300 510 T 600 500 L 600 600 L 0 600 Z" fill="#c98f4a"/><path d="M 0 560 Q 200 530 400 555 T 600 545 L 600 600 L 0 600 Z" fill="#b97c3a" opacity="0.85"/>`;
     const cx = rng() < 0.5 ? 60 + rng() * 30 : 510 + rng() * 30, h = 50 + rng() * 30;
     out += `<rect x="${(cx - 6).toFixed(1)}" y="${(560 - h).toFixed(1)}" width="12" height="${h.toFixed(1)}" rx="5" fill="#3a5a32"/><rect x="${(cx - 18).toFixed(1)}" y="${(560 - h * 0.6).toFixed(1)}" width="14" height="9" rx="4" fill="#3a5a32"/><rect x="${(cx + 6).toFixed(1)}" y="${(560 - h * 0.75).toFixed(1)}" width="14" height="9" rx="4" fill="#3a5a32"/>`;
   }
@@ -1491,8 +1493,9 @@ function backgroundOverlay(rng, pattern) {
     // that existed at the time, but overlapped the wider monitor/vented heads
     // added afterward. Re-verified against every current headShape's actual
     // bounding box; this clears all of them with 27px+ margin.
-    const sunX = 40 + rng() * 60;
-    const sunY = 38 + rng() * 14;
+    // the same distance from the left edge and the top (two draws kept so nothing else shifts)
+    const sunX = 46 + rng() * 8; rng();
+    const sunY = sunX;
     out += `<circle cx="${sunX.toFixed(1)}" cy="${sunY.toFixed(1)}" r="28" fill="none" stroke="#ffd27a" stroke-width="4" opacity="0.9"/><circle cx="${sunX.toFixed(1)}" cy="${sunY.toFixed(1)}" r="23" fill="#05050a"/>`;
     for (let i = 0; i < 25; i++) out += `<circle cx="${Math.round(rng() * 600)}" cy="${Math.round(rng() * 280)}" r="${(rng() * 1.2 + 0.4).toFixed(1)}" fill="#ffffff" opacity="${(rng() * 0.4 + 0.2).toFixed(2)}"/>`;
   }
