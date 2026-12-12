@@ -2277,7 +2277,9 @@ function generateOne(index, seed, opts) {
   // halftone, mis-registered second ink, cast shadow and paper grain
   const tearsAcc = accessory.id === 'tears';
   const wrap = (eyesPart, live) => composeFreqo({ live, bgPattern: background.pattern, oneEye: eyeShape.id === 'cyclops', wide: build.id === 'wide', bgFill: background.fill, bgOverlay, body: bodyPart, head: headPart, eyes: eyesPart,
-    mouth: mouthPart, tears: tearsAcc ? accessoryPart : '', overlay: tearsAcc ? '' : accessoryPart }, seed | 0, index);
+    // mouthId lets the live art animate the mouth (without it every mouth stayed frozen); the page draws mouths at
+    // the default height (mouthMarkup gets no head shape here), so the animation uses that same height
+    mouth: mouthPart, mouthId: mouth.id, tears: tearsAcc ? accessoryPart : '', overlay: tearsAcc ? '' : accessoryPart }, seed | 0, index);
 
   // svgStatic: ALWAYS motion-free — used for grid thumbnails. Running hundreds
   // of live SMIL animations in a scrolling grid at once is what was causing
