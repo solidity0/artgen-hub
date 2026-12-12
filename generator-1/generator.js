@@ -772,18 +772,17 @@ function eyesMarkup(shapeId, colorHex, eyeR, glowR, opts) {
   }
   else if (shapeId === 'x_dead') {
     const w = Math.round(eyeR * 0.8), sw = Math.round(eyeR * 0.32);
-    body = [cxL, cxR].map(cx => {
-      let drop = '';
-      if (animate) {
-        // dying-signal dropout: holds bright, briefly cuts out.
-        const dur = f2(rnd(2.2, 3.8));
-        const phase = f2(rnd(0, 2));
-        drop = `<animate attributeName="opacity" values="1;1;0.15;1" keyTimes="0;0.6;0.68;0.76" dur="${dur}s" begin="-${phase}s" repeatCount="indefinite"/>`;
-      }
-      return `<g opacity="1">${drop}`
-           + `<line x1="${cx - w}" y1="${cy - w}" x2="${cx + w}" y2="${cy + w}" stroke="${colorHex}" stroke-width="${sw}" stroke-linecap="round"/>`
-           + `<line x1="${cx + w}" y1="${cy - w}" x2="${cx - w}" y2="${cy + w}" stroke="${colorHex}" stroke-width="${sw}" stroke-linecap="round"/>`
-           + `</g>`;
+    // animated: both Xs blink together, squashing shut about their centre and opening again, now and then
+    // (same number of seeded draws as before, so every other animation on the piece keeps its timing)
+    let blinkDur = 0, blinkAt = 0;
+    body = [cxL, cxR].map((cx, k) => {
+      const xs = `<line x1="${cx - w}" y1="${cy - w}" x2="${cx + w}" y2="${cy + w}" stroke="${colorHex}" stroke-width="${sw}" stroke-linecap="round"/>`
+           + `<line x1="${cx + w}" y1="${cy - w}" x2="${cx - w}" y2="${cy + w}" stroke="${colorHex}" stroke-width="${sw}" stroke-linecap="round"/>`;
+      if (!animate) return `<g opacity="1">${xs}</g>`;
+      const d = f2(rnd(3.6, 6)), ph = f2(rnd(0, 3));
+      if (!k) { blinkDur = d; blinkAt = ph; }
+      return `<g transform="translate(${cx} ${cy})"><g><animateTransform attributeName="transform" type="scale" values="1 1;1 1;1 0.08;1 1;1 1" keyTimes="0;0.88;0.93;0.98;1" dur="${blinkDur}s" begin="-${blinkAt}s" repeatCount="indefinite"/>`
+           + `<g transform="translate(${-cx} ${-cy})">${xs}</g></g></g>`;
     }).join('');
   }
   else if (shapeId === 'void_stare') {
