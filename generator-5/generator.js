@@ -747,8 +747,9 @@ function ambientBg(x, y, w, h, uid, seed, index) {
       svg += animate ? sceneWrap(liveBg(bgm, piece.seed, piece.index), ({ static: 'jitter', void: 'breathe drift', blood: 'drift', fog: 'drift', smoke: 'drift rise', hatch: 'drift', paper: 'drift' })[t.background] || 'drift', piece.seed, piece.index, WIDTH, HEIGHT) + ambientBg(0, 0, WIDTH, HEIGHT, uid + '_' + piece.index, piece.seed, piece.index) : bgm; }
 
     const headStart = svg.length;
-    const hmv = animate ? liveHeadMove(mulberry32(hashSeed(piece.seed, 'headmove') ^ (piece.index * 131)), HX, 420, 1, 0.55) : null;
-    if (hmv) svg += hmv.open;
+    // live: only the head moves (ears, head, face), pivoting where it meets the neck; the neck and chest stay put.
+    // Inside the head group's scale, so distances are divided by HEAD_SCALE.
+    const hmv = animate ? liveHeadMove(mulberry32(hashSeed(piece.seed, 'headmove') ^ (piece.index * 131)), HX, HY + P.ry * 0.75, 1 / HEAD_SCALE, 0.8) : null;
     svg += `<g transform="translate(${HX},${HY}) scale(${HEAD_SCALE}) rotate(${f(tilt)}) translate(${-HX},${-HY})">`;
 
     /* neck and chest: the head sits on a furry neck that widens into the chest and runs off the bottom of the frame.
@@ -786,6 +787,7 @@ function ambientBg(x, y, w, h, uid, seed, index) {
       if (t.collar && t.collar !== 'none') svg += collarMarkup(mulberry32(hashSeed(piece.seed, 'dog-collar')), t.collar, P, w0, w1, y0, bot, ink);
     }
 
+    if (hmv) svg += hmv.open;
     /* ears */
     const earL = earPts(rng, t.ears, P, -1), earR = earPts(rng, t.ears, P, 1);
     const earFill = t.earTone === 'solid' ? (classic ? ink : mixHex(coatHex, '#000000', 0.5)) : coatHex;
@@ -917,8 +919,8 @@ function ambientBg(x, y, w, h, uid, seed, index) {
       svg += `<path d="${d}" fill="none" stroke="${ink}" stroke-width="${f(LW * 0.85)}" stroke-linecap="round"/>`;
     }
     svg += featureMarkup(rng, t, P, ink, featInk, faceFill, eyeHex, uid, animate);
-    svg += `</g>`;
     if (hmv) svg += hmv.close;
+    svg += `</g>`;
     // compensate the head scale, then boost weights so lines read bold; a small seeded per-stroke
     // variation mimics uneven pen pressure
     const prng = mulberry32(hashSeed(piece.seed, 'pressure'));
