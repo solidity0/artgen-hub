@@ -365,9 +365,12 @@ main { padding:24px; max-width:1280px; margin:0 auto; }
 // k scales distances, s scales angles (head-only compositions swing less). Returns { open, close };
 // the same pair can wrap several layers (e.g. hair behind the body) and they move in step.
 var LIVE_HEAD_MOVES = ['sway', 'nod', 'bobble', 'look_around', 'double_take', 'hop', 'tick_tock', 'shake'];
-function liveHeadMove(r, px, py, k, s) {
+// avoid (optional): moves to skip; the next move in the list is used instead (no extra random draws)
+function liveHeadMove(r, px, py, k, s, avoid) {
   k = k || 1; s = s || 1;
-  var kind = LIVE_HEAD_MOVES[Math.floor(r() * LIVE_HEAD_MOVES.length)], a = (2.5 + r() * 3.5) * s, ph = (r() * 3).toFixed(2);
+  var ki = Math.floor(r() * LIVE_HEAD_MOVES.length);
+  for (var t = 0; avoid && t < LIVE_HEAD_MOVES.length && avoid.indexOf(LIVE_HEAD_MOVES[ki]) >= 0; t++) ki = (ki + 1) % LIVE_HEAD_MOVES.length;
+  var kind = LIVE_HEAD_MOVES[ki], a = (2.5 + r() * 3.5) * s, ph = (r() * 3).toFixed(2);
   var fx = function (v) { return (+v).toFixed(2); };
   var sp = function (lo, hi) { return fx(lo + r() * (hi - lo)); };
   var even = function (n) { var t = []; for (var i = 0; i < n; i++) t.push(fx(i / (n - 1))); return t.join(';'); };
@@ -1851,12 +1854,15 @@ function composeFreqo(p, seed, index) {
   // live: the head gets one of the shared head movements (own seeded stream: the still art never changes).
   // hmIn moves the head inside the slouched figure; hmAbs is the same move for layers drawn in page coordinates.
   const hmSeed = ((seed ?? 0) * 7717 + (index | 0) * 131 + 1019) >>> 0;
-  const hmIn = p.live ? liveHeadMove(mulberry32(hmSeed), 300, 346, 1.25, 0.8) : null;
-  const hmAbs = p.live ? liveHeadMove(mulberry32(hmSeed), 300 + (+slouch), 346, 1.25, 0.8) : null;
   // body movement from the feet (the bottom of the canvas); in-figure and page-coordinate copies, same timing
   const bmSeed = ((seed ?? 0) * 4111 + (index | 0) * 173 + 2029) >>> 0;
   const bmIn = p.live ? liveBodyMove(mulberry32(bmSeed), 300, 600) : null;
   const bmAbs = p.live ? liveBodyMove(mulberry32(bmSeed), 300 + (+slouch), 600) : null;
+  // the head never repeats the body's kind of motion (a swaying body gets a nodding head, not a swaying one)
+  const LIKE_BODY = { breathe: ['nod'], sway: ['sway', 'tick_tock'], stretch: ['hop', 'nod'], lean: ['sway', 'tick_tock', 'look_around'], shuffle: ['look_around', 'shake'] };
+  const avoid = bmIn ? LIKE_BODY[bmIn.kind] : null;
+  const hmIn = p.live ? liveHeadMove(mulberry32(hmSeed), 300, 346, 1.25, 0.8, avoid) : null;
+  const hmAbs = p.live ? liveHeadMove(mulberry32(hmSeed), 300 + (+slouch), 346, 1.25, 0.8, avoid) : null;
   const headGrp0 = `<g transform="${headT}">${head}${face}</g>`;
   const headGrp = hmIn ? hmIn.open + headGrp0 + hmIn.close : headGrp0;
   const bodyGrp = `<g transform="translate(300 0) scale(${bodyScaleX} 1) translate(-300 0)">${p.body}</g>`;
