@@ -2385,7 +2385,7 @@ let _thumbGen = 0, _rasterInFlight = 0;
 function thumbPx(el) {
   const box = el.firstChild && el.firstChild.getBoundingClientRect ? el.firstChild.getBoundingClientRect().width : 0;
   // 2x oversampled (capped) so tiles stay sharp when pinch-zoomed on a phone
-  return Math.min(1024, Math.round((box || parseFloat(el.style.width) || 200) * Math.min(3, window.devicePixelRatio || 1) * 2));
+  return Math.min(window.matchMedia('(pointer:coarse)').matches ? 640 : 1024, Math.round((box || parseFloat(el.style.width) || 200) * Math.min(3, window.devicePixelRatio || 1) * 2));
 }
 function showThumb(el, url) {
   el.firstChild.innerHTML = '<img src="' + url + '" alt="" decoding="async" draggable="false">';
@@ -2408,12 +2408,19 @@ function setThumb(el, i) {
   svg = svg.replace(/^(<svg\b[^>]*?)\swidth="[\d.]+"\s+height="[\d.]+"/, '$1').replace(/^<svg\b/, '<svg width="' + px + '" height="' + px + '" preserveAspectRatio="xMidYMid meet"');
   const svgUrl = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
   const img = new Image();
-  const done = () => { URL.revokeObjectURL(svgUrl); _rasterInFlight--; VG.kick(); };
+  // iPhone Safari caps total canvas memory: once it is hit, drawing fails silently. So the slot is always released
+  // (even on failure or a stalled load), each canvas is freed as soon as its PNG exists, and a failed tile retries later
+  let finished = false;
+  const done = () => { if (finished) return; finished = true; clearTimeout(watchdog); URL.revokeObjectURL(svgUrl); _rasterInFlight--; VG.kick(); };
+  const watchdog = setTimeout(() => { if (el.dataset.ready === 'pending') delete el.dataset.ready; done(); }, 8000);
   img.onload = () => {
     if (gen !== _thumbGen) { done(); return; }
     const c = document.createElement('canvas'); c.width = px; c.height = px;
-    c.getContext('2d').drawImage(img, 0, 0, px, px);
+    const ctx = c.getContext('2d');
+    if (!ctx) { delete el.dataset.ready; done(); return; }
+    try { ctx.drawImage(img, 0, 0, px, px); } catch (e) { c.width = c.height = 0; delete el.dataset.ready; done(); return; }
     c.toBlob((blob) => {
+      c.width = c.height = 0;
       if (blob && gen === _thumbGen) {
         const url = URL.createObjectURL(blob);
         cachePut(i, { url, px });
@@ -2859,7 +2866,7 @@ function stillRaster(svg, w, h) {
   return new Promise((res, rej) => {
     const u = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
     const img = new Image();
-    img.onload = () => { const c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d').drawImage(img, 0, 0, w, h); URL.revokeObjectURL(u); res(c.toDataURL('image/png')); };
+    img.onload = () => { const c = document.createElement('canvas'); c.width = w; c.height = h; URL.revokeObjectURL(u); const x = c.getContext('2d'); if (!x) { rej(new Error('canvas')); return; } x.drawImage(img, 0, 0, w, h); const d = c.toDataURL('image/png'); c.width = c.height = 0; res(d); };
     img.onerror = (e) => { URL.revokeObjectURL(u); rej(e); };
     img.src = u;
   });
