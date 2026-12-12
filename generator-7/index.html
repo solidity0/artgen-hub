@@ -309,7 +309,8 @@ const TRAITS = {
   background: [
     C('cream', '#f7ead3', 34, 'common'), C('paper', '#f1e6d0', 22, 'common'), C('peach', '#f9dcc8', 12, 'uncommon'),
     C('mint', '#dcefe2', 10, 'uncommon'), C('sky', '#dbe8f4', 10, 'uncommon'), C('butter', '#f8eeb8', 7, 'rare'), C('lilac', '#e6ddf3', 5, 'rare'),
-    C('white', '#ffffff', 26, 'common'), C('black', '#141414', 16, 'uncommon')
+    C('white', '#ffffff', 26, 'common'), C('black', '#141414', 16, 'uncommon'),
+    C('bubblegum', '#ff9fd0', 9, 'uncommon'), C('blueprint', '#24508f', 8, 'uncommon'), C('gold_leaf', '#e9c46a', 7, 'rare'), C('midnight', '#1d2338', 6, 'rare')
   ],
   paper: [T('plain', 74, 'common'), T('speckled', 14, 'uncommon'), T('grid', 5, 'rare'), T('dots', 5, 'rare'), T('stripes', 2, 'rare')],
   headShape: [
@@ -369,7 +370,8 @@ const OO_PAL = [ // 1/1-only palettes: always used for one-of-ones
   PAL('neon', ['#2bff88', '#ff2bd6', '#22e5ff', '#fff200'], 2, 'oneOfOne'), PAL('prism', ['#ff4784', '#3ea7a2', '#ffc116', '#8c6bc8'], 2, 'oneOfOne')
 ];
 const ONE_OF_ONE = {
-  palette: (rng) => weightedPick(rng, OO_PAL)
+  palette: (rng) => weightedPick(rng, OO_PAL),
+  background: (rng) => weightedPick(rng, OO_BG)
 };
 
 const CATEGORY_META = [
@@ -389,6 +391,7 @@ const ORDER = ['background', 'paper', 'headShape', 'palette', 'bodyShape', 'limb
 // ---------- drawing helpers ----------
 const INK = '#1c1512';
 const DARK_BG = ['midnight', 'blueprint', 'black'];
+const RAINBOW = ['#ff901c', '#ff3589', '#2ca8b2', '#ffc318', '#31a2f9', '#96e127', '#8c4fda', '#ff2b12'];
 let BRIGHT = ['#ff901c', '#ff3589', '#2ca8b2', '#ffc318', '#31a2f9', '#96e127', '#8c4fda', '#ff2b12'];
 let HID = 0, AR = Math.random; // AR: motion-only random stream, reseeded per render // per-render id suffix so clip paths / gradients never collide when many SVGs share a page
 const f = (n) => Math.round(n * 10) / 10;
@@ -434,7 +437,7 @@ function drawPaper(bg, paper, rng) {
 // doodles sit in a band hugging the figure (denser above the head), never off in the corners
 function drawDoodles(kind, rng, live, inkCol) {
   if (kind.id === 'none') return '';
-  const n = { busy: 10, some: 7, lots: 13, stars_only: 8 }[kind.id] || 9;
+  const n = { busy: 13, some: 10, lots: 17, stars_only: 10 }[kind.id] || 12;
   const placed = []; let s = '';
   for (let tries = 0; placed.length < n && tries < 900; tries++) {
     const a = Math.PI * (0.9 + rng() * 1.2), d = rng();
@@ -442,7 +445,7 @@ function drawDoodles(kind, rng, live, inkCol) {
     if (x < 26 || x > 454 || y < 22 || y > 300) continue;
     if (placed.some(([px, py]) => (px - x) ** 2 + (py - y) ** 2 < 50 * 50)) continue;
     placed.push([x, y]);
-    const c1 = pick(rng, BRIGHT), c2 = pick(rng, BRIGHT);
+    const c1 = pick(rng, RAINBOW), c2 = pick(rng, RAINBOW);
     const k = kind.id === 'stars_only' ? (rng() < 0.55 ? 0 : 1) : Math.floor(rng() * 10);
     const rot = Math.floor(rng() * 360), sz = 0.8 + rng() * 0.45;
     let g = '';
@@ -812,7 +815,7 @@ function renderFromTraits(picks, index, seed, opts) {
   AR = mulberry32(((seed ?? 0) * 5099 + index * 104723 + 11) >>> 0);
   const p = picks, dark = DARK_BG.includes(p.background.id);
   const pal = p.palette.cols.slice(); if (rng() < 0.5) [pal[0], pal[1]] = [pal[1], pal[0]];
-  BRIGHT = pal; // doodles, toppers and side parts all draw from this piece's palette
+  BRIGHT = pal; // toppers and side parts draw from this piece's palette; doodles use the full rainbow
   let headHex = pal[0], bodyHex = pal[1], trimHex = pal[2];
   const metal = p.palette.id === 'chrome' || p.palette.id === 'gold';
   if (metal) { const ch = p.palette.id === 'chrome'; pal[0] = p.palette.cols[0]; pal[1] = p.palette.cols[1]; }
