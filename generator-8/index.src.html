@@ -1131,12 +1131,25 @@ const ANIM_SRC = p => getDisplaySVG(p);
       if (!svg && on) { currentAnimate = true; try { svg = typeof getDisplaySVG === 'function' ? getDisplaySVG(p) : p.svg; } finally { currentAnimate = was; } }
       return svg;
     }
+    // the live art is built off screen and swapped in only once its images have decoded, and it starts from the
+    // still pose, so opening a piece (or switching animate on) never blinks
     async function showLb(idx) {
       label();
       const svg = await lbSvg(currentPieces[idx], lbOn);
-      if (svg && lbIdx === idx) document.getElementById('lb-preview').innerHTML = lbOn ? smoothStart(svg, idx) : svg;
+      if (!svg || lbIdx !== idx) return;
+      const holder = document.createElement('div');
+      holder.innerHTML = lbOn ? smoothStart(svg, idx) : svg;
+      await Promise.all([...holder.querySelectorAll('image')].map((im) => { const i = new Image(); i.src = im.getAttribute('href') || ''; return i.decode().catch(() => {}); }));
+      if (lbIdx === idx) document.getElementById('lb-preview').replaceChildren(...holder.childNodes);
     }
-    openLightbox = function (idx) { baseOpen(idx); lbOn = !!currentAnimate; showLb(idx).catch(() => {}); };
+    openLightbox = function (idx) {
+      baseOpen(idx);
+      lbOn = !!currentAnimate;
+      // open on the still art; the live version replaces it when ready
+      if (lbOn) { const p = currentPieces[idx], was = currentAnimate; currentAnimate = false;
+        try { const st = typeof getDisplaySVG === 'function' ? getDisplaySVG(p) : (p.svgStatic || p.svg); if (st) document.getElementById('lb-preview').innerHTML = st; } finally { currentAnimate = was; } }
+      showLb(idx).catch(() => {});
+    };
     ab.addEventListener('click', () => { if (lbIdx < 0 || lbIdx == null) return; lbOn = !lbOn; showLb(lbIdx).catch(() => {}); });
   }
 })();
