@@ -440,7 +440,16 @@ function drawChest(kind, cx, cy, rng, live, small) {
     case 'buttons': return ball(cx - R(14), cy, R(6), '#ff3589') + ball(cx, cy, R(6), '#ffc318') + ball(cx + R(14), cy, R(6), '#2ca8b2');
     case 'shapes': return P(`M${cx - R(22)} ${cy + R(7)}L${cx - R(14)} ${cy - R(7)}L${cx - R(6)} ${cy + R(7)}Z`, '#ffc318', 2.5) + CIR(cx + R(4), cy, R(6), '#fff', 2.5) + P(`M${cx + R(13)} ${cy - R(6)}h${R(11)}v${R(12)}h-${R(11)}z`, '#31a2f9', 2.5);
     case 'star': return P(star(cx, cy, R(15)), '#ffc318', 3);
-    case 'screen': return P(wobRect(rng, cx - R(20), cy - R(12), R(40), R(24), 4), '#2f3b37', 3) + P(`M${cx - R(14)} ${cy}L${cx - R(6)} ${cy}L${cx - R(2)} ${cy - R(7)}L${cx + R(4)} ${cy + R(6)}L${cx + R(8)} ${cy}L${cx + R(14)} ${cy}`, 'none', 2, { stroke: '#62ff96' });
+    case 'screen': {
+      const d = `M${cx - R(14)} ${cy}L${cx - R(6)} ${cy}L${cx - R(2)} ${cy - R(7)}L${cx + R(4)} ${cy + R(6)}L${cx + R(8)} ${cy}L${cx + R(14)} ${cy}`;
+      const scr = P(wobRect(rng, cx - R(20), cy - R(12), R(40), R(24), 4), '#2f3b37', 3);
+      if (!live) return scr + P(d, 'none', 2, { stroke: '#62ff96' });
+      // live: a heartbeat trace sweeps across the screen, with a faint afterglow, each at its own pulse rate
+      const dur = f(1 + AR() * 0.9);
+      const sweep = `<animate attributeName="stroke-dashoffset" values="100;-100" dur="${dur}s" repeatCount="indefinite"/>`;
+      return scr + P(d, 'none', 2, { stroke: '#62ff96', opacity: '.25' })
+        + `<path d="${d}" fill="none" stroke="#62ff96" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round" pathLength="100" stroke-dasharray="100 100">${sweep}</path>`;
+    }
     case 'clock': return CIR(cx, cy, R(14), '#fffbe8', 3) + `<g>${live ? `<animateTransform attributeName="transform" type="rotate" values="0 ${cx} ${cy};360 ${cx} ${cy}" dur="6s" repeatCount="indefinite"/>` : ''}${P(`M${cx} ${cy}V${cy - R(9)}`, 'none', 2.5)}</g>${P(`M${cx} ${cy}H${cx + R(7)}`, 'none', 2.5)}`;
     case 'heart': return `<g>${live ? `<animate attributeName="opacity" values="1;.6;1" dur=".9s" repeatCount="indefinite"/>` : ''}${P(heart(cx, cy, R(12)), '#ff1642', 3)}</g>`;
   }
