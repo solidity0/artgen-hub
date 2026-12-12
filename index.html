@@ -105,14 +105,16 @@ main { padding:32px 24px 60px; max-width:1120px; margin:0 auto; }
 
 <script>
 const GENERATORS = [
-  { num: 1, active: true, name: 'Generator 1', desc: 'Characters, drifters, resisters — the working collection.' },
+  { num: 1, active: true, name: 'Generator 1', desc: 'Peculiar beings with unusual faces — the original collection.' },
   { num: 2, active: true, name: 'Generator 2', desc: 'Abstract interface Glyphs — fragmented, glitched, cold.' },
   { num: 3, active: true, name: 'Generator 3', desc: 'Oddlings — procedural ink characters with starburst eyes.' },
   { num: 4, active: true, name: 'Generator 4', desc: 'AfterBots — hand-inked industrial robots & companions.' },
   { num: 5, active: true, name: 'Generator 5', desc: 'Ink Pups — scrawled ink hellhounds with burning eyes.' },
   { num: 6, active: true, name: 'Generator 6', desc: 'GRIMKIN — undead chibi guys haunting the block after dark.' },
-  { num: 7, active: false, name: 'Generator 7', desc: 'Reserved for the next collection.' },
-  { num: 8, active: false, name: 'Generator 8', desc: 'Reserved for the next collection.' }
+  { num: 7, active: true, name: 'Generator 7', desc: 'MISFITS — quirky hand-drawn robots that fit no ordinary category.' },
+  { num: 8, active: true, name: 'Generator 8', desc: 'WYRDS — flat retro blob monsters with mismatched eyes.' },
+  { num: 9, active: false, name: 'Generator 9', desc: 'Coming soon.' },
+  { num: 10, active: false, name: 'Generator 10', desc: 'Coming soon.' }
 ];
 
 document.getElementById("hub-grid").innerHTML = GENERATORS.map(g => {

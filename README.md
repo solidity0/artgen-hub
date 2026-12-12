@@ -9,13 +9,16 @@ works on GitHub Pages and can be inscribed on-chain as-is.
 
 | # | Collection | Style | Tab icon | Open |
 |---|------------|-------|----------|------|
-| 1 | **Drifters** | Characters, drifters, resisters — the working collection | 👤 | [generator-1](https://solidity0.github.io/artgen-hub/generator-1/index.html) |
+| 1 | **MORFITS** | Peculiar beings with unusual faces — the original collection | 👤 | [generator-1](https://solidity0.github.io/artgen-hub/generator-1/index.html) |
 | 2 | **Glyphs** | Abstract machine-interface glyphs — fragmented, glitched, cold | 🌀 | [generator-2](https://solidity0.github.io/artgen-hub/generator-2/index.html) |
 | 3 | **Oddlings** | Hand-inked PFP characters with starburst eyes | 👽 | [generator-3](https://solidity0.github.io/artgen-hub/generator-3/index.html) |
 | 4 | **AfterBots** | Hand-inked industrial robots, often with a companion | 🤖 | [generator-4](https://solidity0.github.io/artgen-hub/generator-4/index.html) |
 | 5 | **Ink Pups** | Scrawled ink hellhounds with burning eyes | 🐶 | [generator-5](https://solidity0.github.io/artgen-hub/generator-5/index.html) |
 | 6 | **GRIMKIN** | Undead chibi guys haunting the block after dark | character PNG | [generator-6](https://solidity0.github.io/artgen-hub/generator-6/index.html) |
-Slots 7 and 8 are reserved on the hub for future collections.
+| 7 | **MISFITS** | Quirky hand-drawn robots: odd heads, googly eyes, confetti | 🤖 | [generator-7](https://solidity0.github.io/artgen-hub/generator-7/index.html) |
+| 8 | **WYRDS** | Flat retro blob monsters with mismatched eyes and riso grain | 👀 | [generator-8](https://solidity0.github.io/artgen-hub/generator-8/index.html) |
+
+Slots 9 and 10 are on the hub as blank "coming soon" cards until their art is ready.
 
 ---
 
@@ -25,12 +28,14 @@ Slots 7 and 8 are reserved on the hub for future collections.
 /
 ├── index.html            ← hub landing page (site root) — GENERATORS list lives here
 ├── README.md
-├── generator-1/  Drifters
+├── generator-1/  MORFITS
 ├── generator-2/  Glyphs
 ├── generator-3/  Oddlings
 ├── generator-4/  AfterBots
 ├── generator-5/  Ink Pups
-└── generator-6/  GRIMKIN
+├── generator-6/  GRIMKIN
+├── generator-7/  MISFITS
+└── generator-8/  WYRDS
 ```
 
 Every generator folder holds the same four files:
@@ -46,10 +51,10 @@ Every generator folder holds the same four files:
 
 ## The generators
 
-### 1 — Drifters
+### 1 — MORFITS
 `generator-1/` · engine **v7** · browser global `window.ArtGen` · page ≈ 140 KB
 
-The original, brand-agnostic character engine: robot-headed drifters in
+The original, brand-agnostic character engine: robot-headed morfits in
 bodies from suits to exosuits, set against 25 scene backgrounds.
 
 | Trait | Values |
@@ -173,11 +178,48 @@ this folder is a synced copy — change it there and copy the four files here.
 
 ---
 
+
+### 7 — MISFITS
+`generator-7/` · `window.MisfitGen`
+
+Quirky hand-drawn cartoon robots on cream paper: thick ink outlines, slightly
+wobbly shapes, big googly eyes and toothy grins, stick limbs with round hands
+and boots, floating confetti doodles and a soft coloured floor shadow.
+
+| Trait | Values |
+|-------|--------|
+| headShape | 7 — box, capsule, bucket, tall box, mask, tv, lightbulb |
+| headColor · bodyColor · limbColor | 8 · 8 · 5 (1/1-only heads: chrome, gold, rainbow) |
+| eyes | 8 — googly, mismatched, goggles, sleepy, spiral, cyclops, hearts, stars |
+| mouth | 8 — toothy grin, big grin, zigzag, grille, ooh, smirk, fangs, tongue |
+| topper | 9 — antenna, twin antennae, none, propeller, spring, bulb, halo, satellite, crown |
+| bodyShape · chest | 5 (box, barrel, tall, round, bell) · 8 (dial, buttons, shapes, star, screen, clock, heart, none) |
+| pose | 5 — standing, waving, cheering, arms out, jumping |
+| confetti · shadow · paper · background | 5 · 5 · 5 (plain, speckled, grid, dots, stripes) · 7 (1/1-only: midnight, blueprint, gold leaf, bubblegum) |
+
+### 8 — WYRDS
+`generator-8/` · `window.WyrdGen`
+
+Flat retro blob monsters (a stylized spelling of "weird"): a one-colour blob
+body with a risograph-style grain and paint flecks, two oversized mismatched
+eyes with tiny pupils, thin stick arms and legs, a scrubby ground patch and a
+few stars. Animate on: blinking, waving, twinkling stars, a gentle squash.
+
+| Trait | Values |
+|-------|--------|
+| body | 7 — pointy, dome, bean, lumpy, wide, horns, droop |
+| bodyColor | 8 — charcoal, ink blue, plum, moss, rust, teal, tomato, mustard (1/1-only: paper white, gold, hot pink) |
+| eyes · eyeColors · pupils | 7 (mismatched, twins, lopsided, stacked, cyclops, triple, lots) · 7 pairs · 6 |
+| mouth | 6 — none, tiny smile, wobble, ooh, fang, toothy |
+| arms · legs | 6 (wave, down, shrug, both up, reach, none) · 6 (stick, long, bowed, hop, tiny, three) |
+| flecks · ground · sky | 6 · 7 · 6 (few stars, stars, sparkles, none, moon, planets) |
+| background | 7 (1/1-only: night, riso red, riso blue) |
+
 ## Shared features (every generator page)
 
 - **Collection settings** — name, symbol, description, and chain
   (Bitcoin / Ethereum / Robinhood), which also re-themes the page.
-- **Piece names** — pieces are artworks, so each is simply numbered: the collection name from the Name box plus its number (e.g. `GRIMKIN #17`), falling back to Drifter / Glyph / Oddling / AfterBot / Ink Pup / GRIMKIN #N. The number matches the image and metadata file numbers. Shown in the gallery, lightbox and every download format.
+- **Piece names** — pieces are artworks, so each is simply numbered: the collection name from the Name box plus its number (e.g. `GRIMKIN #17`), falling back to Morfit / Glyph / Oddling / AfterBot / Ink Pup / GRIMKIN #N. The number matches the image and metadata file numbers. Shown in the gallery, lightbox and every download format.
 - **Rarity tier** — any / common / uncommon / rare biases every unlocked trait. Like any real collection, no two pieces in a batch share an exact trait combo. A tier is strict: a rare batch never borrows traits from other tiers. If a tier runs out of new combos, the extra pieces repeat a combo inside the tier and a toast says how many.
 - **Trait locks** — pick one or more values per category, or leave on random.
 - **Seed, supply and 1/1 count** — supply is uncapped. Same seed + settings =
