@@ -14,7 +14,7 @@ works on GitHub Pages and can be inscribed on-chain as-is.
 | 3 | **Oddlings** | Hand-inked PFP characters with starburst eyes | 👽 | [generator-3](https://solidity0.github.io/artgen-hub/generator-3/index.html) |
 | 4 | **AfterBots** | Hand-inked industrial robots, often with a companion | 🤖 | [generator-4](https://solidity0.github.io/artgen-hub/generator-4/index.html) |
 | 5 | **Ink Hounds** | Scrawled ink hellhounds with burning eyes | 🐶 | [generator-5](https://solidity0.github.io/artgen-hub/generator-5/index.html) |
-| 6 | **GRIMKIN** | Undead chibi guys haunting the block after dark | character PNG | [generator-6](https://solidity0.github.io/artgen-hub/generator-6/index.html) |
+| 6 | **Grimkins** | Undead chibi guys haunting the block after dark | character PNG | [generator-6](https://solidity0.github.io/artgen-hub/generator-6/index.html) |
 | 7 | **MYSFITS** | Quirky hand-drawn robots built from odd parts; one of them is a Mysfit | 🤖 | [generator-7](https://solidity0.github.io/artgen-hub/generator-7/index.html) |
 | 8 | **WYRDS** | Flat retro blob monsters with mismatched eyes and riso grain | 👀 | [generator-8](https://solidity0.github.io/artgen-hub/generator-8/index.html) |
 
@@ -33,7 +33,7 @@ Slots 9 and 10 are on the hub as blank "coming soon" cards until their art is re
 ├── generator-3/  Oddlings
 ├── generator-4/  AfterBots
 ├── generator-5/  Ink Hounds
-├── generator-6/  GRIMKIN
+├── generator-6/  Grimkins
 ├── generator-7/  MYSFITS
 └── generator-8/  WYRDS
 ```
@@ -147,7 +147,7 @@ burning eyes, fangs, scars and blood on dark textured backgrounds.
 
 Curated 1/1 pickers, 1/1-exclusive values and batch-wide dedup.
 
-### 6 — GRIMKIN
+### 6 — Grimkins
 `generator-6/` · engine **v2** · `window.ChibiGen` · page ≈ 108 KB
 
 Full-body undead chibi guys in shaded flat vector, set at night: a soft ink
@@ -225,7 +225,7 @@ few stars. Animate on: blinking, waving, twinkling stars, a gentle squash.
 
 - **Collection settings** — name, symbol, description, and chain
   (Bitcoin / Ethereum / Robinhood), which also re-themes the page.
-- **Piece names** — pieces are artworks, so each is simply numbered: the collection name from the Name box plus its number (e.g. `GRIMKIN #17`), falling back to Freqo / Glyph / Oddling / AfterBot / Ink Hound / GRIMKIN #N. The number matches the image and metadata file numbers. Shown in the gallery, lightbox and every download format.
+- **Piece names** — pieces are artworks, so each is simply numbered: the collection name from the Name box plus its number (e.g. `Grimkin #17`), falling back to Freqo / Glyph / Oddling / AfterBot / Ink Hound / GRIMKIN #N. The number matches the image and metadata file numbers. Shown in the gallery, lightbox and every download format.
 - **Rarity tier** — any / common / uncommon / rare biases every unlocked trait. Like any real collection, no two pieces in a batch share an exact trait combo. A tier is strict: a rare batch never borrows traits from other tiers. If a tier runs out of new combos, the extra pieces repeat a combo inside the tier and a toast says how many.
 - **Trait locks** — pick one or more values per category, or leave on random.
 - **Seed, supply and 1/1 count** — supply is uncapped. Same seed + settings =
