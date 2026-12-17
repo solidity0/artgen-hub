@@ -20,6 +20,8 @@ works on GitHub Pages and can be inscribed on-chain as-is.
 
 Slots 9 and 10 are on the hub as blank "coming soon" cards until their art is ready.
 
+**Raffix** — the community raffle tool (Discord-gated, X link without the X API, ETH/BTC wallets, provably-fair draws) lives in [`raffle/`](raffle/README.md). Unlike the generators it needs a small Node server, so it is deployed separately (not on GitHub Pages).
+
 ---
 
 ## Repository layout
