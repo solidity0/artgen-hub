@@ -1620,11 +1620,16 @@ function renderFromTraits(picks, index, seed, opts) {
     tr(); const apart = false, marks = [word], n = 1, placed = [];
     const bgL = hexLuma(background.bg), far = (c) => Math.abs(hexLuma(c) - bgL);
     const tagCol = far(accent) >= 95 && far(accent) >= far(ink) * 0.6 ? accent : ink;
-    const hx = headRx + 34, hy = headRy + 48;
-    for (let t = 0; t < 80 && placed.length < n; t++) {
-      const x = VB_X + 26 + tr() * (VB - 52), y = VB_Y + 24 + tr() * (cy + headRy * 0.55 - VB_Y - 24);
-      if (((x-cx)/hx)**2 + ((y-(cy-12))/hy)**2 < 1) continue;           // keep clear of head + hair
-      if (placed.some(([px,py]) => Math.hypot(px-x, py-y) < (apart ? 48 : 62))) continue; // spread them out
+    // the whole word (not just its centre) keeps a clear gap from the head, hair, ears and horns: every corner of
+    // the word's box must sit outside a wide ellipse round the head. If no spot clears it, the roomiest spot is used.
+    const hx = headRx + 56, hy = headRy + 62, wHalf = 27, wTop = 24;
+    const room = (x, y) => Math.min(...[[x - wHalf, y], [x + wHalf, y], [x - wHalf, y - wTop], [x + wHalf, y - wTop], [x, y - wTop / 2]].map(([px, py]) => ((px-cx)/hx)**2 + ((py-(cy-12))/hy)**2));
+    let best = null;
+    for (let t = 0; t < 160 && placed.length < n; t++) {
+      let x = VB_X + 26 + tr() * (VB - 52), y = VB_Y + 24 + tr() * (cy + headRy * 0.55 - VB_Y - 24);
+      x = Math.max(VB_X + wHalf + 6, Math.min(VB_X + VB - wHalf - 6, x)); y = Math.max(VB_Y + wTop + 6, y);
+      const rm = room(x, y);
+      if (rm < 1) { if (!best || rm > best[2]) best = [x, y, rm]; if (t < 159) continue; [x, y] = best; }
       placed.push([x, y]);
       tr(); tr();
       svg += `<g data-tag="odd">` + handLettering(marks[placed.length-1], x, y, tagCol, tr, (tr()-0.5)*24, 1.15 + tr()*0.2, true) + `</g>`;
