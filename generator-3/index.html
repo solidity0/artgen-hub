@@ -421,19 +421,23 @@ const TRAITS = {
   background: [
     // v3 polish: two new textures in the same ink language. Each takes part of an existing slot's weight and
     // sits right after it (like the earring styles), so every piece outside those slots keeps its background.
-    { id: 'white_dots',    weight: 18, bg: '#f5f5f5', pattern: 'dots',       rarity: 'common' },
+    { id: 'white_dots',    weight: 12, bg: '#f5f5f5', pattern: 'dots',       rarity: 'common' },
+    { id: 'mustard',       weight: 6,  bg: '#d6b04c', pattern: 'crosshatch', rarity: 'uncommon', tone: true },
     { id: 'stipple',       weight: 10, bg: '#f1f1f1', pattern: 'stipple',    rarity: 'uncommon' },
     { id: 'white_clean',   weight: 16, bg: '#f8f8f8', pattern: 'none',       rarity: 'common' },
-    // v3 polish: four flat colours (tone: kept as-is instead of being warmed to paper). Each takes part of
+    // v3 polish: eight flat colours in all (tone: kept as-is instead of being warmed to paper). Each takes part of
     // a neighbour's weight and sits right after it, so pieces outside those slots keep their background.
     { id: 'sage',          weight: 8,  bg: '#a9b8a0', pattern: 'dots',       rarity: 'uncommon', tone: true },
     { id: 'light_hatch',   weight: 12, bg: '#efefef', pattern: 'hatch',      rarity: 'common' },
     { id: 'newsprint',     weight: 8,  bg: '#eeeeee', pattern: 'halftone',   rarity: 'uncommon' },
     { id: 'cross_hatch',   weight: 10, bg: '#f0f0f0', pattern: 'crosshatch', rarity: 'uncommon' },
     { id: 'dusty_blue',    weight: 6,  bg: '#93a8c0', pattern: 'hatch',      rarity: 'uncommon', tone: true },
-    { id: 'ink_wash',      weight: 12, bg: '#1a1a1a', pattern: 'wash',       rarity: 'uncommon' },
-    { id: 'scribble',      weight: 10, bg: '#f2f2f2', pattern: 'scribble',   rarity: 'uncommon' },
-    { id: 'black_splat',   weight: 8,  bg: '#0a0a0a', pattern: 'splatter',   rarity: 'rare' },
+    { id: 'ink_wash',      weight: 8,  bg: '#1a1a1a', pattern: 'wash',       rarity: 'uncommon' },
+    { id: 'plum',          weight: 4,  bg: '#3b2340', pattern: 'splatter',   rarity: 'rare', tone: true },
+    { id: 'scribble',      weight: 6,  bg: '#f2f2f2', pattern: 'scribble',   rarity: 'uncommon' },
+    { id: 'dusty_rose',    weight: 4,  bg: '#d2a39c', pattern: 'scribble',   rarity: 'uncommon', tone: true },
+    { id: 'black_splat',   weight: 5,  bg: '#0a0a0a', pattern: 'splatter',   rarity: 'rare' },
+    { id: 'bottle_green',  weight: 3,  bg: '#1e3a2f', pattern: 'wash',       rarity: 'rare', tone: true },
     { id: 'black_clean',   weight: 4,  bg: '#0d0d0d', pattern: 'none',       rarity: 'rare' },
     { id: 'ink_navy',      weight: 4,  bg: '#1c2640', pattern: 'stars',      rarity: 'rare', tone: true },
     { id: 'grey_wash',     weight: 4,  bg: '#888888', pattern: 'wash',       rarity: 'rare' },
@@ -2140,8 +2144,8 @@ function shadeColor(hex, percent) {
 // — the glow and the fill both read as white-on-white. When that combo would
 // occur, the background rerolls to one of the dark/mid options instead. Eye
 // color is left alone (it's the more central trait); only background moves.
-const LIGHT_BACKGROUND_IDS = ['white_dots','white_clean','light_hatch','cross_hatch','scribble','chaos','stipple','newsprint','sage','dusty_blue','terracotta'];
-const DARK_BACKGROUND_FALLBACK_IDS = ['ink_wash','black_splat','black_clean','grey_wash','matte_black','matte_black_stars','matte_black_wash','matte_black_splat','matte_black_red_stars','ink_navy'];
+const LIGHT_BACKGROUND_IDS = ['white_dots','white_clean','light_hatch','cross_hatch','scribble','chaos','stipple','newsprint','sage','dusty_blue','terracotta','mustard','dusty_rose'];
+const DARK_BACKGROUND_FALLBACK_IDS = ['ink_wash','black_splat','black_clean','grey_wash','matte_black','matte_black_stars','matte_black_wash','matte_black_splat','matte_black_red_stars','ink_navy','plum','bottle_green'];
 function resolveEyeBackgroundConflict(background, eyeColor, rng) {
   if (eyeColor.id === 'white' && LIGHT_BACKGROUND_IDS.includes(background.id)) {
     const pool = TRAITS.background.filter(b => DARK_BACKGROUND_FALLBACK_IDS.includes(b.id));
@@ -2245,8 +2249,10 @@ const ONE_OF_ONE_BACKGROUND_WEIGHTS = [
   { id: 'matte_black_wash',      weight: 10  },
   { id: 'matte_black_splat',     weight: 10  },
   { id: 'matte_black',           weight: 9  },
-  { id: 'ink_wash',              weight: 9  },
-  { id: 'black_splat',           weight: 9  },
+  { id: 'ink_wash',              weight: 6  },
+  { id: 'plum',                  weight: 3  },
+  { id: 'black_splat',           weight: 6  },
+  { id: 'bottle_green',          weight: 3  },
   { id: 'black_clean',           weight: 4  },
   { id: 'ink_navy',              weight: 3  },
   { id: 'white_dots',            weight: 3  },
