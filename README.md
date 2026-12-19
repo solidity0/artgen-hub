@@ -88,7 +88,7 @@ Abstract interface glyphs rather than characters. Built for a 20k supply.
 1/1s exclude a set of palettes reserved for them.
 
 ### 3 — Oddlings
-`generator-3/` · engine **v2 "Brush & Form Shading"** · `window.InkGen` · page ≈ 136 KB
+`generator-3/` · engine **v3 "Launch polish"** · `window.InkGen` · page ≈ 280 KB
 
 Hand-drawn ink PFPs, framed head-and-shoulders. Starburst eyes are the
 signature; eye color drives the palette. Linework runs through a Catmull-Rom
@@ -97,17 +97,25 @@ upper-left light.
 
 | Trait | Values |
 |-------|--------|
-| background | 15 — white dots, hatch, ink wash, scribble, splats, matte black (stars/wash/splat/red stars), … |
-| headShape · headFill | 9 · 6 (outline → hatch shade → ink black → splatter) |
+| background | 19 — white dots, stipple, grid paper, hatch, newsprint, ink wash, scribble, splats, charcoal smudge, matte black (stars/wash/splat/red stars), … |
+| backdrop | 9 — none, sun disc, horizon, frame, rays, panel, drips (rare), moon (rare), spotlight (rare) |
+| headShape · headFill | 15 (round, bulb, oval, pear, square, angular, cone, skull, elongated, bean, wide, blob, sunken, peanut, abstract) · 6 |
 | hair | 10 — messy, spiky, dreads, bandana, horns, horns red (1/1-only), tentacles, … |
 | eyeColor · eyeStyle | 7 (white is 1/1-only) · 7 (starburst, hollow star, spiral, …) |
-| mouth · clothing · accessory | 12 (flat, grin, smirk, frown, wobbly, pout, buck tooth, tongue, drool, …) · 16 (8 styles × modern/classic) · 10 (incl. 4 earring styles: hoop, stud, double hoop, cross) |
+| mouth · clothing · accessory | 12 · 16 (8 styles × modern/classic) · 10 (incl. 4 earring styles) |
+| build · neck · feature | 5 (soft, narrow, round, boxy, hulking) · 4 (standard, long, stubby, stretched) · 9 (none, pointy/round ears, cheek marks, freckles, antenna, neck bolts, third eye, twin antennae) |
 | expression · inkStyle · tag | 6 · 5 (clean line → chaotic) · 2 |
-| build | 3 — soft (common), round (uncommon), boxy (rare) shoulders |
+| aura | none, halo, sparks, ghost, cosmic, gilded (1/1-only) |
 
 1/1s get **signature combos** — exact named trait sets only 1/1s can have —
-plus curated eye/background/head-fill weights. White eyes auto-swap light
-backgrounds for dark ones.
+plus curated eye/background/head-fill weights, and every 1/1 carries an aura.
+Regular pieces roll an aura only rarely, and always when they stack 5+ rare
+traits. White eyes auto-swap light backgrounds for dark ones. New values share
+slots with older ones and the new traits roll on their own seeded streams, so
+a seed keeps its pieces' original traits outside those slots.
+
+The gallery has a small / medium / large size switch, and the viewer shows
+each piece matted with its rare-trait count and aura.
 
 ### 4 — AfterBots
 `generator-4/` · engine **v2 "Riso Chalk"** · `window.AfterBotsGen` · page ≈ 124 KB
