@@ -529,8 +529,10 @@ function generateOne(index, seed, opts) {
   // the by-far-most-common case of generating with animation off.
   const svgStatic = wrap(eyesStatic);
   // gallery tiles with animate on: still base + light moving overlay (see composeFreqo live:'parts')
-  const liveParts = currentAnimate ? wrap(eyesAnimated, 'parts') : null;
-  const svg = currentAnimate ? wrap(eyesAnimated, true) : svgStatic;
+  // stop motion (as on Gen 3): the live art ticks on a 12 fps grid instead of gliding
+  const sm = (v) => { if (typeof v === 'string') return stopMotionAnims(v); if (v && typeof v === 'object') for (const k of Object.keys(v)) if (typeof v[k] === 'string') v[k] = stopMotionAnims(v[k]); return v; };
+  const liveParts = currentAnimate ? sm(wrap(eyesAnimated, 'parts')) : null;
+  const svg = currentAnimate ? sm(wrap(eyesAnimated, true)) : svgStatic;
 
   return {
     index, svg, svgStatic, liveParts, isOneOfOne,
