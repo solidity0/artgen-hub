@@ -365,38 +365,60 @@ main { padding:24px; max-width:1280px; margin:0 auto; }
 //   Browser: inlined into index.html by build.js -> window.InkGen
 // ============================================================
 
-// ---------- live head movement (same eight moves in every generator) ----------
-// One of: sway, nod, bobble(head), look_around, double_take, hop, tick_tock, shake, each with its own
+// ---------- live head movement (the other generators share the original eight moves; gen 3's are below) ----------
+// Originally one of: sway, nod, bobble(head), look_around, double_take, hop, tick_tock, shake, each with its own
 // speed, size and timing from r (a separate seeded stream, so still art never changes). Every move is
 // eased (spline) and unhurried: no snapping, no fast jitter.
 // k scales distances, s scales angles (head-only compositions swing less). Returns { open, close };
 // the same pair can wrap several layers (e.g. hair behind the body) and they move in step.
-var LIVE_HEAD_MOVES = ['sway', 'nod', 'bobble', 'look_around', 'double_take', 'hop', 'tick_tock', 'shake'];
+// v3 polish: the original eight moves were all small tilts around the neck, so with animation on every
+// head read as the same left-right sway. Gen 3 now has eleven moves built from three separate layers
+// (tilt, travel and a slow drift), with bigger, per-piece amplitude, speed, direction, pauses and phase,
+// all from the piece's own seeded stream, so each piece always moves the same way and the still art never changes.
+var LIVE_HEAD_MOVES = ['sway', 'nod', 'bounce', 'look_around', 'curious_tilt', 'shake', 'peek', 'groove', 'lean_in', 'double_take', 'float'];
 function liveHeadMove(r, px, py, k, s) {
   k = k || 1; s = s || 1;
-  var kind = LIVE_HEAD_MOVES[Math.floor(r() * LIVE_HEAD_MOVES.length)], a = (2.5 + r() * 3.5) * s, ph = (r() * 3).toFixed(2);
+  var kind = LIVE_HEAD_MOVES[Math.floor(r() * LIVE_HEAD_MOVES.length)];
+  var a = (3.5 + r() * 4) * s, m = (4 + r() * 5) * k, dir = r() < 0.5 ? -1 : 1, ph = (r() * 4).toFixed(2);
   var fx = function (v) { return (+v).toFixed(2); };
-  var sp = function (lo, hi) { return fx(lo + r() * (hi - lo)); };
+  var sp = function (lo, hi) { return lo + r() * (hi - lo); };
   var even = function (n) { var t = []; for (var i = 0; i < n; i++) t.push(fx(i / (n - 1))); return t.join(';'); };
   var ease = function (n) { var t = []; for (var i = 0; i < n - 1; i++) t.push('0.45 0 0.55 1'); return t.join(';'); };
-  var anim = function (type, list, dur, keys) {
+  var anim = function (type, list, dur, keys, begin) {
     return '<animateTransform attributeName="transform" type="' + type + '" values="' + list.join(';') + '" keyTimes="' + (keys || even(list.length)) +
-      '" calcMode="spline" keySplines="' + ease(list.length) + '" dur="' + dur + 's" begin="-' + ph + 's" repeatCount="indefinite"/>';
+      '" calcMode="spline" keySplines="' + ease(list.length) + '" dur="' + fx(dur) + 's" begin="-' + (begin || ph) + 's" repeatCount="indefinite"/>';
   };
-  var rot = function (vals, dur, keys) { return anim('rotate', vals.map(function (v) { return fx(v) + ' ' + fx(px) + ' ' + fx(py); }), dur, keys); };
-  var mov = function (vals, dur, keys) { return anim('translate', vals.map(function (v) { return fx(v[0] * k) + ' ' + fx(v[1] * k); }), dur, keys); };
-  var ro = '', tr = '', d, kt;
+  var rot = function (vals, dur, keys, begin) { return anim('rotate', vals.map(function (v) { return fx(v) + ' ' + fx(px) + ' ' + fx(py); }), dur, keys, begin); };
+  var mov = function (vals, dur, keys, begin) { return anim('translate', vals.map(function (v) { return fx(v[0]) + ' ' + fx(v[1]); }), dur, keys, begin); };
+  var ro = '', tr = '', dr = '', d, kt;
   switch (kind) {
     case 'sway': ro = rot([-a, a, -a], sp(4.5, 7)); break;
-    case 'nod': d = sp(3, 4.5); kt = '0;.2;.4;.55;.7;1'; ro = rot([0, a * 0.8, 0, a * 0.5, 0, 0], d, kt); tr = mov([[0, 0], [0, 2.5], [0, 0], [0, 1.5], [0, 0], [0, 0]], d, kt); break;
-    case 'bobble': ro = rot([0, a * 1.4, -a, a * 0.6, -a * 0.3, 0, 0], sp(4, 5.5), '0;.12;.26;.4;.54;.68;1'); break;
-    case 'look_around': d = sp(6, 9); kt = '0;.12;.38;.5;.76;.88;1'; ro = rot([0, -a * 1.2, -a * 1.2, a * 1.2, a * 1.2, 0, 0], d, kt); tr = mov([[0, 0], [-3, 0], [-3, 0], [3, 0], [3, 0], [0, 0], [0, 0]], d, kt); break;
-    case 'double_take': ro = rot([0, 0, a * 0.8, 0, a * 1.8, a * 1.8, 0], sp(5, 7), '0;.3;.4;.5;.62;.82;1'); break;
-    case 'hop': d = sp(2.4, 3.4); kt = '0;.25;.5;.6;.7;1'; tr = mov([[0, 0], [0, -6], [0, 0], [0, 1], [0, 0], [0, 0]], d, kt); ro = rot([0, -a * 0.35, 0, 0, 0, 0], d, kt); break;
-    case 'tick_tock': ro = rot([-a, -a, a, a, -a], sp(3.5, 5), '0;.35;.5;.85;1'); break; // tilt, hold, tilt the other way, hold
-    case 'shake': ro = rot([0, 0, -a * 0.8, a * 0.8, -a * 0.5, 0, 0], sp(4.5, 6), '0;.4;.5;.6;.7;.8;1'); break;
+    case 'nod': d = sp(2.6, 3.8); kt = '0;.18;.36;.52;.68;1';
+      tr = mov([[0, 0], [0, m * 0.7], [0, 0], [0, m * 0.45], [0, 0], [0, 0]], d, kt); ro = rot([0, dir * a * 0.25, 0, dir * a * 0.15, 0, 0], d, kt); break;
+    case 'bounce': d = sp(2, 2.9); kt = '0;.22;.42;.56;.68;1';
+      tr = mov([[0, 0], [0, -m], [0, 0], [0, -m * 0.4], [0, 0], [0, 0]], d, kt); break;
+    case 'look_around': d = sp(6, 9); kt = '0;.12;.38;.5;.76;.88;1';
+      tr = mov([[0, 0], [-m, 0], [-m, 0], [m, 0], [m, 0], [0, 0], [0, 0]], d, kt); ro = rot([0, -a * 0.5, -a * 0.5, a * 0.5, a * 0.5, 0, 0], d, kt); break;
+    case 'curious_tilt': d = sp(5, 7.5); kt = '0;.15;.55;.7;1';
+      ro = rot([0, dir * a * 1.7, dir * a * 1.7, 0, 0], d, kt); tr = mov([[0, 0], [dir * m * 0.3, -m * 0.25], [dir * m * 0.3, -m * 0.25], [0, 0], [0, 0]], d, kt); break;
+    case 'shake': d = sp(3.6, 5); kt = '0;.5;.56;.62;.68;.74;.8;1';
+      ro = rot([0, 0, -a, a, -a * 0.8, a * 0.6, 0, 0], d, kt); break;
+    case 'peek': d = sp(4.5, 6.5); kt = '0;.2;.5;.65;1';
+      tr = mov([[0, 0], [0, -m * 1.3], [0, -m * 1.3], [0, 0], [0, 0]], d, kt); ro = rot([0, 0, dir * a * 0.6, 0, 0], d, kt); break;
+    case 'groove': d = sp(2.4, 3.4);
+      // side-to-side travel and a tilt on different clocks, so the head traces a loose figure-eight
+      tr = mov([[0, 0], [m * 0.6, -m * 0.2], [0, 0], [-m * 0.6, -m * 0.2], [0, 0]], d); ro = rot([-a * 0.6, a * 0.6, -a * 0.6], d * 1.5); break;
+    case 'lean_in': d = sp(5, 8); kt = '0;.25;.6;.8;1';
+      tr = mov([[0, 0], [dir * m, m * 0.35], [dir * m, m * 0.35], [0, 0], [0, 0]], d, kt); ro = rot([0, dir * a, dir * a, 0, 0], d, kt); break;
+    case 'double_take': d = sp(4.5, 6.5); kt = '0;.3;.38;.48;.58;.82;1';
+      ro = rot([0, 0, dir * a * 0.7, 0, dir * a * 1.8, dir * a * 1.8, 0], d, kt); tr = mov([[0, 0], [0, 0], [dir * m * 0.3, 0], [0, 0], [dir * m * 0.7, -m * 0.3], [dir * m * 0.7, -m * 0.3], [0, 0]], d, kt); break;
+    case 'float': d = sp(5, 7.5);
+      tr = mov([[0, 0], [m * 0.5, -m * 0.5], [0, -m * 0.8], [-m * 0.5, -m * 0.5], [0, 0]], d); ro = rot([-a * 0.3, a * 0.3, -a * 0.3], d * 1.3); break;
   }
-  return { kind: kind, open: '<g data-move="' + kind + '">' + ro + '<g>' + tr, close: '</g></g>' };
+  // a slow, very small breathing drift on its own clock under every move, so two pieces with the same
+  // move still never move in lockstep
+  dr = mov([[0, 0], [0, -1.2 * k], [0, 0]], sp(3.2, 5.2), null, (r() * 4).toFixed(2));
+  return { kind: kind, open: '<g data-move="' + kind + '">' + ro + '<g>' + tr + '<g>' + dr, close: '</g></g></g>' };
 }
 
 function mulberry32(seed) {
@@ -1837,10 +1859,12 @@ function renderFromTraits(picks, index, seed, opts) {
   }
   // shadow / glow without SVG filters (filters render soft inside <img> on mobile Safari):
   // stacked offset copies of the head silhouette with widening strokes read as a soft shadow
+  const headShadowStart = svg.length;
   { const sc = lightBg ? '#3b2f22' : accent, dx = lightBg ? 7 : 0, dy = lightBg ? 9 : 0;
     // one crisp offset silhouette (the old stack of wide faint strokes read as blur)
     const layers = lightBg ? [[0,0.13]] : [[6,0.2]];
     for (const [w,o] of layers) svg+=`<path d="${headPath}" fill="${sc}" stroke="${sc}" stroke-width="${w}" stroke-linejoin="round" opacity="${o}" transform="translate(${dx} ${dy})"/>`; }
+  const headShadowEnd = svg.length;   // animated: the head's drop shadow moves with the head (it stayed behind)
   svg+=`<g>`;
   // v3.1 body: solid neck + rounded shoulders matching the head (same base fill, wash shading,
   // accent rim and soft shadow), sized to the head; clothing linework is drawn on top of it
@@ -1979,7 +2003,8 @@ function renderFromTraits(picks, index, seed, opts) {
   svg+=starburstEye(eyeR2_pos,eyeY,eyeR,eyeSpikes,eyeColor.hex,eyeColor.glow,mulberry32((seed??0)*100003+index+11),hollow,eyeStyle.id,faceInk,eyeAnimOpts);
   { const mm = mouthMarkup(mouth.id, cx, cy, faceInk, mulberry32((seed??0)*100003+index+12)); svg += animate && expression.id !== 'dead' ? liveMouth(mm, mouth.id, cx, cy, ((seed??0)*6271+index*151+41)>>>0) : mm; }
   svg+=accessoryMarkup(accessory.id, cx, cy, eyeL, eyeR2_pos, eyeY, eyeR, /scar|tattoo/.test(accessory.id)?faceInk:ink, eyeColor.hex, mulberry32((seed??0)*100003+index+13), headRy, hair.id, isOneOfOne, background.bg, clothing.id, headPath);
-  if (animate) { const hm = liveHeadMove(mulberry32(((seed??0)*7717+index*131+3019)>>>0), cx, cy+headRy, 1, 0.8); svg = svg.slice(0, headMark) + hm.open + svg.slice(headMark) + hm.close; }
+  if (animate) { const hm = liveHeadMove(mulberry32(((seed??0)*7717+index*131+3019)>>>0), cx, cy+headRy, 1, 1);
+    svg = svg.slice(0, headShadowStart) + hm.open + svg.slice(headShadowStart, headShadowEnd) + hm.close + svg.slice(headShadowEnd, headMark) + hm.open + svg.slice(headMark) + hm.close; }
   svg+='</g>';
   // gilded (1/1 only): every line of the figure is drawn in gold ink instead of black/white
   if (auraId === 'gilded') {
