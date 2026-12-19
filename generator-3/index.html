@@ -190,7 +190,9 @@ main { padding:24px; max-width:1280px; margin:0 auto; }
 .tile-label .bd.oo { color:var(--acid); }
 .tile-label .bd.au { color:var(--orange); }
 .tile-label.is-1of1 { color:var(--white); font-weight:400; }
-@media(max-width:600px) { .tile-label { height:22px; line-height:22px; font-size:9px; padding:0 1px; } .tile-label .bd { display:none; } .tile-label.has-badge .nm::after { content:' ✦'; color:var(--acid); } }
+/* token number coloured by rarity rank within the batch, like OpenSea: top 1% legendary, 10% epic, 25% rare, 50% uncommon */
+.tile-label .no.uncommon { color:#2fae5f; } .tile-label .no.rare { color:#2081e2; } .tile-label .no.epic { color:#a259ff; } .tile-label .no.legendary { color:#f5a623; }
+@media(max-width:600px) { .tile-label { height:22px; line-height:22px; font-size:9px; padding:0 1px; } .tile-label .bd { display:none; } }
 .lb-inner { max-width:1180px; }
 @media(min-width:601px) { .lb-body { grid-template-columns:minmax(0,1.35fr) minmax(0,1fr); } } /* phones keep the stacked viewer */
 .lb-preview { background:var(--bg); padding:22px; }
@@ -687,9 +689,11 @@ const TRAITS = {
   pose: [
     { id: 'front',      weight: 55, rarity: 'common' },
     { id: 'tilt',       weight: 15, rarity: 'common' },     // head cocked to one side
-    { id: 'off_centre', weight: 12, rarity: 'uncommon' },   // figure sits to one side, leaving open sky
+    // off_centre and lean are retired: they pushed the figure to one side of the frame, which read as lopsided.
+    // Their weights stay so every other piece keeps its pose; a draw that lands on one becomes front / tilt instead.
+    { id: 'off_centre', weight: 12, rarity: 'uncommon', retired: true, becomes: 'front' },
     { id: 'close_up',   weight: 10, rarity: 'uncommon' },   // cropped in tight on the face
-    { id: 'lean',       weight: 8,  rarity: 'rare' }        // off-centre with the head tipped toward the open side
+    { id: 'lean',       weight: 8,  rarity: 'rare', retired: true, becomes: 'tilt' }
   ],
   // aura: only ever on rare draws, and guaranteed when a piece stacks several rare traits, so a rare
   // combination looks different at a glance. gilded is 1/1-only.
@@ -1941,21 +1945,13 @@ function renderFromTraits(picks, index, seed, opts) {
   VB_Y = Math.min(VB_Y, H - VB);
   let VB_X = cx - VB / 2;
   // pose framing (own stream; 'front' leaves the frame exactly as it was)
-  const poseId = (picks.pose && picks.pose.id) || 'front', poseR = mulberry32(((seed ?? 0) * 6007 + index * 173 + 89) >>> 0);
-  const poseSide = poseR() < 0.5 ? -1 : 1, poseTilt = poseId === 'tilt' ? (6 + poseR() * 4) * poseSide : poseId === 'lean' ? 8 * -poseSide : 0;
+  const poseRaw = (picks.pose && picks.pose.id) || 'front', poseId = poseRaw === 'off_centre' ? 'front' : poseRaw === 'lean' ? 'tilt' : poseRaw, poseR = mulberry32(((seed ?? 0) * 6007 + index * 173 + 89) >>> 0);
+  const poseSide = poseR() < 0.5 ? -1 : 1, poseTilt = poseId === 'tilt' ? (6 + poseR() * 4) * poseSide : 0;
   if (poseId === 'close_up') {
     // keep the normal frame's top edge (which already clears the tallest hair) and trim from the bottom and
     // sides only, so a close-up never cuts hair, horns or antennae off at the top
     VB = VB * 0.84;
     VB_X = cx - VB / 2;
-  } else if (poseId === 'off_centre' || poseId === 'lean') {
-    // shift the frame so the figure sits to one side; never past the drawn stage
-    let lo = -OX, hi = W + OX - VB;
-    const room = poseSide > 0 ? hi - VB_X : VB_X - lo;
-    if (room < VB * 0.08) {   // frame already fills the stage: crop in a little so there is room to move
-      VB = VB * 0.86; VB_Y = Math.max(0, Math.min(topNeed - (poseTilt ? 18 : 6), H - VB));   // keep the top (a tipped head rises at one corner) VB_X = cx - VB / 2; lo = -OX; hi = W + OX - VB;
-    }
-    VB_X = Math.max(lo, Math.min(hi, VB_X + poseSide * VB * 0.13));
   }
   const accent=eyeColor.hex, lightBg=!isDark;
   // v3 polish: the spot colour for new marks (antenna tips, compositions, cosmic sparkles). Black eyes would make it
@@ -2270,7 +2266,9 @@ function pickScarfStyle(seed, index, clothingId, lockIds) {
   return weightedPick(mulberry32((seed ?? 0) * 100003 + index + 239), lockedPool(live, lockIds));
 }
 function pickPose(seed, index, lockIds) {
-  return weightedPick(mulberry32((seed ?? 0) * 100003 + index + 271), lockedPool(TRAITS.pose, lockIds));
+  const live = lockIds && lockIds.length ? TRAITS.pose.filter(t => !t.retired) : TRAITS.pose;
+  const p = weightedPick(mulberry32((seed ?? 0) * 100003 + index + 271), lockedPool(live, lockIds));
+  return p.retired ? TRAITS.pose.find(t => t.id === p.becomes) : p;
 }
 function pickMood(seed, index, lockIds) {
   return weightedPick(mulberry32((seed ?? 0) * 100003 + index + 251), lockedPool(TRAITS.mood, lockIds));
@@ -2844,7 +2842,7 @@ const CATEGORY_META=[
   {key:'background',label:'Background'},{key:'headShape',label:'Head shape'},
   {key:'headFill',label:'Head fill'},{key:'hair',label:'Hair'},
   {key:'eyeColor',label:'Eye color',swatch:'hex'},{key:'eyeStyle',label:'Eye style'},
-  {key:'mouth',label:'Mouth'},{key:'clothing',label:'Clothing'},{key:'scarfColor',label:'Scarf colour',swatch:'hex',note:'Only scarf pieces wear one.'},{key:'scarfStyle',label:'Scarf style',note:'Knotted, or a long double wrap with two fringed tails. Only scarf pieces wear one.'},{key:'mood',label:'Mood',note:'How it moves when animated: head moves, blinks, glances and pace. Stills look the same.'},{key:'moment',label:'Moment',note:'Something that happens once per loop when animated: a wink, a gasp or a yawn.'},{key:'pose',label:'Pose',note:'Front, a tilted head, off-centre, a close-up, or a lean.'},{key:'build',label:'Build'},
+  {key:'mouth',label:'Mouth'},{key:'clothing',label:'Clothing'},{key:'scarfColor',label:'Scarf colour',swatch:'hex',note:'Only scarf pieces wear one.'},{key:'scarfStyle',label:'Scarf style',note:'Knotted, or a long double wrap with two fringed tails. Only scarf pieces wear one.'},{key:'mood',label:'Mood',note:'How it moves when animated: head moves, blinks, glances and pace. Stills look the same.'},{key:'moment',label:'Moment',note:'Something that happens once per loop when animated: a wink, a gasp or a yawn.'},{key:'pose',label:'Pose',note:'Front, a tilted head, or a close-up. The figure always sits centred.'},{key:'build',label:'Build'},
   {key:'feature',label:'Feature'},{key:'accessory',label:'Accessory'},{key:'expression',label:'Expression'},{key:'tag',label:'Tag'},
   {key:'inkStyle',label:'Ink style'},
   {key:'aura',label:'Aura',note:'Auras only roll on rare draws and always land on pieces stacking 5+ rare traits. Every 1/1 gets one; gilded is 1/1-only.'}
@@ -2926,6 +2924,7 @@ function render(){
     } else {
       document.getElementById('status-label').textContent=baseLabel;
       _isRendering=false;
+      rankRarity(pieces);
       if (tierRepeats) showToast(currentTier + ' tier ran out of new combos: ' + tierRepeats + ' piece' + (tierRepeats > 1 ? 's repeat' : ' repeats') + ' a combo so every piece stays ' + currentTier);
       VG.reset(count);
     }
@@ -2933,6 +2932,17 @@ function render(){
   requestAnimationFrame(pickChunk);
 }
 
+// Rarity rank, the way OpenSea works it out: each trait value scores -log2(share of the batch that has it), a piece's
+// score is the sum over its traits (1/1 counts as a trait, as the metadata tags it), and the batch is ranked by score.
+function rankRarity(pieces){
+  const n=pieces.length; if(!n) return;
+  const counts={}, key=p=>Object.keys(p.traits).map(k=>[k,p.traits[k]]).concat([['tier',p.isOneOfOne?'1/1':'regular']]);
+  for(const p of pieces) for(const [k,v] of key(p)){ const c=counts[k]||(counts[k]={}); c[v]=(c[v]||0)+1; }
+  for(const p of pieces){ let s=0; for(const [k,v] of key(p)) s-=Math.log2(counts[k][v]/n); p.rarityScore=s; }
+  const order=pieces.slice().sort((a,b)=>b.rarityScore-a.rarityScore||a.index-b.index);
+  order.forEach((p,i)=>{ const r=i+1, q=r/n; p.rarityRank=r;
+    p.rarityTier = n<2 ? '' : q<=0.01||r===1 ? 'legendary' : q<=0.10 ? 'epic' : q<=0.25 ? 'rare' : q<=0.50 ? 'uncommon' : ''; });
+}
 function showToast(msg){const t=document.getElementById('toast');t.textContent=msg;t.classList.add('show');clearTimeout(window._tt);window._tt=setTimeout(()=>t.classList.remove('show'),2600);}
 function downloadSVG(p){const svg=getDisplaySVG(p);const b=new Blob([svg],{type:'image/svg+xml'});const u=URL.createObjectURL(b);const a=document.createElement('a');a.href=u;a.download=getFileSafeName()+'-'+p.index+'.svg';document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(u);showToast('SVG downloaded');}
 function svgToPngBlob(svgString,size){return new Promise((res,rej)=>{try{const b=new Blob([svgString],{type:'image/svg+xml'});const u=URL.createObjectURL(b);const img=new Image();img.onload=()=>{const c=document.createElement('canvas');c.width=size;c.height=size;const ctx=c.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,size,size);ctx.drawImage(img,0,0,size,size);URL.revokeObjectURL(u);c.toBlob(blob=>blob?res(blob):rej(new Error('toBlob')),'image/png');};img.onerror=(e)=>{URL.revokeObjectURL(u);rej(e);};img.src=u;}catch(e){rej(e);}});}
@@ -3215,7 +3225,7 @@ const VG = (function(){
     el.className = 'tile'; el.dataset.idx = i; el.tabIndex = 0;
     el.setAttribute('role', 'button'); el.setAttribute('aria-label', 'Open #' + p.index);
     const aura = p.traits.aura && p.traits.aura !== 'none' ? p.traits.aura : '';
-    el.innerHTML = `<div class="art"></div><div class="tile-label${p.isOneOfOne ? ' is-1of1' : ''}${p.isOneOfOne || aura ? ' has-badge' : ''}"><span class="nm">${pieceName(p.index)}</span>${p.isOneOfOne ? '<span class="bd oo">1/1</span>' : aura ? `<span class="bd au">${aura}</span>` : ''}</div>`;
+    el.innerHTML = `<div class="art"></div><div class="tile-label${p.isOneOfOne ? ' is-1of1' : ''}${p.isOneOfOne || aura ? ' has-badge' : ''}"><span class="nm"${p.rarityRank ? ` title="Rarity rank ${p.rarityRank} of ${currentPieces.length}${p.rarityTier ? ' · ' + p.rarityTier : ''}"` : ''}>${pieceName(p.index).replace(/#\d+$/, m => `<span class="no${p.rarityTier ? ' ' + p.rarityTier : ''}">${m}</span>`)}</span>${p.isOneOfOne ? '<span class="bd oo">1/1</span>' : aura ? `<span class="bd au">${aura}</span>` : ''}</div>`;
     place(el, i);
     return el;
   }
