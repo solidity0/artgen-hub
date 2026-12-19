@@ -192,7 +192,7 @@ main { padding:24px; max-width:1280px; margin:0 auto; }
 .tile-label.is-1of1 { color:var(--white); font-weight:400; }
 /* token number coloured by rarity rank within the batch, like OpenSea: top 1% legendary, 10% epic, 25% rare, 50% uncommon */
 .tile-label .no.uncommon { color:#2fae5f; } .tile-label .no.rare { color:#2081e2; } .tile-label .no.epic { color:#a259ff; } .tile-label .no.legendary { color:#f5a623; }
-@media(max-width:600px) { .tile-label { height:22px; line-height:22px; font-size:9px; padding:0 1px; } .tile-label .bd { display:none; } .tile-label.has-badge .nm::after { content:' ✦'; color:var(--acid); } }
+@media(max-width:600px) { .tile-label { height:22px; line-height:22px; font-size:9px; padding:0 1px; } .tile-label .bd { display:none; } }
 .lb-inner { max-width:1180px; }
 @media(min-width:601px) { .lb-body { grid-template-columns:minmax(0,1.35fr) minmax(0,1fr); } } /* phones keep the stacked viewer */
 .lb-preview { background:var(--bg); padding:22px; }
@@ -498,7 +498,7 @@ const CATEGORY_META=[
   {key:'background',label:'Background'},{key:'headShape',label:'Head shape'},
   {key:'headFill',label:'Head fill'},{key:'hair',label:'Hair'},
   {key:'eyeColor',label:'Eye color',swatch:'hex'},{key:'eyeStyle',label:'Eye style'},
-  {key:'mouth',label:'Mouth'},{key:'clothing',label:'Clothing'},{key:'scarfColor',label:'Scarf colour',swatch:'hex',note:'Only scarf pieces wear one.'},{key:'scarfStyle',label:'Scarf style',note:'Knotted, or a long double wrap with two fringed tails. Only scarf pieces wear one.'},{key:'mood',label:'Mood',note:'How it moves when animated: head moves, blinks, glances and pace. Stills look the same.'},{key:'moment',label:'Moment',note:'Something that happens once per loop when animated: a wink, a gasp, a yawn or a spark.'},{key:'pose',label:'Pose',note:'Front, a tilted head, or a close-up. The figure always sits centred.'},{key:'build',label:'Build'},
+  {key:'mouth',label:'Mouth'},{key:'clothing',label:'Clothing'},{key:'scarfColor',label:'Scarf colour',swatch:'hex',note:'Only scarf pieces wear one.'},{key:'scarfStyle',label:'Scarf style',note:'Knotted, or a long double wrap with two fringed tails. Only scarf pieces wear one.'},{key:'mood',label:'Mood',note:'How it moves when animated: head moves, blinks, glances and pace. Stills look the same.'},{key:'moment',label:'Moment',note:'Something that happens once per loop when animated: a wink, a gasp or a yawn.'},{key:'pose',label:'Pose',note:'Front, a tilted head, or a close-up. The figure always sits centred.'},{key:'build',label:'Build'},
   {key:'feature',label:'Feature'},{key:'accessory',label:'Accessory'},{key:'expression',label:'Expression'},{key:'tag',label:'Tag'},
   {key:'inkStyle',label:'Ink style'},
   {key:'aura',label:'Aura',note:'Auras only roll on rare draws and always land on pieces stacking 5+ rare traits. Every 1/1 gets one; gilded is 1/1-only.'}
