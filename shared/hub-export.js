@@ -8,6 +8,15 @@
      Image): a PNG, or an animated GIF when Animate is on. */
 (function () {
   'use strict';
+  // one piece's file is named after the piece itself ("Oddling #1.gif", or the Name box when it is set), with the
+  // characters Windows and macOS refuse taken out; falls back to collection-N if the page has no piece name
+  window.pieceFileName = function (p, ext) {
+    let n = '';
+    try { n = typeof pieceName === 'function' ? String(pieceName(p.index)) : ''; } catch (e) {}
+    n = n.replace(/[\u0000-\u001f<>:"\/\\|?*]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120).replace(/[. ]+$/, '');
+    if (/^(con|prn|aux|nul|com\d|lpt\d)$/i.test(n)) n = '_' + n;
+    return (n || (getFileSafeName() + '-' + p.index)) + '.' + ext;
+  };
   const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
   function crc32(u8) { let c = 0xFFFFFFFF; for (let i = 0; i < u8.length; i++) c = CRC[(c ^ u8[i]) & 0xFF] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
   const enc = new TextEncoder();
@@ -79,7 +88,7 @@
 
   /* ------------------------------------------------------------------ UI */
   const css = `
-.toast { right:68px !important; cursor:default; }
+.toast { cursor:default; }
 .toast.hub-live { cursor:pointer; border-left-color:var(--acid); }
 .toast .hub-mini { display:block; height:3px; margin-top:6px; background:var(--border); border-radius:2px; overflow:hidden; }
 .toast .hub-mini i { display:block; height:100%; background:var(--acid); width:0; transition:width .3s; }
@@ -377,11 +386,11 @@ if (typeof svgToPngBlob === 'function') {
     fileSave(blob, name); return 'downloaded';
   };
   const animOn = () => { try { return !!currentAnimate; } catch (e) { return false; } };
-  const pngName = (p) => getFileSafeName() + '-' + p.index + '.png';
+  const pngName = (p) => pieceFileName(p, 'png');
   async function pngOf(p) {
     let svg = typeof ensureSVG === 'function' ? ensureSVG(p) : null;
     if (typeof svg !== 'string') svg = p.svg;
-    return svgToPngBlob(svg, 1200);
+    return svgToPngBlob(svg, 2048);
   }
   // Phones only allow the share sheet straight from a tap, with nothing slow in between. So the PNG of the piece in
   // the viewer is made as soon as it opens; the tap then hands it to the share sheet instantly (→ Save Image → Photos).
@@ -410,7 +419,7 @@ if (typeof svgToPngBlob === 'function') {
         const svg = typeof getDisplaySVG === 'function' ? getDisplaySVG(p) : p.svg;
         say('Making animated GIF… 0%', true);
         blob = await hubAnimatedGif(svg, { onProgress: r => say('Making animated GIF… ' + Math.round(r * 100) + '%', true) });
-        name = getFileSafeName() + '-' + p.index + '.gif';
+        name = pieceFileName(p, 'gif');
       } else {
         blob = await pngOf(p);
         name = pngName(p);
