@@ -97,7 +97,7 @@ upper-left light.
 
 | Trait | Values |
 |-------|--------|
-| background | 25 — white dots, stipple, flat colours (sage, dusty blue, terracotta, ink navy, mustard, dusty rose, plum, bottle green), hatch, newsprint, ink wash, scribble, splats, matte black (stars/wash/splat/red stars), … |
+| background | 27 — white dots, stipple, flat colours (sage, dusty blue, terracotta, ink navy, mustard, dusty rose, plum, bottle green, sky blue, ETH blue), hatch, newsprint, ink wash, scribble, splats, matte black (stars/wash/splat/red stars), … |
 | headShape · headFill | 10 (incl. cone, and abstract as a faceted shard with inked joints) · 6 (outline → hatch shade → ink black → splatter) |
 | hair | 10 — messy, spiky, dreads, bandana, horns, horns red (1/1-only), tentacles, … |
 | eyeColor · eyeStyle | 7 (white is 1/1-only) · 7 (starburst, hollow star, spiral, …) |
@@ -105,6 +105,9 @@ upper-left light.
 | expression · inkStyle · tag | 6 · 5 (clean line → chaotic) · 2 |
 | build · feature | 3 — soft (common), round (uncommon), boxy (rare) shoulders · none, pointy ears, twin antennae (rare) |
 | scarfColor | brick, mustard, teal, cobalt, plum (rare) — scarf pieces only |
+| hairColor | ink, chestnut, ginger, honey, teal (rare), pink (rare) — real hair only; bald, horn, tentacle and bandana pieces stay ink |
+| browColor | ink, brown, ginger, slate, plum (rare) |
+| mouthColor | ink, berry, coral, mauve, teal (rare) |
 | aura | none, cosmic, gilded (1/1-only) |
 
 1/1s get **signature combos** — exact named trait sets only 1/1s can have —

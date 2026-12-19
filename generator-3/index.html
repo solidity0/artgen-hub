@@ -476,11 +476,13 @@ const TRAITS = {
     { id: 'white_dots',    weight: 12, bg: '#f5f5f5', pattern: 'dots',       rarity: 'common' },
     { id: 'mustard',       weight: 6,  bg: '#d6b04c', pattern: 'crosshatch', rarity: 'uncommon', tone: true },
     { id: 'stipple',       weight: 10, bg: '#f1f1f1', pattern: 'stipple',    rarity: 'uncommon' },
-    { id: 'white_clean',   weight: 16, bg: '#f8f8f8', pattern: 'none',       rarity: 'common' },
-    // v3 polish: eight flat colours in all (tone: kept as-is instead of being warmed to paper). Each takes part of
+    { id: 'white_clean',   weight: 12, bg: '#f8f8f8', pattern: 'none',       rarity: 'common' },
+    { id: 'sky_blue',      weight: 4,  bg: '#8ec9eb', pattern: 'dots',       rarity: 'uncommon', tone: true },
+    // v3 polish: ten flat colours in all (tone: kept as-is instead of being warmed to paper). Each takes part of
     // a neighbour's weight and sits right after it, so pieces outside those slots keep their background.
     { id: 'sage',          weight: 8,  bg: '#a9b8a0', pattern: 'dots',       rarity: 'uncommon', tone: true },
-    { id: 'light_hatch',   weight: 12, bg: '#efefef', pattern: 'hatch',      rarity: 'common' },
+    { id: 'light_hatch',   weight: 9,  bg: '#efefef', pattern: 'hatch',      rarity: 'common' },
+    { id: 'eth_blue',      weight: 3,  bg: '#627eea', pattern: 'crosshatch', rarity: 'rare', tone: true },
     { id: 'newsprint',     weight: 8,  bg: '#eeeeee', pattern: 'halftone',   rarity: 'uncommon' },
     { id: 'cross_hatch',   weight: 10, bg: '#f0f0f0', pattern: 'crosshatch', rarity: 'uncommon' },
     { id: 'dusty_blue',    weight: 6,  bg: '#93a8c0', pattern: 'hatch',      rarity: 'uncommon', tone: true },
@@ -636,6 +638,31 @@ const TRAITS = {
     { id: 'teal',    weight: 20, hex: '#2a8c86', rarity: 'uncommon' },
     { id: 'cobalt',  weight: 18, hex: '#3b5bbf', rarity: 'uncommon' },
     { id: 'plum',    weight: 14, hex: '#7b3f8c', rarity: 'rare' }
+  ],
+  // face colours (v3 polish): hair, brows and mouth can be drawn in a colour instead of plain ink.
+  // hex is used on light scenes, hexDark (a lighter tint) on dark scenes and dark heads, so every colour
+  // reads on both. Each rolls on its own seeded stream (salts 239/241/251), so no older trait moves.
+  hairColor: [
+    { id: 'ink',       weight: 52, hex: null,      hexDark: null,      rarity: 'common' },
+    { id: 'chestnut',  weight: 14, hex: '#6e3f22', hexDark: '#c08a62', rarity: 'common' },
+    { id: 'ginger',    weight: 12, hex: '#c0532a', hexDark: '#e8814f', rarity: 'uncommon' },
+    { id: 'honey',     weight: 10, hex: '#a87a22', hexDark: '#e6bd5c', rarity: 'uncommon' },
+    { id: 'teal',      weight: 7,  hex: '#23766f', hexDark: '#62c4bb', rarity: 'rare' },
+    { id: 'pink',      weight: 5,  hex: '#c2457a', hexDark: '#ef8fb7', rarity: 'rare' }
+  ],
+  browColor: [
+    { id: 'ink',       weight: 58, hex: null,      hexDark: null,      rarity: 'common' },
+    { id: 'brown',     weight: 14, hex: '#5a3622', hexDark: '#b68b69', rarity: 'common' },
+    { id: 'ginger',    weight: 12, hex: '#b54d27', hexDark: '#e8814f', rarity: 'uncommon' },
+    { id: 'slate',     weight: 9,  hex: '#41557a', hexDark: '#9fb3d6', rarity: 'uncommon' },
+    { id: 'plum',      weight: 7,  hex: '#6d357b', hexDark: '#c58fd6', rarity: 'rare' }
+  ],
+  mouthColor: [
+    { id: 'ink',       weight: 58, hex: null,      hexDark: null,      rarity: 'common' },
+    { id: 'berry',     weight: 14, hex: '#a3283f', hexDark: '#ee7388', rarity: 'common' },
+    { id: 'coral',     weight: 12, hex: '#cc4f37', hexDark: '#f2876b', rarity: 'uncommon' },
+    { id: 'mauve',     weight: 9,  hex: '#87436a', hexDark: '#d793ba', rarity: 'uncommon' },
+    { id: 'teal',      weight: 7,  hex: '#23766f', hexDark: '#62c4bb', rarity: 'rare' }
   ],
   // aura: only ever on rare draws, and guaranteed when a piece stacks several rare traits, so a rare
   // combination looks different at a glance. gilded is 1/1-only.
@@ -1959,11 +1986,17 @@ function renderFromTraits(picks, index, seed, opts) {
   // an ink-black head on a light scene hides dark-ink features: draw them in a light "chalk" ink on
   // the head (hair is redrawn in that ink, clipped to the head, so strands outside stay dark)
   const faceInk = darkHead && !isDark ? '#e6e0d2' : ink;
+  // face colours: light-scene shade on a cream head, light tint on a dark head or dark scene
+  const fc = (t, onDark) => t && t.hex ? (onDark ? t.hexDark : t.hex) : null;
+  const hairOut  = fc(picks.hairColor, isDark) || ink;
+  const hairFace = fc(picks.hairColor, isDark || darkHead) || faceInk;
+  const browInk  = fc(picks.browColor, isDark || darkHead) || faceInk;
+  const mouthInk = fc(picks.mouthColor, isDark || darkHead) || faceInk;
   // hair strands (dreads, long hair...) are masked off around the mouth so they never cover it
   svg+=`<mask id="hm${sid}" maskUnits="userSpaceOnUse" x="${-OX}" y="0" width="${SW}" height="${H}"><rect x="${-OX}" width="${SW}" height="${H}" fill="#fff"/><ellipse cx="${cx}" cy="${cy+48}" rx="36" ry="21" fill="#000"/></mask><g mask="url(#hm${sid})">`;
   const hairLive = (m) => animate ? liveHair(m, hair.id, cx, cy, headRx, headRy, ((seed??0)*5813+index*197+29)>>>0) : m;
-  svg+=hairLive(hairMarkup(hair.id, cx, cy, headRx, headRy, ink, mulberry32((seed??0)*100003+index+7)));
-  if(faceInk!==ink) svg+=`<g clip-path="url(#hw${sid})">`+hairLive(hairMarkup(hair.id, cx, cy, headRx, headRy, faceInk, mulberry32((seed??0)*100003+index+7)))+'</g>';
+  svg+=hairLive(hairMarkup(hair.id, cx, cy, headRx, headRy, hairOut, mulberry32((seed??0)*100003+index+7)));
+  if(hairFace!==hairOut) svg+=`<g clip-path="url(#hw${sid})">`+hairLive(hairMarkup(hair.id, cx, cy, headRx, headRy, hairFace, mulberry32((seed??0)*100003+index+7)))+'</g>';
   svg+='</g>';
   const rngN=mulberry32((seed??0)*100003+index+9);
   const noseType=Math.floor(rngN()*3);
@@ -2007,11 +2040,11 @@ function renderFromTraits(picks, index, seed, opts) {
   const eyeTop = eyeStyle.id === 'hollow_socket' ? 20 : eyeStyle.id === 'starburst_lg' ? 16 : 12;
   const browY = eyeY - Math.max(Math.max(eyeTop, eyeR + 8) + 9, // eyeR+8: the soft glow ring around every eye
      needsClearing ? eyeR * 1.45 * 0.95 + 9 : 0, accessory.id === 'glasses' ? eyeR + 4 + 9 : 0);
-  { const brows = expressionMod(expression.id, eyeL, eyeR2_pos, eyeY, browY, faceInk, mulberry32((seed??0)*100003+index+8));
+  { const brows = expressionMod(expression.id, eyeL, eyeR2_pos, eyeY, browY, expression.id === 'dead' ? faceInk : browInk, mulberry32((seed??0)*100003+index+8));
     svg += animate && expression.id !== 'dead' ? liveBrows(brows, mulberry32((seed??0)*100003+index+4441), 3.5) : brows; }
   svg+=starburstEye(eyeL,eyeY,eyeR,eyeSpikes,eyeColor.hex,eyeColor.glow,mulberry32((seed??0)*100003+index+10),hollow,eyeStyle.id,faceInk,eyeAnimOpts);
   svg+=starburstEye(eyeR2_pos,eyeY,eyeR,eyeSpikes,eyeColor.hex,eyeColor.glow,mulberry32((seed??0)*100003+index+11),hollow,eyeStyle.id,faceInk,eyeAnimOpts);
-  { const mm = mouthMarkup(mouth.id, cx, cy, faceInk, mulberry32((seed??0)*100003+index+12)); svg += animate && expression.id !== 'dead' ? liveMouth(mm, mouth.id, cx, cy, ((seed??0)*6271+index*151+41)>>>0) : mm; }
+  { const mm = mouthMarkup(mouth.id, cx, cy, mouthInk, mulberry32((seed??0)*100003+index+12)); svg += animate && expression.id !== 'dead' ? liveMouth(mm, mouth.id, cx, cy, ((seed??0)*6271+index*151+41)>>>0) : mm; }
   svg+=accessoryMarkup(accessory.id, cx, cy, eyeL, eyeR2_pos, eyeY, eyeR, /scar|tattoo/.test(accessory.id)?faceInk:ink, eyeColor.hex, mulberry32((seed??0)*100003+index+13), headRy, hair.id, isOneOfOne, background.bg, clothing.id, headPath);
   if (animate) { const hm = liveHeadMove(mulberry32(((seed??0)*7717+index*131+3019)>>>0), cx, cy+headRy, 1, 1);
     svg = svg.slice(0, headShadowStart) + hm.open + svg.slice(headShadowStart, headShadowEnd) + hm.close + svg.slice(headShadowEnd, headMark) + hm.open + svg.slice(headMark) + hm.close; }
@@ -2094,6 +2127,19 @@ function pickScarfColor(seed, index, clothingId, lockIds) {
   const live = TRAITS.scarfColor.filter(t => !t.retired);
   return weightedPick(mulberry32((seed ?? 0) * 100003 + index + 233), lockedPool(live, lockIds));
 }
+// face colours (salts 239 hair, 241 brows, 251 mouth). 1/1s draw from a flat spread over the colours
+// (ink included), so 1/1s never collapse onto one value.
+const FACE_COLOR_SALTS = { hairColor: 239, browColor: 241, mouthColor: 251 };
+// hair colour only applies to real hair (bald, horns, tentacles and bandana pieces read 'ink')
+const COLOURED_HAIR_IDS = ['short_messy','spiky','mohawk','long_wild','dreads','bush'];
+function pickFaceColor(key, seed, index, isOneOfOne, lockIds, hairId) {
+  if (key === 'hairColor' && hairId !== undefined && !COLOURED_HAIR_IDS.includes(hairId)) return TRAITS.hairColor[0];
+  const r = mulberry32((seed ?? 0) * 100003 + index + FACE_COLOR_SALTS[key]);
+  const pool = TRAITS[key];
+  if (lockIds && lockIds.length) return weightedPick(r, lockedPool(pool, lockIds));
+  if (isOneOfOne) return pool[Math.floor(r() * pool.length)];
+  return weightedPick(r, pool);
+}
 // rare traits a piece is wearing (signature-level traits only; tag is decoration)
 const RARE_COUNT_KEYS = ['background','headShape','headFill','hair','eyeColor','eyeStyle','mouth','clothing','accessory','expression','inkStyle','build','feature'];
 function rareCount(picks) { return RARE_COUNT_KEYS.reduce((n, k) => n + (picks[k] && picks[k].rarity === 'rare' ? 1 : 0), 0); }
@@ -2114,7 +2160,7 @@ function pickAura(seed, index, isOneOfOne, rares, lockIds) {
   return weightedPick(r, regular);
 }
 // every trait key a piece carries, in display order
-const TRAIT_KEYS = ['background','headShape','headFill','hair','eyeColor','eyeStyle','mouth','clothing','scarfColor','build','feature','accessory','expression','tag','inkStyle','aura'];
+const TRAIT_KEYS = ['background','headShape','headFill','hair','eyeColor','eyeStyle','mouth','clothing','scarfColor','hairColor','browColor','mouthColor','build','feature','accessory','expression','tag','inkStyle','aura'];
 // half-width and corner radius of the shoulders for each build (none of them as wide as the old,
 // squat 1.38x-head bust, so no build reads compressed)
 function buildDims(buildId, headRx) {
@@ -2156,6 +2202,7 @@ function generatePiece(index, seed, tier, opts) {
   picks.hair = fixHair(picks.hair, seed, index);
   picks.feature = pickFeature(seed, index, picks.hair.id);
   picks.scarfColor = pickScarfColor(seed, index, picks.clothing.id);
+  for (const k of ['hairColor','browColor','mouthColor']) picks[k] = pickFaceColor(k, seed, index, isOneOfOne, undefined, picks.hair.id);
   picks.aura = pickAura(seed, index, isOneOfOne, rareCount(picks));
 
   const svg = renderFromTraits(picks, index, seed, { isOneOfOne });
@@ -2183,7 +2230,7 @@ function shadeColor(hex, percent) {
 // — the glow and the fill both read as white-on-white. When that combo would
 // occur, the background rerolls to one of the dark/mid options instead. Eye
 // color is left alone (it's the more central trait); only background moves.
-const LIGHT_BACKGROUND_IDS = ['white_dots','white_clean','light_hatch','cross_hatch','scribble','chaos','stipple','newsprint','sage','dusty_blue','terracotta','mustard','dusty_rose'];
+const LIGHT_BACKGROUND_IDS = ['white_dots','white_clean','light_hatch','cross_hatch','scribble','chaos','stipple','newsprint','sage','dusty_blue','terracotta','mustard','dusty_rose','sky_blue','eth_blue'];
 const DARK_BACKGROUND_FALLBACK_IDS = ['ink_wash','black_splat','black_clean','grey_wash','matte_black','matte_black_stars','matte_black_wash','matte_black_splat','matte_black_red_stars','ink_navy','plum','bottle_green'];
 function resolveEyeBackgroundConflict(background, eyeColor, rng) {
   if (eyeColor.id === 'white' && LIGHT_BACKGROUND_IDS.includes(background.id)) {
@@ -2297,9 +2344,11 @@ const ONE_OF_ONE_BACKGROUND_WEIGHTS = [
   { id: 'white_dots',            weight: 3  },
   { id: 'grey_wash',             weight: 2  },
   { id: 'terracotta',            weight: 2  },
-  { id: 'white_clean',           weight: 2  },
+  { id: 'white_clean',           weight: 1  },
+  { id: 'sky_blue',              weight: 1  },
   { id: 'newsprint',             weight: 2  },
-  { id: 'light_hatch',           weight: 4  },
+  { id: 'light_hatch',           weight: 3  },
+  { id: 'eth_blue',              weight: 1  },
   { id: 'cross_hatch',           weight: 2  },
   { id: 'stipple',               weight: 1  },
   { id: 'scribble',              weight: 3  },
@@ -2384,7 +2433,7 @@ const api = { characterName, generatePiece, generateBatch, TRAITS, TIER_FALLBACK
   ONE_OF_ONE_HEADFILL_WEIGHTS, pickOneOfOneHeadFill,
   ONE_OF_ONE_ONLY_EYE_COLORS, pickEyeColorForPiece,
   ONE_OF_ONE_ONLY_HAIR, pickHairForPiece,
-  pickFeature, pickAura, pickScarfColor, rareCount, AURA_RARE_STACK, ONE_OF_ONE_ONLY_AURAS, ONE_OF_ONE_AURA_WEIGHTS, TRAIT_KEYS,
+  pickFeature, pickAura, pickScarfColor, pickFaceColor, COLOURED_HAIR_IDS, rareCount, AURA_RARE_STACK, ONE_OF_ONE_ONLY_AURAS, ONE_OF_ONE_AURA_WEIGHTS, TRAIT_KEYS,
   LIGHT_BACKGROUND_IDS, DARK_BACKGROUND_FALLBACK_IDS, resolveEyeBackgroundConflict,
   ONE_OF_ONE_SIGNATURE_COMBOS, SIGNATURE_TRAIT_KEYS, resolveSignatureCombo,
   maybeSignatureCombo, matchesAnySignature, breakSignatureMatch };
@@ -2556,6 +2605,7 @@ function generateOne(index,seed,opts) {
   // v3 polish traits, each on its own seeded stream (same calls as the engine's generatePiece)
   picks.feature=G.pickFeature(seed,index,picks.hair.id,locks.feature);
   picks.scarfColor=G.pickScarfColor(seed,index,picks.clothing.id,locks.scarfColor);
+  for(const k of ['hairColor','browColor','mouthColor']) picks[k]=G.pickFaceColor(k,seed,index,isOneOfOne,locks[k],picks.hair.id);
   picks.aura=G.pickAura(seed,index,isOneOfOne,G.rareCount(picks),locks.aura);
   const traits={}, rarity={};
   G.TRAIT_KEYS.forEach(k=>{traits[k]=picks[k].id; rarity[k]=picks[k].rarity;});
@@ -2599,7 +2649,7 @@ const CATEGORY_META=[
   {key:'background',label:'Background'},{key:'headShape',label:'Head shape'},
   {key:'headFill',label:'Head fill'},{key:'hair',label:'Hair'},
   {key:'eyeColor',label:'Eye color',swatch:'hex'},{key:'eyeStyle',label:'Eye style'},
-  {key:'mouth',label:'Mouth'},{key:'clothing',label:'Clothing'},{key:'scarfColor',label:'Scarf colour',swatch:'hex',note:'Only scarf pieces wear one.'},{key:'build',label:'Build'},
+  {key:'mouth',label:'Mouth'},{key:'clothing',label:'Clothing'},{key:'scarfColor',label:'Scarf colour',swatch:'hex',note:'Only scarf pieces wear one.'},{key:'hairColor',label:'Hair colour',swatch:'hex',note:'Bald, horn, tentacle and bandana pieces stay ink.'},{key:'browColor',label:'Brow colour',swatch:'hex'},{key:'mouthColor',label:'Mouth colour',swatch:'hex'},{key:'build',label:'Build'},
   {key:'feature',label:'Feature'},{key:'accessory',label:'Accessory'},{key:'expression',label:'Expression'},{key:'tag',label:'Tag'},
   {key:'inkStyle',label:'Ink style'},
   {key:'aura',label:'Aura',note:'Auras only roll on rare draws and always land on pieces stacking 5+ rare traits. Every 1/1 gets one; gilded is 1/1-only.'}
@@ -2609,7 +2659,7 @@ function buildControls(){
   document.getElementById('controls').innerHTML=CATEGORY_META.map(m=>{
     const pool=GTRAITS[m.key];
     const chips=pool.filter(t=>!t.retired).map(t=>{
-      const dot=m.swatch?`<span class="dot" style="background:${t[m.swatch]}"></span>`:'';
+      const dot=m.swatch?`<span class="dot" style="background:${t[m.swatch]||'#1a1a1a'}"></span>`:'';
       const rdot=`<span class="dot" style="background:${rarityColor(t.rarity)}" title="${t.rarity}"></span>`;
       return `<button class="chip" data-key="${m.key}" data-id="${t.id}">${dot}${rdot}${t.id.replace(/_/g,' ')}</button>`;
     }).join('');
@@ -2639,7 +2689,7 @@ function render(){
   // 1/1 variety: every trait draws from its full pool (not forced to the rare tier), and each 1/1
   // prefers values the batch's earlier 1/1s haven't used yet (best of up to 40 deterministic rerolls)
   const usedCombos=new Set(), used={};
-  const VARY=['headShape','hair','clothing','eyeStyle','eyeColor','background','headFill','mouth','accessory','feature','aura'];
+  const VARY=['headShape','hair','clothing','eyeStyle','eyeColor','background','headFill','mouth','accessory','feature','aura','hairColor','browColor','mouthColor'];
   VARY.forEach(k=>used[k]=new Set());
   function generateOneOfOne(pi,seed){
     let best=null,bestScore=-1,last=null;
