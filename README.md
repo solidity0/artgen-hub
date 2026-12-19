@@ -105,9 +105,6 @@ upper-left light.
 | expression · inkStyle · tag | 6 · 5 (clean line → chaotic) · 2 |
 | build · feature | 3 — soft (common), round (uncommon), boxy (rare) shoulders · none, pointy ears, twin antennae (rare) |
 | scarfColor | brick, mustard, teal, cobalt, plum (rare) — scarf pieces only |
-| hairColor | ink, chestnut, ginger, honey, teal (rare), pink (rare) — real hair only; bald, horn, tentacle and bandana pieces stay ink |
-| browColor | ink, brown, ginger, slate, plum (rare) |
-| mouthColor | ink, berry, coral, mauve, teal (rare) |
 | aura | none, cosmic, gilded (1/1-only) |
 
 1/1s get **signature combos** — exact named trait sets only 1/1s can have —
