@@ -204,6 +204,7 @@ main { padding:24px; max-width:1280px; margin:0 auto; }
   .run-row::after { content: ""; order: 7; flex-basis: 100%; height: 0; margin-top: -10px; }
 }</style>
 <style>/* status line ("24 generated · seed …") centred under the centred controls */ .status-row { justify-content:center; text-align:center; }</style>
+<style>/* gallery size switch (small / medium / large), as on Gen 3 */ .status-row { flex-direction:column; gap:12px; } .view-size { display:flex; gap:4px; justify-content:center; } .view-size .chip { padding:5px 11px; }</style>
 </head>
 <body>
 <header>
@@ -271,7 +272,8 @@ main { padding:24px; max-width:1280px; margin:0 auto; }
     <button class="btn btn-acid" id="download-batch-btn">Download batch (.zip)</button>
     <button class="btn btn-ghost" id="csv-btn">Export trait sheet</button>
   </div>
-  <div class="status-row"><span class="status-label" id="status-label"></span></div>
+  <div class="status-row"><span class="status-label" id="status-label"></span>
+    <div class="view-size" id="view-size" role="group" aria-label="Gallery size"><button class="chip" data-size="s">small</button><button class="chip" data-size="m">medium</button><button class="chip" data-size="l">large</button></div></div>
   <div class="grid-viewport" id="grid-viewport">
     <div class="grid" id="grid"></div>
   </div>
@@ -939,11 +941,23 @@ const VG = (function(){
   const tileEls = new Map(), queue = [];
   let count = 0, cols = 4, tile = 160, artH = 160, gap = 6, labelH = 24, rowH = 190, raf = 0, sched = 0, lastW = window.innerWidth;
 
+  // gallery size switch (small / medium / large), remembered per page; medium is the default (same as Gen 3)
+  const SIZE_KEY = 'gallerySize:' + location.pathname;
+  let size = 'm'; try { size = localStorage.getItem(SIZE_KEY) || 'm'; } catch (e) {}
+  const SIZES = { s: { min: 150, gap: 10, mcols: 4 }, m: { min: 220, gap: 16, mcols: 3 }, l: { min: 330, gap: 22, mcols: 2 } };
+  const sizeRow = document.getElementById('view-size');
+  const paintSize = () => { if (sizeRow) sizeRow.querySelectorAll('[data-size]').forEach(b => b.classList.toggle('active', b.dataset.size === size)); };
+  paintSize();
+  if (sizeRow) sizeRow.addEventListener('click', (e) => { const b = e.target.closest('[data-size]'); if (!b || b.dataset.size === size) return;
+    size = b.dataset.size; try { localStorage.setItem(SIZE_KEY, size); } catch (er) {} paintSize();
+    measure(); for (const [i, el] of tileEls) { place(el, i); if (el.dataset.ready) { delete el.dataset.ready; queue.push(i); } } schedule(); if (queue.length && !raf) raf = requestAnimationFrame(pump); });
+
   function measure(){
     const w = grid.clientWidth;
-    const mobile = window.innerWidth <= 600;
+    const mobile = window.innerWidth <= 600, S = SIZES[size] || SIZES.m;
+    gap = mobile ? Math.round(S.gap * 0.5) : S.gap;
     labelH = mobile ? 20 : 24;
-    cols = mobile ? 3 : Math.max(2, Math.floor((w + gap) / (160 + gap)));
+    cols = mobile ? S.mcols : Math.max(2, Math.floor((w + gap) / (S.min + gap)));
     tile = (w - gap * (cols - 1)) / cols;
     artH = tile * GALLERY_ASPECT;
     rowH = artH + labelH + gap;
