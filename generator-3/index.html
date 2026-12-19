@@ -192,7 +192,7 @@ main { padding:24px; max-width:1280px; margin:0 auto; }
 .tile-label.is-1of1 { color:var(--white); font-weight:400; }
 @media(max-width:600px) { .tile-label { height:22px; line-height:22px; font-size:9px; padding:0 1px; } .tile-label .bd { display:none; } .tile-label.has-badge .nm::after { content:' ✦'; color:var(--acid); } }
 .lb-inner { max-width:1180px; }
-.lb-body { grid-template-columns:minmax(0,1.35fr) minmax(0,1fr); }
+@media(min-width:601px) { .lb-body { grid-template-columns:minmax(0,1.35fr) minmax(0,1fr); } } /* phones keep the stacked viewer */
 .lb-preview { background:var(--bg); padding:22px; }
 .lb-preview svg { box-shadow:0 10px 40px rgba(0,0,0,.45); }
 @media(min-width:601px) { .lb-preview svg { max-height:calc(90vh - 270px); max-height:calc(90dvh - 270px); width:auto; max-width:100%; margin:0 auto; } }
