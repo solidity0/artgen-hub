@@ -236,7 +236,7 @@ const TRAITS = {
     { id: 'none',        weight: 14, rarity: 'common' },
     { id: 'short_messy', weight: 16, rarity: 'common' },
     { id: 'spiky',       weight: 14, rarity: 'common' },
-    { id: 'mohawk',      weight: 12, rarity: 'uncommon', retired: true }, // retired: swapped by fixHair()
+    { id: 'mohawk',      weight: 12, rarity: 'uncommon', retired: true }, // removed: never drawn; fixHair() re-rolls this slot (kept so other seeds don't move)
     { id: 'long_wild',   weight: 12, rarity: 'uncommon' },
     { id: 'dreads',      weight: 10, rarity: 'uncommon' },
     { id: 'bush',        weight: 8,  rarity: 'uncommon' },
@@ -764,23 +764,6 @@ function hairMarkup(style,cx,cy,headRx,headRy,ink,rng) {
       const rx2=bx+Math.cos(a+0.18)*(len*0.5), ry2=by+Math.sin(a+0.18)*(len*0.5);
       out+=`<path d="M${lx.toFixed(1)},${ly.toFixed(1)} L${tx.toFixed(1)},${ty.toFixed(1)} L${rx2.toFixed(1)},${ry2.toFixed(1)}" fill="${ink}" stroke="${ink}" stroke-width="0.8" stroke-linejoin="round"/>`;
     }
-  } else if(style==='mohawk'){
-    // v3.3: a real mohawk — a fan of 5-7 spikes rising from a strip along the crown (tallest in the
-    // middle), with a few inked strands inside, instead of one lonely triangle
-    const n=5+Math.floor(rng()*3), half=headRx*0.3, base=cy-headRy+6, tall=42+rng()*16;
-    let d=`M${(cx-half-4).toFixed(1)},${(base+6).toFixed(1)}`;
-    for(let i=0;i<n;i++){
-      const t=n===1?0:(i/(n-1))*2-1;                       // -1 .. 1 across the crown
-      const bx=cx+t*half, fan=t*0.5;                        // spikes lean outward a little
-      const h=tall*(1-0.45*t*t)*(0.85+rng()*0.3);
-      const tx=bx+Math.sin(fan)*h, ty=base-Math.cos(fan)*h;
-      const bw=half/(n-1)*0.95;
-      d+=` L${(bx-bw).toFixed(1)},${(base+1).toFixed(1)} L${tx.toFixed(1)},${ty.toFixed(1)} L${(bx+bw).toFixed(1)},${(base+1).toFixed(1)}`;
-    }
-    d+=` L${(cx+half+4).toFixed(1)},${(base+6).toFixed(1)} Z`;
-    out+=`<path d="${d}" fill="${ink}" stroke="${ink}" stroke-width="1.5" stroke-linejoin="round"/>`;
-    const st=shadeColor(ink, ink==='#e8e8e8' ? -45 : 45);
-    for(let i=0;i<n-1;i++){ const x=cx+((i+0.5)/(n-1)*2-1)*half*0.8; out+=`<path d="M${x.toFixed(1)},${(base-2).toFixed(1)} L${(x+(x-cx)*0.25).toFixed(1)},${(base-tall*0.45).toFixed(1)}" stroke="${st}" stroke-width="1.2" opacity="0.7"/>`; }
   } else if(style==='short_messy'){
     for(let i=0;i<16;i++){
       const a=-Math.PI+(i/15)*Math.PI;
@@ -1055,7 +1038,7 @@ function accessoryMarkup(style,cx,cy,eyeL,eyeR,eyeY,eyeR2,ink,eyeHex,rng,headRy,
     // Top-of-head placement is allowed, but only for hairstyles where the
     // dead-center zone above the head is actually clear. 'none' has no hair
     // at all; 'horns' sit at ±0.5*headRx leaving the center gap open. Every
-    // other style (mohawk, spiky, cap, bandana, etc.) covers that zone to
+    // other style (spiky, cap, bandana, etc.) covers that zone to
     // varying degrees, so those fall back to the neck/collar placement that
     // fixed the original overlap bug.
     const TOP_SAFE_HAIR=['none','horns','horns_red'];
@@ -1135,13 +1118,13 @@ function liveBrows(markup, r, amp) {
 }
 // animate only: every hair strand moves on its own - each sways about its own root (where it leaves the scalp) at
 // its own pace and phase, so the hair ripples instead of moving as one block. How far depends on the style:
-// tentacles writhe, long hair and dreads swing, spikes and mohawks quiver, horns stay rigid. A tentacle's suckers
+// tentacles writhe, long hair and dreads swing, spikes quiver, horns stay rigid. A tentacle's suckers
 // move with their tentacle. Own seeded stream: stills never change, and both copies of the hair (plain and
 // face-ink) get identical motion because they are drawn from the same seed.
 function liveHair(markup, id, cx, cy, headRx, headRy, seed) {
   if (!markup || id === 'none' || /^horns/.test(id)) return markup;
   const r = mulberry32(seed), t = (v) => (+v).toFixed(2), sp = '0.45 0 0.55 1';
-  const AMP = { tentacles: [6, 10], long_wild: [3, 5.5], dreads: [3, 5.5], bush: [2, 3.5], short_messy: [3, 5], spiky: [2.5, 4.5], mohawk: [2.5, 4.5], bandana: [1.5, 3] }[id] || [2, 4];
+  const AMP = { tentacles: [6, 10], long_wild: [3, 5.5], dreads: [3, 5.5], bush: [2, 3.5], short_messy: [3, 5], spiky: [2.5, 4.5], bandana: [1.5, 3] }[id] || [2, 4];
   // split into top-level elements; a path starts a strand, anything else (suckers, beads) joins the strand before it
   const els = []; let depth = 0, from = 0;
   markup.replace(/<(\/?)(\w+)[^>]*?(\/?)>/g, (tag, close, name, self, at) => {
@@ -1542,7 +1525,7 @@ function renderFromTraits(picks, index, seed, opts) {
   const SW=H, OX=(SW-W)/2, sid=`sq${(seed??0)}_${index}`;
   // v3 portrait crop: head-and-shoulders framing (the whole stage is still drawn; the viewBox zooms in)
   // zoom adapts to the character: big heads and tall/wide hair get a looser crop so nothing is cut off
-  const hairTall = ['tentacles','long_wild','dreads','bush','mohawk','horns','horns_red','spiky'].includes(hair.id);
+  const hairTall = ['tentacles','long_wild','dreads','bush','horns','horns_red','spiky'].includes(hair.id);
   const tallHair = hairTall || antennaUp || headShape.id==='cone';
   // tighter than before so the head is bigger in frame and less of the long body shows below it
   let VB = Math.min(440, 366 + Math.max(0, headRy - 90) * 1.6 + Math.max(0, headRx - 72) * 1.2 + (tallHair ? 34 : 0));
@@ -1834,7 +1817,7 @@ function pickScarfColor(seed, index, clothingId, lockIds) {
 // (ink included), so 1/1s never collapse onto one value.
 const FACE_COLOR_SALTS = { hairColor: 239, browColor: 241, mouthColor: 251 };
 // hair colour only applies to real hair (bald, horns, tentacles and bandana pieces read 'ink')
-const COLOURED_HAIR_IDS = ['short_messy','spiky','mohawk','long_wild','dreads','bush'];
+const COLOURED_HAIR_IDS = ['short_messy','spiky','long_wild','dreads','bush'];
 function pickFaceColor(key, seed, index, isOneOfOne, lockIds, hairId) {
   if (key === 'hairColor' && hairId !== undefined && !COLOURED_HAIR_IDS.includes(hairId)) return TRAITS.hairColor[0];
   const r = mulberry32((seed ?? 0) * 100003 + index + FACE_COLOR_SALTS[key]);
