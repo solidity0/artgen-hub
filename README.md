@@ -104,6 +104,7 @@ upper-left light.
 | mouth · clothing · accessory | 12 (flat, grin, smirk, frown, wobbly, pout, buck tooth, tongue, drool, …) · 16 (8 styles × modern/classic) · 10 (incl. 4 earring styles: hoop, stud, double hoop, cross) |
 | expression · inkStyle · tag | 6 · 5 (clean line → chaotic) · 2 |
 | build · feature | 3 — soft (common), round (uncommon), boxy (rare) shoulders · none, pointy ears, twin antennae (rare) |
+| scarfColor | brick, mustard, teal, cobalt, plum (rare) — scarf pieces only |
 | aura | none, cosmic, gilded (1/1-only) |
 
 1/1s get **signature combos** — exact named trait sets only 1/1s can have —

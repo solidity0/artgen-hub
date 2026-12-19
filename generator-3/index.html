@@ -598,6 +598,15 @@ const TRAITS = {
     { id: 'pointy_ears',   weight: 12, rarity: 'uncommon' },
     { id: 'twin_antennae', weight: 3,  rarity: 'rare' }  // two stalks tipped with starbursts
   ],
+  // scarf colour: only scarf pieces carry one (everyone else reads 'none'); own seeded stream
+  scarfColor: [
+    { id: 'none',    weight: 0,  hex: null,      rarity: 'common', retired: true },
+    { id: 'brick',   weight: 26, hex: '#b8432f', rarity: 'common' },
+    { id: 'mustard', weight: 22, hex: '#d4a02c', rarity: 'common' },
+    { id: 'teal',    weight: 20, hex: '#2a8c86', rarity: 'uncommon' },
+    { id: 'cobalt',  weight: 18, hex: '#3b5bbf', rarity: 'uncommon' },
+    { id: 'plum',    weight: 14, hex: '#7b3f8c', rarity: 'rare' }
+  ],
   // aura: only ever on rare draws, and guaranteed when a piece stacks several rare traits, so a rare
   // combination looks different at a glance. gilded is 1/1-only.
   aura: [
@@ -1573,13 +1582,14 @@ function sparkMark(x, y, r, fill, ink, rot) {
 // scarf worn around the neck: a band that hugs the neck under the chin and flares onto the shoulders, with a
 // knot and a hanging tail. Drawn unscaled from the real neck width (nw) and shoulder line (sy), so it sits
 // on the body on every head shape and build instead of floating between head and shoulders.
-function scarfMarkup(cx, neckY, sy, nw, Wb, ink, rng, classic) {
+function scarfMarkup(cx, neckY, sy, nw, Wb, ink, rng, classic, col) {
   const rp = classic ? roughPathClassic : roughPath, rl = classic ? roughLineClassic : roughLine;
   const t = neckY + 2, b = sy + 12, W1 = nw + 5, W2 = Math.min(Wb * 0.46, nw + 38), side = rng() < 0.5 ? -1 : 1;
-  const stripe = shadeColor(ink, ink === '#e8e8e8' ? -35 : 35);
+  const fill = col || ink;   // the scarf's own colour (older metadata without one keeps the ink-coloured scarf)
+  const stripe = col ? shadeColor(col, hexLuma(col) > 140 ? -30 : 38) : shadeColor(ink, ink === '#e8e8e8' ? -35 : 35);
   let out = '';
   const band = rp([[cx - W1, t], [cx, t + 5], [cx + W1, t], [cx + W1 + 6, (t + b) / 2], [cx + W2, b - 4], [cx + W2 * 0.55, b + 6], [cx, b + 10], [cx - W2 * 0.55, b + 6], [cx - W2, b - 4], [cx - W1 - 6, (t + b) / 2]], rng, 1.2);
-  out += `<path d="${band}" fill="${ink}" fill-opacity="0.86" stroke="${ink}" stroke-width="2" stroke-linejoin="round"/>`;
+  out += `<path d="${band}" fill="${fill}" fill-opacity="${col ? 0.95 : 0.86}" stroke="${ink}" stroke-width="2" stroke-linejoin="round"/>`;
   // stripes follow the curve of the band, shaded off the band's own ink so they show on light or dark
   for (let i = 1; i <= 3; i++) {
     const f = i / 4, y = t + 4 + (b - t) * f, w = W1 + 6 + (W2 - W1 - 6) * f;
@@ -1587,9 +1597,9 @@ function scarfMarkup(cx, neckY, sy, nw, Wb, ink, rng, classic) {
   }
   // knot and tail hanging onto the chest on one side
   const kx = cx + side * W1 * 0.7, ky = b - 2;
-  out += `<path d="${rp([[kx - 8, ky - 6], [kx + 8, ky - 6], [kx + 9, ky + 6], [kx - 9, ky + 6]], rng, 1)}" fill="${ink}" stroke="${ink}" stroke-width="1.5"/>`;
+  out += `<path d="${rp([[kx - 8, ky - 6], [kx + 8, ky - 6], [kx + 9, ky + 6], [kx - 9, ky + 6]], rng, 1)}" fill="${fill}" stroke="${ink}" stroke-width="1.5"/>`;
   const tx = kx + side * (14 + rng() * 8), ty = ky + 58 + rng() * 14;
-  out += `<path d="${rp([[kx - 7, ky + 4], [kx + 7, ky + 4], [tx + 7 + side * 2, ty], [tx - 7 + side * 2, ty]], rng, 1.2)}" fill="${ink}" fill-opacity="0.86" stroke="${ink}" stroke-width="2" stroke-linejoin="round"/>`;
+  out += `<path d="${rp([[kx - 7, ky + 4], [kx + 7, ky + 4], [tx + 7 + side * 2, ty], [tx - 7 + side * 2, ty]], rng, 1.2)}" fill="${fill}" fill-opacity="${col ? 0.95 : 0.86}" stroke="${ink}" stroke-width="2" stroke-linejoin="round"/>`;
   out += `<path d="${rl(kx - 4 + side, ky + 20, tx - 4 + side * 2, ty - 10, rng, 0.6)}" stroke="${stripe}" stroke-width="1.4" fill="none" opacity="0.5"/>`;
   for (let i = -1; i <= 1; i++) out += `<path d="${rl(tx + i * 4 + side * 2, ty, tx + i * 4 + side * 3, ty + 7, rng, 0.4)}" stroke="${ink}" stroke-width="1.3" fill="none"/>`;
   return out;
@@ -1868,7 +1878,7 @@ function renderFromTraits(picks, index, seed, opts) {
     svg+=`<g clip-path="url(#cl${sid})"><g transform="translate(${cx} 0) scale(${k.toFixed(3)} 1) translate(${-cx} 0)">`+clothingMarkup(clothing.id, cx, cy, bodyRy, ink, eyeColor.hex, mulberry32((seed??0)*100003+index+5), background.bg)+'</g></g>'; }
   if (/^scarf/.test(clothing.id)) {
     const neckY = cy + bodyRy - 4, sy = neckY + 26, Wb = buildDims(picks.build ? picks.build.id : 'soft', headRx).Wb, nw = Math.max(12, headRx * 0.2);
-    svg += scarfMarkup(cx, neckY, sy, nw, Wb, ink, mulberry32((seed??0)*100003+index+59), clothing.id.endsWith('_classic'));
+    svg += scarfMarkup(cx, neckY, sy, nw, Wb, ink, mulberry32((seed??0)*100003+index+59), clothing.id.endsWith('_classic'), picks.scarfColor && picks.scarfColor.hex);
   }
   // soft cast shadow of the head on the neck/collar
   svg+=`<ellipse cx="${cx+6}" cy="${(cy+bodyRy+14).toFixed(1)}" rx="${(headRx*0.72).toFixed(1)}" ry="13" fill="${lightBg?'#2a2119':'#000'}" opacity="${lightBg?0.2:0.45}"/>`;
@@ -2047,6 +2057,12 @@ function pickFeature(seed, index, hairId, lockIds) {
   // hairId stays in the signature for any future hair/feature conflict (none today)
   return weightedPick(r, lockedPool(TRAITS.feature, lockIds));
 }
+// scarf colour (salt 233): rolled only for scarf pieces, 'none' for everyone else
+function pickScarfColor(seed, index, clothingId, lockIds) {
+  if (!/^scarf/.test(clothingId || '')) return TRAITS.scarfColor[0];
+  const live = TRAITS.scarfColor.filter(t => !t.retired);
+  return weightedPick(mulberry32((seed ?? 0) * 100003 + index + 233), lockedPool(live, lockIds));
+}
 // rare traits a piece is wearing (signature-level traits only; tag is decoration)
 const RARE_COUNT_KEYS = ['background','headShape','headFill','hair','eyeColor','eyeStyle','mouth','clothing','accessory','expression','inkStyle','build','feature'];
 function rareCount(picks) { return RARE_COUNT_KEYS.reduce((n, k) => n + (picks[k] && picks[k].rarity === 'rare' ? 1 : 0), 0); }
@@ -2067,7 +2083,7 @@ function pickAura(seed, index, isOneOfOne, rares, lockIds) {
   return weightedPick(r, regular);
 }
 // every trait key a piece carries, in display order
-const TRAIT_KEYS = ['background','headShape','headFill','hair','eyeColor','eyeStyle','mouth','clothing','build','feature','accessory','expression','tag','inkStyle','aura'];
+const TRAIT_KEYS = ['background','headShape','headFill','hair','eyeColor','eyeStyle','mouth','clothing','scarfColor','build','feature','accessory','expression','tag','inkStyle','aura'];
 // half-width and corner radius of the shoulders for each build (none of them as wide as the old,
 // squat 1.38x-head bust, so no build reads compressed)
 function buildDims(buildId, headRx) {
@@ -2108,6 +2124,7 @@ function generatePiece(index, seed, tier, opts) {
   picks.mouth = fixMouth(picks.mouth, seed, index);
   picks.hair = fixHair(picks.hair, seed, index);
   picks.feature = pickFeature(seed, index, picks.hair.id);
+  picks.scarfColor = pickScarfColor(seed, index, picks.clothing.id);
   picks.aura = pickAura(seed, index, isOneOfOne, rareCount(picks));
 
   const svg = renderFromTraits(picks, index, seed, { isOneOfOne });
@@ -2336,7 +2353,7 @@ const api = { characterName, generatePiece, generateBatch, TRAITS, TIER_FALLBACK
   ONE_OF_ONE_HEADFILL_WEIGHTS, pickOneOfOneHeadFill,
   ONE_OF_ONE_ONLY_EYE_COLORS, pickEyeColorForPiece,
   ONE_OF_ONE_ONLY_HAIR, pickHairForPiece,
-  pickFeature, pickAura, rareCount, AURA_RARE_STACK, ONE_OF_ONE_ONLY_AURAS, ONE_OF_ONE_AURA_WEIGHTS, TRAIT_KEYS,
+  pickFeature, pickAura, pickScarfColor, rareCount, AURA_RARE_STACK, ONE_OF_ONE_ONLY_AURAS, ONE_OF_ONE_AURA_WEIGHTS, TRAIT_KEYS,
   LIGHT_BACKGROUND_IDS, DARK_BACKGROUND_FALLBACK_IDS, resolveEyeBackgroundConflict,
   ONE_OF_ONE_SIGNATURE_COMBOS, SIGNATURE_TRAIT_KEYS, resolveSignatureCombo,
   maybeSignatureCombo, matchesAnySignature, breakSignatureMatch };
@@ -2507,6 +2524,7 @@ function generateOne(index,seed,opts) {
   picks.build=G.pickBuild(seed,index,locks.build);
   // v3 polish traits, each on its own seeded stream (same calls as the engine's generatePiece)
   picks.feature=G.pickFeature(seed,index,picks.hair.id,locks.feature);
+  picks.scarfColor=G.pickScarfColor(seed,index,picks.clothing.id,locks.scarfColor);
   picks.aura=G.pickAura(seed,index,isOneOfOne,G.rareCount(picks),locks.aura);
   const traits={}, rarity={};
   G.TRAIT_KEYS.forEach(k=>{traits[k]=picks[k].id; rarity[k]=picks[k].rarity;});
@@ -2550,7 +2568,7 @@ const CATEGORY_META=[
   {key:'background',label:'Background'},{key:'headShape',label:'Head shape'},
   {key:'headFill',label:'Head fill'},{key:'hair',label:'Hair'},
   {key:'eyeColor',label:'Eye color',swatch:'hex'},{key:'eyeStyle',label:'Eye style'},
-  {key:'mouth',label:'Mouth'},{key:'clothing',label:'Clothing'},{key:'build',label:'Build'},
+  {key:'mouth',label:'Mouth'},{key:'clothing',label:'Clothing'},{key:'scarfColor',label:'Scarf colour',swatch:'hex',note:'Only scarf pieces wear one.'},{key:'build',label:'Build'},
   {key:'feature',label:'Feature'},{key:'accessory',label:'Accessory'},{key:'expression',label:'Expression'},{key:'tag',label:'Tag'},
   {key:'inkStyle',label:'Ink style'},
   {key:'aura',label:'Aura',note:'Auras only roll on rare draws and always land on pieces stacking 5+ rare traits. Every 1/1 gets one; gilded is 1/1-only.'}
