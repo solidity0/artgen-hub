@@ -98,7 +98,6 @@ upper-left light.
 | Trait | Values |
 |-------|--------|
 | background | 25 — white dots, stipple, flat colours (sage, dusty blue, terracotta, ink navy, mustard, dusty rose, plum, bottle green), hatch, newsprint, ink wash, scribble, splats, matte black (stars/wash/splat/red stars), … |
-| backdrop | none, horizon |
 | headShape · headFill | 10 (incl. cone, and abstract as a faceted shard with inked joints) · 6 (outline → hatch shade → ink black → splatter) |
 | hair | 10 — messy, spiky, dreads, bandana, horns, horns red (1/1-only), tentacles, … |
 | eyeColor · eyeStyle | 7 (white is 1/1-only) · 7 (starburst, hollow star, spiral, …) |

@@ -56,7 +56,7 @@
 //       tangled seam) apply to both variants — those were correctness fixes,
 //       not stylistic differences between the two renderers.
 // v3 "Launch polish" (trimmed to the additions picked from the first pass):
-//   - Backgrounds: two new textures (stipple, newsprint) and a 'backdrop' trait (a horizon line).
+//   - Backgrounds: two new textures (stipple, newsprint) and eight flat colours.
 //   - Silhouettes: a new cone head shape; the rare abstract shape is now a faceted shard with an inked dot
 //     at every joint; a 'feature' trait (pointy ears, twin antennae tipped with starbursts).
 //   - Trait balance: an 'aura' trait (cosmic head, gilded ink) that only rolls on rare draws and is
@@ -295,15 +295,11 @@ const TRAITS = {
     { id: 'boxy',  weight: 20, rarity: 'rare' }
   ],
   // v3 polish (each rolled on its own seeded stream, like tag/build, so no older trait moves):
-  // an odd feature, a background composition and a rare aura
+  // an odd feature and a rare aura
   feature: [
     { id: 'none',          weight: 85, rarity: 'common' },
     { id: 'pointy_ears',   weight: 12, rarity: 'uncommon' },
     { id: 'twin_antennae', weight: 3,  rarity: 'rare' }  // two stalks tipped with starbursts
-  ],
-  backdrop: [
-    { id: 'none',      weight: 85, rarity: 'common' },
-    { id: 'horizon',   weight: 15, rarity: 'common' }
   ],
   // aura: only ever on rare draws, and guaranteed when a piece stacks several rare traits, so a rare
   // combination looks different at a glance. gilded is 1/1-only.
@@ -1277,26 +1273,6 @@ function sparkMark(x, y, r, fill, ink, rot) {
   return `<path d="${d}Z" fill="${fill}" stroke="${ink}" stroke-width="0.9" stroke-linejoin="round"/>`;
 }
 
-// background composition, drawn over the texture and under the figure (own rng stream): a horizon line
-function backdropMarkup(id, o) {
-  const { cx, cy, headRx, headRy, bodyRy, VB_X, VB_Y, VB, accent, ink, lightBg, sid, rng } = o;
-  if (!id || id === 'none') return '';
-  let out = '';
-  const L = VB_X, T = VB_Y, R = VB_X + VB, B = VB_Y + VB;
-  if (id === 'horizon') {
-    const hy = cy + bodyRy * 0.55 + rj(rng, 10);
-    let hill = ''; const n = 7;
-    for (let i = 0; i <= n; i++) { const x = L - 10 + (i / n) * (VB + 20), y = hy - 18 - Math.abs(Math.sin(i * 1.3 + rng() * 2)) * 26; hill += (i ? ' ' : '') + x.toFixed(1) + ',' + y.toFixed(1); }
-    out += `<path d="${smoothPath(hill.split(' ').map(p => p.split(',').map(Number)), false)}" stroke="${ink}" stroke-width="1" fill="none" opacity="0.28"/>`;
-    out += `<path d="${roughLine(L - 10, hy, R + 10, hy + rj(rng, 5), rng, 3)}" stroke="${ink}" stroke-width="1.8" fill="none" opacity="0.6"/>`;
-    out += `<path d="${hatchLines(L - 10, hy + 4, VB + 20, B - hy, rng, 9, 160)}" stroke="${ink}" stroke-width="0.6" fill="none" opacity="0.13"/>`;
-    let tufts = ''; for (let i = 0; i < 14; i++) { const x = L + rng() * VB, y = hy + 1; tufts += `M${x.toFixed(1)},${y.toFixed(1)} l${rj(rng, 3).toFixed(1)},${(-4 - rng() * 6).toFixed(1)} `; }
-    out += `<path d="${tufts}" stroke="${ink}" stroke-width="1" fill="none" opacity="0.45"/>`;
-  }
-  return out;
-}
-
-
 // scarf worn around the neck: a band that hugs the neck under the chin and flares onto the shoulders, with a
 // knot and a hanging tail. Drawn unscaled from the real neck width (nw) and shoulder line (sy), so it sits
 // on the body on every head shape and build instead of floating between head and shoulders.
@@ -1483,7 +1459,6 @@ function renderFromTraits(picks, index, seed, opts) {
       px=n[4];py=n[5]; } }
   // v3 polish traits (older metadata has none of these: they fall back to the original look)
   const featureId = picks.feature ? picks.feature.id : 'none';
-  const backdropId = picks.backdrop ? picks.backdrop.id : 'none';
   const auraId = picks.aura ? picks.aura.id : 'none';
   const antennaUp = featureId==='twin_antennae';
   const bodyRy=headBottom-cy>headRy+3?headBottom-cy:headRy;
@@ -1531,11 +1506,6 @@ function renderFromTraits(picks, index, seed, opts) {
   { const g=mulberry32((seed??0)*100003+index+777); let d='';
     for(let i=0;i<260;i++) d+=`M${(g()*SW-OX).toFixed(0)} ${(g()*H).toFixed(0)}h1.2v1.2h-1.2z`;
     svg+=`<path d="${d}" fill="${lightBg?'#5a4a3a':'#ffffff'}" opacity="${lightBg?0.12:0.07}"/>`; }
-  // v3 polish: background composition (own rng stream, so the texture underneath is unchanged)
-  if (backdropId !== 'none') {
-    const bm = backdropMarkup(backdropId, { cx, cy, headRx, headRy, bodyRy, VB_X, VB_Y, VB, accent: spot, ink, lightBg, sid, rng: mulberry32((seed??0)*100003+index+601) });
-    svg += bm;   // compositions hold still when animated (a drifting frame or horizon reads as a glitch)
-  }
   // 'odd' / 'ODD' tag: small hand-lettered words scattered in the sky around the head (never on the figure)
   if ((picks.tag && picks.tag.id === 'odd') || accessory.id === 'graffiti_tag') {
     const tr = mulberry32((seed??0)*100003+index+98), word = isOneOfOne ? 'ODD' : 'odd';
@@ -1771,7 +1741,7 @@ function pickBuild(seed, index, lockIds) {
   const pool = lockIds && lockIds.length ? TRAITS.build.filter(t => lockIds.includes(t.id)) : TRAITS.build;
   return weightedPick(mulberry32((seed ?? 0) * 100003 + index + 131), pool.length ? pool : TRAITS.build);
 }
-// ---------- v3 polish pickers: each on its own seeded stream (salts 223/227/229), so adding them
+// ---------- v3 polish pickers: each on its own seeded stream (salts 223/229), so adding them
 // moved no older trait on any seed. They ignore the rarity-tier filter, like tag and build: every pool
 // keeps its full spread, so a rare-tier or 1/1 batch can never collapse onto one value.
 function lockedPool(pool, lockIds) { const sub = lockIds && lockIds.length ? pool.filter(t => lockIds.includes(t.id)) : pool; return sub.length ? sub : pool; }
@@ -1780,11 +1750,8 @@ function pickFeature(seed, index, hairId, lockIds) {
   // hairId stays in the signature for any future hair/feature conflict (none today)
   return weightedPick(r, lockedPool(TRAITS.feature, lockIds));
 }
-function pickBackdrop(seed, index, lockIds) {
-  return weightedPick(mulberry32((seed ?? 0) * 100003 + index + 227), lockedPool(TRAITS.backdrop, lockIds));
-}
 // rare traits a piece is wearing (signature-level traits only; tag is decoration)
-const RARE_COUNT_KEYS = ['background','headShape','headFill','hair','eyeColor','eyeStyle','mouth','clothing','accessory','expression','inkStyle','build','feature','backdrop'];
+const RARE_COUNT_KEYS = ['background','headShape','headFill','hair','eyeColor','eyeStyle','mouth','clothing','accessory','expression','inkStyle','build','feature'];
 function rareCount(picks) { return RARE_COUNT_KEYS.reduce((n, k) => n + (picks[k] && picks[k].rarity === 'rare' ? 1 : 0), 0); }
 // A piece stacking this many rare traits always gets an aura, so a rare combination looks rare at a
 // glance instead of reading as an ordinary character with a different eye colour.
@@ -1803,7 +1770,7 @@ function pickAura(seed, index, isOneOfOne, rares, lockIds) {
   return weightedPick(r, regular);
 }
 // every trait key a piece carries, in display order
-const TRAIT_KEYS = ['background','backdrop','headShape','headFill','hair','eyeColor','eyeStyle','mouth','clothing','build','feature','accessory','expression','tag','inkStyle','aura'];
+const TRAIT_KEYS = ['background','headShape','headFill','hair','eyeColor','eyeStyle','mouth','clothing','build','feature','accessory','expression','tag','inkStyle','aura'];
 // half-width and corner radius of the shoulders for each build (none of them as wide as the old,
 // squat 1.38x-head bust, so no build reads compressed)
 function buildDims(buildId, headRx) {
@@ -1844,7 +1811,6 @@ function generatePiece(index, seed, tier, opts) {
   picks.mouth = fixMouth(picks.mouth, seed, index);
   picks.hair = fixHair(picks.hair, seed, index);
   picks.feature = pickFeature(seed, index, picks.hair.id);
-  picks.backdrop = pickBackdrop(seed, index);
   picks.aura = pickAura(seed, index, isOneOfOne, rareCount(picks));
 
   const svg = renderFromTraits(picks, index, seed, { isOneOfOne });
@@ -2073,7 +2039,7 @@ const api = { characterName, generatePiece, generateBatch, TRAITS, TIER_FALLBACK
   ONE_OF_ONE_HEADFILL_WEIGHTS, pickOneOfOneHeadFill,
   ONE_OF_ONE_ONLY_EYE_COLORS, pickEyeColorForPiece,
   ONE_OF_ONE_ONLY_HAIR, pickHairForPiece,
-  pickFeature, pickBackdrop, pickAura, rareCount, AURA_RARE_STACK, ONE_OF_ONE_ONLY_AURAS, ONE_OF_ONE_AURA_WEIGHTS, TRAIT_KEYS,
+  pickFeature, pickAura, rareCount, AURA_RARE_STACK, ONE_OF_ONE_ONLY_AURAS, ONE_OF_ONE_AURA_WEIGHTS, TRAIT_KEYS,
   LIGHT_BACKGROUND_IDS, DARK_BACKGROUND_FALLBACK_IDS, resolveEyeBackgroundConflict,
   ONE_OF_ONE_SIGNATURE_COMBOS, SIGNATURE_TRAIT_KEYS, resolveSignatureCombo,
   maybeSignatureCombo, matchesAnySignature, breakSignatureMatch };
