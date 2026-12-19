@@ -382,7 +382,8 @@ const TRAITS = {
     { id: 'wink',    weight: 12, rarity: 'uncommon' },   // one eye closes for a beat
     { id: 'gasp',    weight: 11, rarity: 'uncommon' },   // eyes pop wide, brows jump
     { id: 'yawn',    weight: 11, rarity: 'uncommon' },   // mouth stretches open, eyes squeeze
-    { id: 'sparkle', weight: 10, rarity: 'rare' }        // a little spark pings beside the head
+    { id: 'sparkle', weight: 10, rarity: 'rare', retired: true } // removed: the blinking star beside the head. Its roll slot stays
+                                                                  // (so no other piece's moment moves) and reads 'none'
   ],
   // pose: how the character sits in the frame. 'front' is the classic centred bust (every piece drawn before this
   // trait keeps exactly that); the others tilt the head, move the figure off-centre, or crop in close.
@@ -1892,10 +1893,6 @@ function renderFromTraits(picks, index, seed, opts) {
   }
   // brush-weight linework: thicken every stroke in the figure (the crop adds a further 1.33x)
   svg=svg.slice(0,figStart)+svg.slice(figStart).replace(/stroke-width="([\d.]+)"/g,(m,w)=>`stroke-width="${(parseFloat(w)*1.25).toFixed(2)}"`);
-  if (moment === 'sparkle') {   // a spark pings beside the head once per loop
-    const sx = cx + headRx * 0.95 + 14, sy = cy - headRy * 0.75;
-    svg += `<g opacity="0">` + momentAnim(null, '0', '1', mAt, 0.6, 'opacity') + `<circle cx="${sx.toFixed(1)}" cy="${sy.toFixed(1)}" r="22" fill="${spot}" opacity="0.3"/>` + sparkMark(sx, sy, 19, spot, ink, 0.4) + '</g>';
-  }
   if (animate) svg = stopMotionAnims(snapLoops(svg, mm0.tempo));   // clean 6 s loops, mood tempo, then v3 polish: every tween becomes held, frame-snapped poses
   svg+='</svg>';
   return svg;
@@ -1977,10 +1974,12 @@ function pickPose(seed, index, lockIds) {
 function pickMood(seed, index, lockIds) {
   return weightedPick(mulberry32((seed ?? 0) * 100003 + index + 251), lockedPool(TRAITS.mood, lockIds));
 }
-// dead-eyed pieces can't wink, gasp or yawn, so they only ever sparkle (or nothing)
+// dead-eyed pieces can't wink, gasp or yawn, so they get no moment. The retired sparkle slot is still rolled, so
+// every other piece keeps its moment, and a piece that lands on it reads 'none'.
 function pickMoment(seed, index, expressionId, lockIds) {
   const pool = expressionId === 'dead' ? TRAITS.moment.filter(t => t.id === 'none' || t.id === 'sparkle') : TRAITS.moment;
-  return weightedPick(mulberry32((seed ?? 0) * 100003 + index + 263), lockedPool(pool, lockIds));
+  const m = weightedPick(mulberry32((seed ?? 0) * 100003 + index + 263), lockedPool(pool, lockIds));
+  return m.retired ? TRAITS.moment.find(t => t.id === 'none') : m;
 }
 // one-shot event on the 6 s loop: 'rest' value except for a short window starting at time `at` (seconds)
 function momentAnim(type, rest, peak, at, len, attr) {
