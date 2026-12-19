@@ -174,6 +174,38 @@ main { padding:24px; max-width:1280px; margin:0 auto; }
   .run-row::after { content: ""; order: 7; flex-basis: 100%; height: 0; margin-top: -10px; }
 }</style>
 <style>/* status line ("24 generated · seed …") centred under the centred controls */ .status-row { justify-content:center; text-align:center; }</style>
+<style>/* v3 polish — collection presentation: the art gets room to breathe.
+   Wider gutters, borderless tiles that lift on hover, a quiet caption, a size switch for the gallery,
+   and a bigger viewer with the piece matted on its own background. */
+.status-row { flex-direction:column; gap:12px; margin:26px 0 18px; }
+.view-size { display:flex; gap:4px; justify-content:center; }
+.view-size .chip { padding:5px 11px; }
+.tile { border:0; background:transparent; transition:transform .18s ease, box-shadow .18s ease; }
+.tile .art { background:#0e0e0e; box-shadow:0 1px 0 rgba(255,255,255,.04), 0 6px 18px rgba(0,0,0,.28); }
+@media (hover:hover) { .tile:hover { transform:translateY(-3px); } .tile:hover .art { box-shadow:0 0 0 1px var(--acid), 0 12px 26px rgba(0,0,0,.38); } }
+.tile:hover { border-color:transparent; }
+.tile-label { display:flex; align-items:center; gap:6px; padding:0 2px; height:30px; line-height:30px; color:var(--mid); letter-spacing:.02em; }
+.tile-label .nm { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; flex:1; min-width:0; }
+.tile-label .bd { flex:none; font-size:9px; letter-spacing:.08em; text-transform:uppercase; padding:1px 6px; border:1px solid currentColor; line-height:14px; }
+.tile-label .bd.oo { color:var(--acid); }
+.tile-label .bd.au { color:var(--orange); }
+.tile-label.is-1of1 { color:var(--white); font-weight:400; }
+@media(max-width:600px) { .tile-label { height:22px; line-height:22px; font-size:9px; padding:0 1px; } .tile-label .bd { display:none; } .tile-label.has-badge .nm::after { content:' ✦'; color:var(--acid); } }
+.lb-inner { max-width:1180px; }
+.lb-body { grid-template-columns:minmax(0,1.35fr) minmax(0,1fr); }
+.lb-preview { background:var(--bg); padding:22px; }
+.lb-preview svg { box-shadow:0 10px 40px rgba(0,0,0,.45); }
+@media(min-width:601px) { .lb-preview svg { max-height:calc(90vh - 270px); max-height:calc(90dvh - 270px); width:auto; max-width:100%; margin:0 auto; } }
+@media(max-width:600px) { .lb-preview { padding:12px; } }
+.lb-meta { padding:24px 22px; gap:14px; }
+.lb-title { font-size:16px; }
+.lb-sub { font-family:'Space Mono',monospace; font-size:11px; color:var(--mid); letter-spacing:.04em; margin-top:-6px; display:flex; flex-wrap:wrap; gap:6px 12px; }
+.lb-sub b { color:var(--white); font-weight:700; }
+.lb-sub .au { color:var(--orange); }
+.lb-trait { border:0; border-left:2px solid var(--border); padding:7px 10px; }
+.lb-trait.r-rare { border-left-color:var(--acid); }
+.lb-trait.r-uncommon { border-left-color:var(--orange); }
+</style>
 </head>
 <body>
 <header>
@@ -232,7 +264,8 @@ main { padding:24px; max-width:1280px; margin:0 auto; }
     <button class="btn btn-acid" id="download-batch-btn">Download batch (.zip)</button>
     <button class="btn btn-ghost" id="csv-btn">Export trait sheet</button>
   </div>
-  <div class="status-row"><span class="status-label" id="status-label"></span></div>
+  <div class="status-row"><span class="status-label" id="status-label"></span>
+    <div class="view-size" id="view-size" role="group" aria-label="Gallery size"><button class="chip" data-size="s">small</button><button class="chip" data-size="m">medium</button><button class="chip" data-size="l">large</button></div></div>
   <div class="grid-viewport" id="grid-viewport">
     <div class="grid" id="grid"></div>
   </div>
@@ -252,6 +285,7 @@ main { padding:24px; max-width:1280px; margin:0 auto; }
       </div>
       <div class="lb-meta">
         <div class="lb-title" id="lb-title"></div>
+        <div class="lb-sub" id="lb-sub"></div>
         <div class="lb-traits" id="lb-traits"></div>
       </div>
     </div>
@@ -412,10 +446,13 @@ function generateOne(index,seed,opts) {
 
   picks.tag=G.pickTag(seed,index,picks.accessory.id,locks.tag);
   picks.build=G.pickBuild(seed,index,locks.build);
-  return { index, picks, svg:null, isOneOfOne, seed,
-    traits:{background:picks.background.id,headShape:picks.headShape.id,headFill:picks.headFill.id,hair:picks.hair.id,eyeColor:picks.eyeColor.id,eyeStyle:picks.eyeStyle.id,mouth:picks.mouth.id,clothing:picks.clothing.id,accessory:picks.accessory.id,expression:picks.expression.id,inkStyle:picks.inkStyle.id,tag:picks.tag.id,build:picks.build.id},
-    rarity:{background:picks.background.rarity,headShape:picks.headShape.rarity,headFill:picks.headFill.rarity,hair:picks.hair.rarity,eyeColor:picks.eyeColor.rarity,eyeStyle:picks.eyeStyle.rarity,mouth:picks.mouth.rarity,clothing:picks.clothing.rarity,accessory:picks.accessory.rarity,expression:picks.expression.rarity,inkStyle:picks.inkStyle.rarity,tag:picks.tag.rarity,build:picks.build.rarity},
-    tier:tierOverride||currentTier };
+  // v3 polish traits, each on its own seeded stream (same calls as the engine's generatePiece)
+  picks.feature=G.pickFeature(seed,index,picks.hair.id,locks.feature);
+  picks.scarfColor=G.pickScarfColor(seed,index,picks.clothing.id,locks.scarfColor);
+  picks.aura=G.pickAura(seed,index,isOneOfOne,G.rareCount(picks),locks.aura);
+  const traits={}, rarity={};
+  G.TRAIT_KEYS.forEach(k=>{traits[k]=picks[k].id; rarity[k]=picks[k].rarity;});
+  return { index, picks, svg:null, isOneOfOne, seed, traits, rarity, tier:tierOverride||currentTier };
 }
 
 // Builds and caches the actual SVG the first time a piece is displayed or
@@ -455,20 +492,21 @@ const CATEGORY_META=[
   {key:'background',label:'Background'},{key:'headShape',label:'Head shape'},
   {key:'headFill',label:'Head fill'},{key:'hair',label:'Hair'},
   {key:'eyeColor',label:'Eye color',swatch:'hex'},{key:'eyeStyle',label:'Eye style'},
-  {key:'mouth',label:'Mouth'},{key:'clothing',label:'Clothing'},{key:'build',label:'Build'},
-  {key:'accessory',label:'Accessory'},{key:'expression',label:'Expression'},{key:'tag',label:'Tag'},
-  {key:'inkStyle',label:'Ink style'}
+  {key:'mouth',label:'Mouth'},{key:'clothing',label:'Clothing'},{key:'scarfColor',label:'Scarf colour',swatch:'hex',note:'Only scarf pieces wear one.'},{key:'build',label:'Build'},
+  {key:'feature',label:'Feature'},{key:'accessory',label:'Accessory'},{key:'expression',label:'Expression'},{key:'tag',label:'Tag'},
+  {key:'inkStyle',label:'Ink style'},
+  {key:'aura',label:'Aura',note:'Auras only roll on rare draws and always land on pieces stacking 5+ rare traits. Every 1/1 gets one; gilded is 1/1-only.'}
 ];
 function rarityColor(r){return r==='rare'?'var(--acid)':r==='uncommon'?'var(--orange)':'var(--dim)';}
 function buildControls(){
   document.getElementById('controls').innerHTML=CATEGORY_META.map(m=>{
     const pool=GTRAITS[m.key];
     const chips=pool.filter(t=>!t.retired).map(t=>{
-      const dot=m.swatch?`<span class="dot" style="background:${t[m.swatch]}"></span>`:'';
+      const dot=m.swatch?`<span class="dot" style="background:${t[m.swatch]||'#1a1a1a'}"></span>`:'';
       const rdot=`<span class="dot" style="background:${rarityColor(t.rarity)}" title="${t.rarity}"></span>`;
       return `<button class="chip" data-key="${m.key}" data-id="${t.id}">${dot}${rdot}${t.id.replace(/_/g,' ')}</button>`;
     }).join('');
-    return `<div class="trait-group"><div class="trait-label">${m.label}</div><div class="chip-row"><button class="chip active" data-key="${m.key}" data-id="">random</button>${chips}</div></div>`;
+    return `<div class="trait-group"><div class="trait-label">${m.label}</div><div class="chip-row"><button class="chip active" data-key="${m.key}" data-id="">random</button>${chips}</div>${m.note?`<div style="font-size:10px;color:var(--dim);margin-top:8px;line-height:1.5;">${m.note}</div>`:''}</div>`;
   }).join('');
 }
 
@@ -494,7 +532,7 @@ function render(){
   // 1/1 variety: every trait draws from its full pool (not forced to the rare tier), and each 1/1
   // prefers values the batch's earlier 1/1s haven't used yet (best of up to 40 deterministic rerolls)
   const usedCombos=new Set(), used={};
-  const VARY=['headShape','hair','clothing','eyeStyle','eyeColor','background','headFill','mouth','accessory'];
+  const VARY=['headShape','hair','clothing','eyeStyle','eyeColor','background','headFill','mouth','accessory','feature','aura'];
   VARY.forEach(k=>used[k]=new Set());
   function generateOneOfOne(pi,seed){
     let best=null,bestScore=-1,last=null;
@@ -592,7 +630,9 @@ function openLightbox(idx){
   const p=currentPieces[idx];
   document.getElementById('lb-preview').innerHTML=getDisplaySVG(p);
   const lt=document.getElementById('lb-title');lt.textContent=pieceName(p.index) + (p.isOneOfOne ? ' · 1/1' : '');lt.classList.toggle('is-1of1',!!p.isOneOfOne);
-  document.getElementById('lb-traits').innerHTML=Object.entries(p.traits).map(([k,v])=>`<div class="lb-trait"><div class="lb-trait-k">${k}</div><div class="lb-trait-v">${String(v).replace(/_/g,' ')} <span style="font-size:9px;color:${rarityColor(p.rarity[k])};text-transform:uppercase;">${p.rarity[k]}</span></div></div>`).join('');
+  { const rares=Object.keys(p.rarity).filter(k=>p.rarity[k]==='rare'&&p.traits[k]!=='none').length, au=p.traits.aura&&p.traits.aura!=='none'?p.traits.aura:'';
+    document.getElementById('lb-sub').innerHTML=`<span>${charName(p.index)}</span><span><b>${rares}</b> rare trait${rares===1?'':'s'}</span>${au?`<span class="au">aura · ${au}</span>`:''}`; }
+  document.getElementById('lb-traits').innerHTML=Object.entries(p.traits).map(([k,v])=>`<div class="lb-trait r-${p.rarity[k]}"><div class="lb-trait-k">${traitTypeLabel(k)}</div><div class="lb-trait-v">${String(v).replace(/_/g,' ')} <span style="font-size:9px;color:${rarityColor(p.rarity[k])};text-transform:uppercase;">${p.rarity[k]}</span></div></div>`).join('');
   document.getElementById('lb-download-png').onclick=()=>downloadPNG(p);
   document.getElementById('lb-download').onclick=()=>downloadSVG(p);
   document.getElementById('lb-copy').onclick=()=>copySVG(p);
@@ -789,12 +829,24 @@ const VG = (function(){
   const grid = document.getElementById('grid');
   const tileEls = new Map(), queue = [];
   let count = 0, cols = 4, tile = 160, artH = 160, gap = 6, labelH = 24, rowH = 190, raf = 0, sched = 0, lastW = window.innerWidth;
+  // v3 polish: gallery size switch (small / medium / large), remembered per page. Medium is the default:
+  // roomier tiles and gutters on desktop, still 3 across on phones.
+  const SIZE_KEY = 'gallerySize:' + location.pathname;
+  let size = 'm'; try { size = localStorage.getItem(SIZE_KEY) || 'm'; } catch (e) {}
+  const SIZES = { s: { min: 150, gap: 10, mcols: 4 }, m: { min: 220, gap: 16, mcols: 3 }, l: { min: 330, gap: 22, mcols: 2 } };
+  const sizeRow = document.getElementById('view-size');
+  const paintSize = () => { if (sizeRow) sizeRow.querySelectorAll('[data-size]').forEach(b => b.classList.toggle('active', b.dataset.size === size)); };
+  paintSize();
+  if (sizeRow) sizeRow.addEventListener('click', (e) => { const b = e.target.closest('[data-size]'); if (!b || b.dataset.size === size) return;
+    size = b.dataset.size; try { localStorage.setItem(SIZE_KEY, size); } catch (er) {} paintSize();
+    measure(); for (const [i, el] of tileEls) { place(el, i); if (el.dataset.ready) { delete el.dataset.ready; queue.push(i); } } schedule(); if (queue.length && !raf) raf = requestAnimationFrame(pump); });
 
   function measure(){
     const w = grid.clientWidth;
-    const mobile = window.innerWidth <= 600;
-    labelH = mobile ? 20 : 24;
-    cols = mobile ? 3 : Math.max(2, Math.floor((w + gap) / (160 + gap)));
+    const mobile = window.innerWidth <= 600, S = SIZES[size] || SIZES.m;
+    gap = mobile ? Math.round(S.gap * 0.5) : S.gap;
+    labelH = mobile ? 22 : 30;
+    cols = mobile ? S.mcols : Math.max(2, Math.floor((w + gap) / (S.min + gap)));
     tile = (w - gap * (cols - 1)) / cols;
     artH = tile * GALLERY_ASPECT;
     rowH = artH + labelH + gap;
@@ -810,7 +862,8 @@ const VG = (function(){
     const el = document.createElement('div');
     el.className = 'tile'; el.dataset.idx = i; el.tabIndex = 0;
     el.setAttribute('role', 'button'); el.setAttribute('aria-label', 'Open #' + p.index);
-    el.innerHTML = `<div class="art"></div><div class="${p.isOneOfOne ? 'tile-label is-1of1' : 'tile-label'}">${pieceName(p.index)}${p.isOneOfOne ? ' · 1/1' : ''}</div>`;
+    const aura = p.traits.aura && p.traits.aura !== 'none' ? p.traits.aura : '';
+    el.innerHTML = `<div class="art"></div><div class="tile-label${p.isOneOfOne ? ' is-1of1' : ''}${p.isOneOfOne || aura ? ' has-badge' : ''}"><span class="nm">${pieceName(p.index)}</span>${p.isOneOfOne ? '<span class="bd oo">1/1</span>' : aura ? `<span class="bd au">${aura}</span>` : ''}</div>`;
     place(el, i);
     return el;
   }
