@@ -88,7 +88,7 @@ Abstract interface glyphs rather than characters. Built for a 20k supply.
 1/1s exclude a set of palettes reserved for them.
 
 ### 3 — Oddlings
-`generator-3/` · engine **v3 "Launch polish"** · `window.InkGen` · page ≈ 280 KB
+`generator-3/` · engine **v3 "Launch polish"** · `window.InkGen` · page ≈ 270 KB
 
 Hand-drawn ink PFPs, framed head-and-shoulders. Starburst eyes are the
 signature; eye color drives the palette. Linework runs through a Catmull-Rom
@@ -97,15 +97,15 @@ upper-left light.
 
 | Trait | Values |
 |-------|--------|
-| background | 19 — white dots, stipple, grid paper, hatch, newsprint, ink wash, scribble, splats, charcoal smudge, matte black (stars/wash/splat/red stars), … |
-| backdrop | 9 — none, sun disc, horizon, frame, rays, panel, drips (rare), moon (rare), spotlight (rare) |
-| headShape · headFill | 15 (round, bulb, oval, pear, square, angular, cone, skull, elongated, bean, wide, blob, sunken, peanut, abstract) · 6 |
+| background | 17 — white dots, stipple, hatch, newsprint, ink wash, scribble, splats, matte black (stars/wash/splat/red stars), … |
+| backdrop | none, horizon |
+| headShape · headFill | 10 (incl. cone, and abstract as a faceted shard with inked joints) · 6 (outline → hatch shade → ink black → splatter) |
 | hair | 10 — messy, spiky, dreads, bandana, horns, horns red (1/1-only), tentacles, … |
 | eyeColor · eyeStyle | 7 (white is 1/1-only) · 7 (starburst, hollow star, spiral, …) |
-| mouth · clothing · accessory | 12 · 16 (8 styles × modern/classic) · 10 (incl. 4 earring styles) |
-| build · neck · feature | 5 (soft, narrow, round, boxy, hulking) · 4 (standard, long, stubby, stretched) · 9 (none, pointy/round ears, cheek marks, freckles, antenna, neck bolts, third eye, twin antennae) |
+| mouth · clothing · accessory | 12 (flat, grin, smirk, frown, wobbly, pout, buck tooth, tongue, drool, …) · 16 (8 styles × modern/classic) · 10 (incl. 4 earring styles: hoop, stud, double hoop, cross) |
 | expression · inkStyle · tag | 6 · 5 (clean line → chaotic) · 2 |
-| aura | none, halo, sparks, ghost, cosmic, gilded (1/1-only) |
+| build · feature | 3 — soft (common), round (uncommon), boxy (rare) shoulders · none, pointy ears, twin antennae (rare) |
+| aura | none, cosmic, gilded (1/1-only) |
 
 1/1s get **signature combos** — exact named trait sets only 1/1s can have —
 plus curated eye/background/head-fill weights, and every 1/1 carries an aura.
