@@ -451,6 +451,7 @@ function generateOne(index,seed,opts) {
   picks.scarfColor=G.pickScarfColor(seed,index,picks.clothing.id,locks.scarfColor);
   picks.scarfStyle=G.pickScarfStyle(seed,index,picks.clothing.id,locks.scarfStyle);
   picks.aura=G.pickAura(seed,index,isOneOfOne,G.rareCount(picks),locks.aura);
+  picks.mood=G.pickMood(seed,index,locks.mood);
   const traits={}, rarity={};
   G.TRAIT_KEYS.forEach(k=>{traits[k]=picks[k].id; rarity[k]=picks[k].rarity;});
   return { index, picks, svg:null, isOneOfOne, seed, traits, rarity, tier:tierOverride||currentTier };
@@ -493,7 +494,7 @@ const CATEGORY_META=[
   {key:'background',label:'Background'},{key:'headShape',label:'Head shape'},
   {key:'headFill',label:'Head fill'},{key:'hair',label:'Hair'},
   {key:'eyeColor',label:'Eye color',swatch:'hex'},{key:'eyeStyle',label:'Eye style'},
-  {key:'mouth',label:'Mouth'},{key:'clothing',label:'Clothing'},{key:'scarfColor',label:'Scarf colour',swatch:'hex',note:'Only scarf pieces wear one.'},{key:'scarfStyle',label:'Scarf style',note:'Knotted, or a long double wrap with two fringed tails. Only scarf pieces wear one.'},{key:'build',label:'Build'},
+  {key:'mouth',label:'Mouth'},{key:'clothing',label:'Clothing'},{key:'scarfColor',label:'Scarf colour',swatch:'hex',note:'Only scarf pieces wear one.'},{key:'scarfStyle',label:'Scarf style',note:'Knotted, or a long double wrap with two fringed tails. Only scarf pieces wear one.'},{key:'mood',label:'Mood',note:'How it moves when animated: head moves, blinks, glances and pace. Stills look the same.'},{key:'build',label:'Build'},
   {key:'feature',label:'Feature'},{key:'accessory',label:'Accessory'},{key:'expression',label:'Expression'},{key:'tag',label:'Tag'},
   {key:'inkStyle',label:'Ink style'},
   {key:'aura',label:'Aura',note:'Auras only roll on rare draws and always land on pieces stacking 5+ rare traits. Every 1/1 gets one; gilded is 1/1-only.'}
