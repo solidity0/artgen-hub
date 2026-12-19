@@ -816,16 +816,8 @@ function clothingMarkup(style,cx,cy,headRy,ink,eyeHex,rng,bgHex) {
     // styles, then layer the scarf on top of it as before. Applies to both
     // variants — this was a missing-body bug, not a stylistic difference.
     out+=`<path d="${rp([[bx-10,by],[bx+bw+10,by],[bx+bw,by+bh],[bx,by+bh]],rng,2)}" fill="none" stroke="${ink}" stroke-width="2"/>`;
-    out+=`<path d="M${(cx-headRy*0.7).toFixed(0)},${(neckY+8).toFixed(0)} Q${cx},${(neckY+30).toFixed(0)} ${(cx+headRy*0.7).toFixed(0)},${(neckY+8).toFixed(0)}" stroke="${ink}" stroke-width="14" fill="none" stroke-linecap="round" opacity="0.85"/>`;
-    // stripes — always shaded darker/lighter than `ink` itself (never a fixed
-    // "white") so they stay visible whether the scarf is light or dark ink.
-    const stripeCol = shadeColor(ink, ink==='#e8e8e8' ? -35 : 35);
-    for(let i=0;i<5;i++){
-      const y2=neckY+8+i*3;
-      out+=`<path d="${rl(cx-headRy*0.65,y2,cx+headRy*0.65,y2,rng,1)}" stroke="${stripeCol}" stroke-width="1" fill="none" opacity="0.4"/>`;
-    }
-    // tail
-    out+=`<path d="M${(cx+headRy*0.6).toFixed(0)},${(neckY+8).toFixed(0)} Q${(cx+headRy+20+(rng()-0.5)*10).toFixed(0)},${(neckY+50).toFixed(0)} ${(cx+headRy+10+(rng()-0.5)*10).toFixed(0)},${(neckY+90).toFixed(0)}" stroke="${ink}" stroke-width="12" fill="none" stroke-linecap="round"/>`;
+    // v3 polish: the band, stripes and tail are drawn by scarfMarkup in renderFromTraits instead, where the
+    // real neck width and shoulder line are known (here they floated in the gap between head and body)
   } else if(baseStyle==='suit'){
     out+=`<path d="${rp([[bx,by],[bx+bw,by],[bx+bw+20,by+bh],[bx-20,by+bh]],rng,2)}" fill="none" stroke="${ink}" stroke-width="2"/>`;
     out+=`<path d="${rl(cx-16,neckY+28,cx-30,by+bh,rng,3)}" stroke="${ink}" stroke-width="3" fill="none"/>`;
@@ -1273,6 +1265,31 @@ function backdropMarkup(id, o) {
 }
 
 
+// scarf worn around the neck: a band that hugs the neck under the chin and flares onto the shoulders, with a
+// knot and a hanging tail. Drawn unscaled from the real neck width (nw) and shoulder line (sy), so it sits
+// on the body on every head shape and build instead of floating between head and shoulders.
+function scarfMarkup(cx, neckY, sy, nw, Wb, ink, rng, classic) {
+  const rp = classic ? roughPathClassic : roughPath, rl = classic ? roughLineClassic : roughLine;
+  const t = neckY + 2, b = sy + 12, W1 = nw + 5, W2 = Math.min(Wb * 0.46, nw + 38), side = rng() < 0.5 ? -1 : 1;
+  const stripe = shadeColor(ink, ink === '#e8e8e8' ? -35 : 35);
+  let out = '';
+  const band = rp([[cx - W1, t], [cx, t + 5], [cx + W1, t], [cx + W1 + 6, (t + b) / 2], [cx + W2, b - 4], [cx + W2 * 0.55, b + 6], [cx, b + 10], [cx - W2 * 0.55, b + 6], [cx - W2, b - 4], [cx - W1 - 6, (t + b) / 2]], rng, 1.2);
+  out += `<path d="${band}" fill="${ink}" fill-opacity="0.86" stroke="${ink}" stroke-width="2" stroke-linejoin="round"/>`;
+  // stripes follow the curve of the band, shaded off the band's own ink so they show on light or dark
+  for (let i = 1; i <= 3; i++) {
+    const f = i / 4, y = t + 4 + (b - t) * f, w = W1 + 6 + (W2 - W1 - 6) * f;
+    out += `<path d="M${(cx - w).toFixed(1)},${(y - 2).toFixed(1)} Q${cx},${(y + 8 + f * 6).toFixed(1)} ${(cx + w).toFixed(1)},${(y - 2).toFixed(1)}" stroke="${stripe}" stroke-width="1.6" fill="none" opacity="0.55"/>`;
+  }
+  // knot and tail hanging onto the chest on one side
+  const kx = cx + side * W1 * 0.7, ky = b - 2;
+  out += `<path d="${rp([[kx - 8, ky - 6], [kx + 8, ky - 6], [kx + 9, ky + 6], [kx - 9, ky + 6]], rng, 1)}" fill="${ink}" stroke="${ink}" stroke-width="1.5"/>`;
+  const tx = kx + side * (14 + rng() * 8), ty = ky + 58 + rng() * 14;
+  out += `<path d="${rp([[kx - 7, ky + 4], [kx + 7, ky + 4], [tx + 7 + side * 2, ty], [tx - 7 + side * 2, ty]], rng, 1.2)}" fill="${ink}" fill-opacity="0.86" stroke="${ink}" stroke-width="2" stroke-linejoin="round"/>`;
+  out += `<path d="${rl(kx - 4 + side, ky + 20, tx - 4 + side * 2, ty - 10, rng, 0.6)}" stroke="${stripe}" stroke-width="1.4" fill="none" opacity="0.5"/>`;
+  for (let i = -1; i <= 1; i++) out += `<path d="${rl(tx + i * 4 + side * 2, ty, tx + i * 4 + side * 3, ty + 7, rng, 0.4)}" stroke="${ink}" stroke-width="1.3" fill="none"/>`;
+  return out;
+}
+
 // ---------- render from explicit trait objects (used by UI lock system) ----------
 
 // crisp spark crackle (animate only): discrete on/off bursts like a lightning strobe, never a smooth fade
@@ -1548,6 +1565,10 @@ function renderFromTraits(picks, index, seed, opts) {
   // clothing linework was drawn for the old, wider shoulders: narrow it by the same ratio so it stays on the body
   { const k = buildDims(picks.build ? picks.build.id : 'soft', headRx).Wb / Math.max(88, headRx * 1.38);
     svg+=`<g clip-path="url(#cl${sid})"><g transform="translate(${cx} 0) scale(${k.toFixed(3)} 1) translate(${-cx} 0)">`+clothingMarkup(clothing.id, cx, cy, bodyRy, ink, eyeColor.hex, mulberry32((seed??0)*100003+index+5), background.bg)+'</g></g>'; }
+  if (/^scarf/.test(clothing.id)) {
+    const neckY = cy + bodyRy - 4, sy = neckY + 26, Wb = buildDims(picks.build ? picks.build.id : 'soft', headRx).Wb, nw = Math.max(12, headRx * 0.2);
+    svg += scarfMarkup(cx, neckY, sy, nw, Wb, ink, mulberry32((seed??0)*100003+index+59), clothing.id.endsWith('_classic'));
+  }
   // soft cast shadow of the head on the neck/collar
   svg+=`<ellipse cx="${cx+6}" cy="${(cy+bodyRy+14).toFixed(1)}" rx="${(headRx*0.72).toFixed(1)}" ry="13" fill="${lightBg?'#2a2119':'#000'}" opacity="${lightBg?0.2:0.45}"/>`;
   // accent rim light (only the outer edge shows: the head base fill covers the inner half)
