@@ -190,9 +190,10 @@ main { padding:24px; max-width:1280px; margin:0 auto; }
 .tile-label .bd.oo { color:var(--acid); }
 .tile-label .bd.au { color:var(--orange); }
 .tile-label.is-1of1 { color:var(--white); font-weight:400; }
-.tile-label.is-1of1 .no { color:var(--acid); }
-.lb-title.is-1of1 { color:var(--white); } .lb-title.is-1of1 .no { color:var(--acid); }
-@media(max-width:600px) { .tile-label { height:22px; line-height:22px; font-size:9px; padding:0 1px; } .tile-label .bd { display:none; } .tile-label.has-badge .nm::after { content:' ✦'; color:var(--acid); } }
+/* 1/1s: name and number both in the 1/1 rarity colour (above rare blue and uncommon orange) */
+.tile-label.is-1of1, .tile-label.is-1of1 .no { color:#ff5ea8; }
+.lb-title.is-1of1, .lb-title.is-1of1 .no { color:#ff5ea8; }
+@media(max-width:600px) { .tile-label { height:22px; line-height:22px; font-size:9px; padding:0 1px; } .tile-label .bd { display:none; } }
 .lb-inner { max-width:1180px; }
 @media(min-width:601px) { .lb-body { grid-template-columns:minmax(0,1.35fr) minmax(0,1fr); } } /* phones keep the stacked viewer */
 .lb-preview { background:var(--bg); padding:22px; }
