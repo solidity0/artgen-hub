@@ -371,54 +371,84 @@ main { padding:24px; max-width:1280px; margin:0 auto; }
 // eased (spline) and unhurried: no snapping, no fast jitter.
 // k scales distances, s scales angles (head-only compositions swing less). Returns { open, close };
 // the same pair can wrap several layers (e.g. hair behind the body) and they move in step.
-// v3 polish: the original eight moves were all small tilts around the neck, so with animation on every
-// head read as the same left-right sway. Gen 3 now has eleven moves built from three separate layers
-// (tilt, travel and a slow drift), with bigger, per-piece amplitude, speed, direction, pauses and phase,
-// all from the piece's own seeded stream, so each piece always moves the same way and the still art never changes.
-var LIVE_HEAD_MOVES = ['sway', 'nod', 'bounce', 'look_around', 'curious_tilt', 'shake', 'peek', 'groove', 'lean_in', 'double_take', 'float'];
+// v3 polish, stop motion: gen 3 animates like hand-timed stop motion instead of smooth tweening. Each head
+// move is a short hand-written pose sequence (6-8 poses: key poses, breakdowns, anticipation and settle),
+// held for whole frames of a 12 fps clock and snapped from pose to pose. Every value lands on a clean step
+// (tilt in half degrees, travel in whole pixels) so the ink never smears between frames. Size, direction,
+// tempo and phase come from the piece's own seeded stream, so a piece always moves the same way, and the
+// still art never changes. Poses are [tilt, x, y, frames]: tilt in units of the piece's angle a, x/y in
+// units of its travel m.
+var STOP_FPS = 12;
+var LIVE_HEAD_POSES = {
+  sway:         [[-1,0,0,14],[-0.4,0,0,2],[0.4,0,0,2],[1,0,0,14],[0.4,0,0,2],[-0.4,0,0,2]],
+  nod:          [[0,0,0,16],[0.2,0,0.5,2],[0.3,0,1,6],[0.1,0,0.3,2],[0,0,0,6],[0.2,0,0.7,2],[0,0,0,8]],
+  bounce:       [[0,0,0,12],[0,0,0.25,2],[0,0,-1,3],[0,0,-0.4,2],[0,0,0.15,2],[0,0,0,10]],
+  look_around:  [[0,0,0,10],[-0.3,-0.4,0,2],[-0.6,-1,0,14],[-0.2,-0.3,0,2],[0.2,0.3,0,2],[0.6,1,0,14],[0.2,0.3,0,2],[0,0,0,6]],
+  curious_tilt: [[0,0,0,14],[0.6,0.1,-0.1,2],[1.4,0.3,-0.25,20],[1.1,0.2,-0.2,3],[0.4,0.1,0,2],[0,0,0,8]],
+  shake:        [[0,0,0,20],[-1,0,0,2],[1,0,0,2],[-0.8,0,0,2],[0.6,0,0,2],[-0.3,0,0,2],[0,0,0,10]],
+  peek:         [[0,0,0,14],[0,0,0.2,2],[0,0,-0.7,2],[0.5,0,-1.3,16],[0.2,0,-0.6,2],[0,0,0.15,2],[0,0,0,8]],
+  groove:       [[-0.6,-0.6,0,4],[-0.2,-0.2,-0.2,2],[0.2,0.2,-0.2,2],[0.6,0.6,0,4],[0.2,0.2,-0.2,2],[-0.2,-0.2,-0.2,2]],
+  lean_in:      [[0,0,0,12],[0.3,0.3,0.1,2],[0.9,0.9,0.3,3],[1,1,0.35,18],[0.5,0.5,0.15,2],[0,0,0,10]],
+  double_take:  [[0,0,0,16],[0.6,0.3,0,2],[0,0,0,6],[0.8,0.4,-0.1,2],[1.5,0.7,-0.3,16],[0.8,0.35,-0.1,2],[0,0,0,8]],
+  float:        [[0,0,0,8],[0.3,0.5,-0.5,6],[0,0,-0.8,8],[-0.3,-0.5,-0.5,6]]
+};
+var LIVE_HEAD_MOVES = Object.keys(LIVE_HEAD_POSES);
 function liveHeadMove(r, px, py, k, s) {
   k = k || 1; s = s || 1;
   var kind = LIVE_HEAD_MOVES[Math.floor(r() * LIVE_HEAD_MOVES.length)];
-  var a = (3.5 + r() * 4) * s, m = (4 + r() * 5) * k, dir = r() < 0.5 ? -1 : 1, ph = (r() * 4).toFixed(2);
-  var fx = function (v) { return (+v).toFixed(2); };
-  var sp = function (lo, hi) { return lo + r() * (hi - lo); };
-  var even = function (n) { var t = []; for (var i = 0; i < n; i++) t.push(fx(i / (n - 1))); return t.join(';'); };
-  var ease = function (n) { var t = []; for (var i = 0; i < n - 1; i++) t.push('0.45 0 0.55 1'); return t.join(';'); };
-  var anim = function (type, list, dur, keys, begin) {
-    return '<animateTransform attributeName="transform" type="' + type + '" values="' + list.join(';') + '" keyTimes="' + (keys || even(list.length)) +
-      '" calcMode="spline" keySplines="' + ease(list.length) + '" dur="' + fx(dur) + 's" begin="-' + (begin || ph) + 's" repeatCount="indefinite"/>';
+  var a = (3 + r() * 3) * s, m = (4 + r() * 5) * k, dir = r() < 0.5 ? -1 : 1;
+  var tempo = [1, 1, 1.5, 2][Math.floor(r() * 4)];          // on ones, or held longer (on twos)
+  var poses = LIVE_HEAD_POSES[kind], F = 1 / STOP_FPS;
+  var frames = poses.map(function (p) { return Math.max(1, Math.round(p[3] * tempo)); });
+  var total = frames.reduce(function (x, y) { return x + y; }, 0), t = 0, keys = [], rv = [], tv = [];
+  var q = function (v, st) { return (Math.round(v / st) * st).toFixed(st < 1 ? 1 : 0); };
+  poses.forEach(function (p, i) {
+    keys.push((t / total).toFixed(4)); t += frames[i];
+    rv.push(q(dir * p[0] * a, 0.5) + ' ' + px.toFixed(1) + ' ' + py.toFixed(1));
+    tv.push(q(dir * p[1] * m, 1) + ' ' + q(p[2] * m, 1));
+  });
+  var dur = (total * F).toFixed(3), begin = (Math.floor(r() * total) * F).toFixed(3);
+  var anim = function (type, vals) {
+    return '<animateTransform attributeName="transform" type="' + type + '" values="' + vals.join(';') + '" keyTimes="' + keys.join(';') +
+      '" calcMode="discrete" dur="' + dur + 's" begin="-' + begin + 's" repeatCount="indefinite"/>';
   };
-  var rot = function (vals, dur, keys, begin) { return anim('rotate', vals.map(function (v) { return fx(v) + ' ' + fx(px) + ' ' + fx(py); }), dur, keys, begin); };
-  var mov = function (vals, dur, keys, begin) { return anim('translate', vals.map(function (v) { return fx(v[0]) + ' ' + fx(v[1]); }), dur, keys, begin); };
-  var ro = '', tr = '', dr = '', d, kt;
-  switch (kind) {
-    case 'sway': ro = rot([-a, a, -a], sp(4.5, 7)); break;
-    case 'nod': d = sp(2.6, 3.8); kt = '0;.18;.36;.52;.68;1';
-      tr = mov([[0, 0], [0, m * 0.7], [0, 0], [0, m * 0.45], [0, 0], [0, 0]], d, kt); ro = rot([0, dir * a * 0.25, 0, dir * a * 0.15, 0, 0], d, kt); break;
-    case 'bounce': d = sp(2, 2.9); kt = '0;.22;.42;.56;.68;1';
-      tr = mov([[0, 0], [0, -m], [0, 0], [0, -m * 0.4], [0, 0], [0, 0]], d, kt); break;
-    case 'look_around': d = sp(6, 9); kt = '0;.12;.38;.5;.76;.88;1';
-      tr = mov([[0, 0], [-m, 0], [-m, 0], [m, 0], [m, 0], [0, 0], [0, 0]], d, kt); ro = rot([0, -a * 0.5, -a * 0.5, a * 0.5, a * 0.5, 0, 0], d, kt); break;
-    case 'curious_tilt': d = sp(5, 7.5); kt = '0;.15;.55;.7;1';
-      ro = rot([0, dir * a * 1.7, dir * a * 1.7, 0, 0], d, kt); tr = mov([[0, 0], [dir * m * 0.3, -m * 0.25], [dir * m * 0.3, -m * 0.25], [0, 0], [0, 0]], d, kt); break;
-    case 'shake': d = sp(3.6, 5); kt = '0;.5;.56;.62;.68;.74;.8;1';
-      ro = rot([0, 0, -a, a, -a * 0.8, a * 0.6, 0, 0], d, kt); break;
-    case 'peek': d = sp(4.5, 6.5); kt = '0;.2;.5;.65;1';
-      tr = mov([[0, 0], [0, -m * 1.3], [0, -m * 1.3], [0, 0], [0, 0]], d, kt); ro = rot([0, 0, dir * a * 0.6, 0, 0], d, kt); break;
-    case 'groove': d = sp(2.4, 3.4);
-      // side-to-side travel and a tilt on different clocks, so the head traces a loose figure-eight
-      tr = mov([[0, 0], [m * 0.6, -m * 0.2], [0, 0], [-m * 0.6, -m * 0.2], [0, 0]], d); ro = rot([-a * 0.6, a * 0.6, -a * 0.6], d * 1.5); break;
-    case 'lean_in': d = sp(5, 8); kt = '0;.25;.6;.8;1';
-      tr = mov([[0, 0], [dir * m, m * 0.35], [dir * m, m * 0.35], [0, 0], [0, 0]], d, kt); ro = rot([0, dir * a, dir * a, 0, 0], d, kt); break;
-    case 'double_take': d = sp(4.5, 6.5); kt = '0;.3;.38;.48;.58;.82;1';
-      ro = rot([0, 0, dir * a * 0.7, 0, dir * a * 1.8, dir * a * 1.8, 0], d, kt); tr = mov([[0, 0], [0, 0], [dir * m * 0.3, 0], [0, 0], [dir * m * 0.7, -m * 0.3], [dir * m * 0.7, -m * 0.3], [0, 0]], d, kt); break;
-    case 'float': d = sp(5, 7.5);
-      tr = mov([[0, 0], [m * 0.5, -m * 0.5], [0, -m * 0.8], [-m * 0.5, -m * 0.5], [0, 0]], d); ro = rot([-a * 0.3, a * 0.3, -a * 0.3], d * 1.3); break;
-  }
-  // a slow, very small breathing drift on its own clock under every move, so two pieces with the same
-  // move still never move in lockstep
-  dr = mov([[0, 0], [0, -1.2 * k], [0, 0]], sp(3.2, 5.2), null, (r() * 4).toFixed(2));
-  return { kind: kind, open: '<g data-move="' + kind + '">' + ro + '<g>' + tr + '<g>' + dr, close: '</g></g></g>' };
+  return { kind: kind, open: '<g data-move="' + kind + '">' + anim('rotate', rv) + '<g>' + anim('translate', tv), close: '</g></g>' };
+}
+
+// Turns every other (tweened) animation in an animated piece into stop motion: each key pose is held,
+// with one breakdown pose just before it snaps to the next, all on the shared 12 fps frame grid. Blinks,
+// glows, hair, brows, mouth and the background twinkles then tick in step with the head instead of gliding.
+function stopMotionAnims(svg) {
+  var F = 1 / STOP_FPS, NUM = /-?\d*\.?\d+(?:e[-+]?\d+)?/gi;
+  var mid = function (a, b) {
+    var na = a.match(NUM) || [], nb = b.match(NUM) || [];
+    if (na.length !== nb.length || a.replace(NUM, '#') !== b.replace(NUM, '#')) return null;
+    var i = 0; return a.replace(NUM, function () { var v = (parseFloat(na[i]) + parseFloat(nb[i])) / 2; i++; return +v.toFixed(2) + ''; });
+  };
+  return svg.replace(/<(animate|animateTransform)\b([^>]*?)\/>/g, function (whole, tag, at) {
+    if (/calcMode="discrete"/.test(at)) return whole;
+    var get = function (n) { var mm = at.match(new RegExp('\\b' + n + '="([^"]*)"')); return mm ? mm[1] : null; };
+    var values = get('values'), from = get('from'), to = get('to'), dur = parseFloat(get('dur'));
+    if (!(dur > 0)) return whole;
+    var V;
+    if (values) V = values.split(';').map(function (v) { return v.trim(); }).filter(function (v) { return v.length; });
+    else if (from != null && to != null) { V = []; for (var k = 0; k <= 8; k++) { var vv = from, w = k / 8; var fa = from.match(NUM) || [], ta = to.match(NUM) || [], j = 0;
+      vv = from.replace(NUM, function () { var x = parseFloat(fa[j]) + (parseFloat(ta[j]) - parseFloat(fa[j])) * w; j++; return +x.toFixed(2) + ''; }); V.push(vv); } }
+    else return whole;
+    if (V.length < 2) return whole;
+    var kt = get('keyTimes'), T = kt ? kt.split(';').map(parseFloat) : V.map(function (_, i) { return i / (V.length - 1); });
+    if (T.length !== V.length) T = V.map(function (_, i) { return i / (V.length - 1); });
+    var frames = Math.max(2, Math.round(dur / F)), outT = [], outV = [];
+    var push = function (tt, v) { var f = Math.round(tt * frames) / frames; if (outT.length && f <= outT[outT.length - 1]) { outV[outV.length - 1] = v; return; } outT.push(f); outV.push(v); };
+    for (var i = 0; i < V.length - 1; i++) {
+      push(T[i], V[i]);
+      var b = mid(V[i], V[i + 1]); if (b != null && (T[i + 1] - T[i]) * frames >= 3) push(T[i + 1] - Math.max(1 / frames, (T[i + 1] - T[i]) * 0.2), b);
+    }
+    push(T[V.length - 1], V[V.length - 1]);
+    if (outT[0] !== 0) { outT[0] = 0; }
+    var rest = at.replace(/\s(values|from|to|by|keyTimes|keySplines|calcMode|dur)="[^"]*"/g, '');
+    return '<' + tag + rest + ' values="' + outV.join(';') + '" keyTimes="' + outT.map(function (x) { return +x.toFixed(4); }).join(';') + '" calcMode="discrete" dur="' + (frames * F).toFixed(3) + 's"/>';
+  });
 }
 
 function mulberry32(seed) {
@@ -1995,6 +2025,7 @@ function renderFromTraits(picks, index, seed, opts) {
   }
   // brush-weight linework: thicken every stroke in the figure (the crop adds a further 1.33x)
   svg=svg.slice(0,figStart)+svg.slice(figStart).replace(/stroke-width="([\d.]+)"/g,(m,w)=>`stroke-width="${(parseFloat(w)*1.25).toFixed(2)}"`);
+  if (animate) svg = stopMotionAnims(svg);   // v3 polish: every tween becomes held, frame-snapped poses
   svg+='</svg>';
   return svg;
 }
