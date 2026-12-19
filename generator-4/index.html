@@ -108,6 +108,7 @@ main { padding:24px; max-width:1280px; margin:0 auto; }
 @media(max-width:600px) { .lightbox { padding:12px; } .lb-left { position:static; } .lb-inner { max-height:calc(100vh - 24px); max-height:calc(100dvh - 24px); } .lb-body { grid-template-columns:1fr; } .lb-close { width:38px; height:38px; font-size:16px; } .lb-actions .btn { font-size:10px; letter-spacing:.06em; } }
 /* iOS Safari zooms into any focused field under 16px; keep fields at 16px on touch screens */
 @media (hover:none) and (pointer:coarse) { input, textarea, select { font-size:16px !important; } .run-row { display:grid !important; grid-template-columns:1fr 1fr; gap:12px !important; align-items:end; } .run-row .field { display:flex; flex-direction:column; align-items:stretch; gap:6px; } .run-row .field input { width:100% !important; padding:7px 10px !important; line-height:1.2; } .run-row .btn, .run-row .chip { width:100%; min-height:40px; justify-content:center; text-align:center; } .run-row #download-batch-btn, .run-row #csv-btn, .run-row #reset-btn { grid-column:1/-1; } }
+.tile-label .no.uncommon { color:#2fae5f; } .tile-label .no.rare { color:#2081e2; } .tile-label .no.epic { color:#a259ff; } .tile-label .no.legendary { color:#f5a623; }
 </style>
 <!-- day / dark theme: follows the device setting until the toggle picks one; a choice that matches the
      device again drops the override, so the page goes back to following the device -->
@@ -2241,7 +2242,25 @@ const api = { characterName,
 // Stop motion, as on Gen 3: every animated piece moves like hand-timed stop motion instead of smooth tweening.
 // Each tween becomes held key poses with one breakdown before the snap, all on a shared 12 fps frame grid,
 // so heads, eyes, hair and the rest tick in step. Only animated output changes (stills have no <animate>).
+// clean loops (as in Gen 3): every repeating timer is snapped to divide a 6 s loop on the 12 fps grid, and positive
+// delays become the matching negative phase, so the motion repeats exactly every 6 s and 6 s GIFs join seamlessly
+function snapLoops(svg) {
+  var L = 6, frames = 72, divs = [];
+  for (var n = 1; n <= frames; n++) if (frames % n === 0) divs.push(n);
+  return svg.replace(/<(animate|animateTransform|animateMotion)\b([^>]*?)\/>/g, function (whole, tag, at) {
+    if (!/repeatCount="indefinite"/.test(at)) return whole;
+    var dm = at.match(/\bdur="([\d.]+)s"/); if (!dm) return whole;
+    var d = parseFloat(dm[1]); if (!(d > 0)) return whole;
+    var want = L / d, best = 1;
+    divs.forEach(function (n) { if (Math.abs(Math.log(n / want)) < Math.abs(Math.log(best / want))) best = n; });
+    var nd = L / best;
+    at = at.replace(/\bdur="[\d.]+s"/, 'dur="' + (+nd.toFixed(4)) + 's"');
+    at = at.replace(/\bbegin="(-?)([\d.]+)s"/, function (m, neg, b) { var ph = (parseFloat(b) * nd / d) % nd; if (!neg) ph = (nd - ph) % nd; return 'begin="-' + (+ph.toFixed(4)) + 's"'; });
+    return '<' + tag + at + '/>';
+  });
+}
 function stopMotionAnims(svg) { // copied from Gen 3
+  svg = snapLoops(svg);
   var F = 1 / 12, NUM = /-?\d*\.?\d+(?:e[-+]?\d+)?/gi;
   var mid = function (a, b) {
     var na = a.match(NUM) || [], nb = b.match(NUM) || [];
@@ -2351,6 +2370,20 @@ function charName(i) { return G.characterName(i, batchSeed); }
 // a piece is named by its character name plus its number (e.g. "Ireth of the Deep #1"), no collection prefix
 // pieces are artworks, so they're simply numbered: the collection name (from the Name box) + #N,
 // falling back to "AfterBot #N" when no name is set
+// Rarity rank, the way OpenSea works it out: each trait value scores -log2(share of the batch that has it), a piece's
+// score is the sum over its traits (1/1 counts as a trait), and the batch is ranked by score. Ranked lazily, once per
+// batch, the first time a tile is drawn. Tiers colour the token number: top 1% legendary, 10% epic, 25% rare, 50% uncommon.
+function rankRarity(pieces){
+  const n=pieces.length; if(!n) return;
+  const counts={}, key=p=>Object.keys(p.traits||{}).map(k=>[k,String(p.traits[k])]).concat([['tier',p.isOneOfOne?'1/1':'regular']]);
+  for(const p of pieces) for(const [k,v] of key(p)){ const c=counts[k]||(counts[k]={}); c[v]=(c[v]||0)+1; }
+  for(const p of pieces){ let s=0; for(const [k,v] of key(p)) s-=Math.log2(counts[k][v]/n); p.rarityScore=s; }
+  const order=pieces.slice().sort((a,b)=>b.rarityScore-a.rarityScore||a.index-b.index);
+  order.forEach((p,i)=>{ const r=i+1, q=r/n; p.rarityRank=r;
+    p.rarityTier = n<2 ? '' : q<=0.01||r===1 ? 'legendary' : q<=0.10 ? 'epic' : q<=0.25 ? 'rare' : q<=0.50 ? 'uncommon' : ''; });
+}
+let _rankedFor = null;
+function ensureRanked(){ if (_rankedFor !== currentPieces || currentPieces._rankN !== currentPieces.length) { rankRarity(currentPieces); currentPieces._rankN = currentPieces.length; _rankedFor = currentPieces; } }
 function pieceName(i) { const n = (document.getElementById('collection-name-input') || {}).value; return ((n && n.trim()) || 'AfterBot') + ' #' + i; }
 function getFileSafeName() { return (document.getElementById('collection-name-input').value.trim().toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/(^-|-$)/g,'')) || 'collection'; }
 function getSymbol() { return document.getElementById('collection-symbol-input').value.trim().toUpperCase(); }
@@ -2823,7 +2856,8 @@ const VG = (function(){
     const el = document.createElement('div');
     el.className = 'tile'; el.dataset.idx = i; el.tabIndex = 0;
     el.setAttribute('role', 'button'); el.setAttribute('aria-label', 'Open #' + p.index);
-    el.innerHTML = `<div class="art"></div><div class="${p.isOneOfOne ? 'tile-label is-1of1' : 'tile-label'}">${pieceName(p.index)}${p.isOneOfOne ? ' · 1/1' : ''}</div>`;
+    ensureRanked();
+    el.innerHTML = `<div class="art"></div><div class="${p.isOneOfOne ? 'tile-label is-1of1' : 'tile-label'}"${p.rarityRank ? ` title="Rarity rank ${p.rarityRank} of ${currentPieces.length}${p.rarityTier ? ' · ' + p.rarityTier : ''}"` : ''}>${pieceName(p.index).replace(/#\d+$/, m => `<span class="no${p.rarityTier ? ' ' + p.rarityTier : ''}">${m}</span>`)}</div>`;
     place(el, i);
     return el;
   }

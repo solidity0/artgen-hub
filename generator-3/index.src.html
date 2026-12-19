@@ -881,7 +881,7 @@ const VG = (function(){
     el.className = 'tile'; el.dataset.idx = i; el.tabIndex = 0;
     el.setAttribute('role', 'button'); el.setAttribute('aria-label', 'Open #' + p.index);
     const aura = p.traits.aura && p.traits.aura !== 'none' ? p.traits.aura : '';
-    el.innerHTML = `<div class="art"></div><div class="tile-label${p.isOneOfOne ? ' is-1of1' : ''}${p.isOneOfOne || aura ? ' has-badge' : ''}"><span class="nm"${p.rarityRank ? ` title="Rarity rank ${p.rarityRank} of ${currentPieces.length}${p.rarityTier ? ' · ' + p.rarityTier : ''}"` : ''}>${pieceName(p.index).replace(/#\d+$/, m => `<span class="no${p.rarityTier ? ' ' + p.rarityTier : ''}">${m}</span>`)}</span>${p.isOneOfOne ? '<span class="bd oo">1/1</span>' : aura ? `<span class="bd au">${aura}</span>` : ''}</div>`;
+    el.innerHTML = `<div class="art"></div><div class="tile-label${p.isOneOfOne ? ' is-1of1' : ''}${p.isOneOfOne || aura ? ' has-badge' : ''}"><span class="nm"${p.rarityRank ? ` title="Rarity rank ${p.rarityRank} of ${currentPieces.length}${p.rarityTier ? ' · ' + p.rarityTier : ''}"` : ''}>${pieceName(p.index).replace(/#\d+$/, m => `<span class="no${p.rarityTier ? ' ' + p.rarityTier : ''}">${m}</span>`)}</span>${!p.isOneOfOne && aura ? `<span class="bd au">${aura}</span>` : ''}</div>`;
     place(el, i);
     return el;
   }
