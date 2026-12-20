@@ -333,8 +333,8 @@ function applyChainTheme(chain) {
 
 /* ---------- traits / rarity ---------- */
 function traitOf(k, id) { return G.findTrait(k, id); }
-function rarityOf(k, id) { const t = traitOf(k, id); return t ? (t.exclusive ? '1/1' : t.rarity) : 'common'; }
-function rarityColor(r){ return r==='1/1' ? '#ff5ea8' : r==='rare' ? 'var(--acid)' : r==='uncommon' ? 'var(--orange)' : 'var(--dim)'; }
+function rarityOf(k, id) { const t = traitOf(k, id); return t ? (t.exclusive ? 'exclusive' : t.rarity) : 'common'; }
+function rarityColor(r){ return r==='exclusive' ? '#ff5ea8' : r==='rare' ? 'var(--acid)' : r==='uncommon' ? 'var(--orange)' : 'var(--dim)'; }
 function label(id){ return String(id).replace(/_/g,' '); }
 
 function buildControls(){
@@ -347,7 +347,7 @@ function buildControls(){
     return `<div class="trait-group"><div class="trait-label">${G.CATEGORY_META[key]}</div><div class="chip-row"><button class="chip active" data-key="${key}" data-id="">random</button>${chips}</div></div>`;
   }).join('');
   const parts = Object.keys(G.ONE_OF_ONE_EXCLUSIVES).map(k => G.ONE_OF_ONE_EXCLUSIVES[k].filter(t => !t.retired).map(t => t.name.toLowerCase()).join(', ') + ' ' + G.CATEGORY_META[k].toLowerCase());
-  document.getElementById('excl-note').textContent = '1/1-only values (not lockable): ' + parts.join('; ') + '.';
+  document.getElementById('excl-note').textContent = 'Exclusive values (not lockable): ' + parts.join('; ') + '.';
 }
 
 /* ---------- svg cache ---------- */
@@ -399,7 +399,7 @@ async function render(){
   currentSeed = seed;
   _svgCache.clear();
 
-  let lbl = `${formatWithCommas(count)} generated · seed ${formatWithCommas(seed)} · ${formatWithCommas(oo)} 1/1`;
+  let lbl = `${formatWithCommas(count)} generated · seed ${formatWithCommas(seed)}`;
   if (batch.dupes) lbl += ` · ${formatWithCommas(batch.dupes)} repeated combos`;
   statusEl.textContent = lbl;
   if (batch.warnings.regular != null) showToast(`Only ~${formatWithCommas(batch.warnings.regular)} unique combos under current locks — some pieces will repeat traits`);
@@ -623,7 +623,7 @@ const VG = (function(){
     el.className = 'tile'; el.dataset.idx = i; el.tabIndex = 0;
     el.setAttribute('role', 'button'); el.setAttribute('aria-label', 'Open #' + p.index);
     ensureRanked();
-    el.innerHTML = `<div class="art"></div><div class="${p.isOneOfOne ? 'tile-label is-1of1' : 'tile-label'}"${p.rarityRank ? ` title="Rarity rank ${p.rarityRank} of ${currentPieces.length}${p.rarityTier ? ' · ' + p.rarityTier : ''}"` : ''}>${pieceName(p.index).replace(/#\d+$/, m => `<span class="no${p.rarityTier ? ' ' + p.rarityTier : ''}">${m}</span>`)}</div>`;
+    el.innerHTML = `<div class="art"></div><div class="tile-label"${p.rarityRank ? ` title="Rarity rank ${p.rarityRank} of ${currentPieces.length}${p.rarityTier ? ' · ' + p.rarityTier : ''}"` : ''}>${pieceName(p.index).replace(/#\d+$/, m => `<span class="no${p.rarityTier ? ' ' + p.rarityTier : ''}">${m}</span>`)}</div>`;
     place(el, i);
     return el;
   }
@@ -778,7 +778,7 @@ function openLightbox(idx){
   lbIdx = idx;
   const p=currentPieces[idx];
   document.getElementById('lb-preview').innerHTML=getDisplaySVG(p);
-  const lt=document.getElementById('lb-title');lt.textContent=pieceName(p.index)+(p.isOneOfOne?' · 1/1':'');lt.classList.toggle('is-1of1',!!p.isOneOfOne);
+  const lt=document.getElementById('lb-title');lt.textContent=pieceName(p.index);lt.classList.remove('is-1of1');
   document.getElementById('lb-traits').innerHTML=G.CATEGORY_ORDER.map(k=>{const r=rarityOf(k,p.traits[k]);return `<div class="lb-trait"><div class="lb-trait-k">${G.CATEGORY_META[k]}</div><div class="lb-trait-v">${label(p.traits[k])}<span class="r" style="color:${rarityColor(r)}">${r}</span></div></div>`;}).join('');
   document.getElementById('lb-download-png').onclick=()=>downloadPNG(p);
   document.getElementById('lb-download').onclick=()=>downloadSVG(p);

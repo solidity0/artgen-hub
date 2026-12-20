@@ -546,8 +546,7 @@ function render() {
 
   VG.reset(0, _keepThumbs); _keepThumbs = false; _artCache.clear();
   const baseLabel = formatWithCommas(count) + ' generated · seed ' + formatWithCommas(seed)
-    + (currentTier !== 'any' ? ' · ' + currentTier : '')
-    + (oneOfOneCount > 0 ? ' · ' + formatWithCommas(oneOfOneCount) + ' 1/1' : '');
+    + (currentTier !== 'any' ? ' · ' + currentTier : '');
   document.getElementById('status-label').textContent = baseLabel;
 
   const usedOneOfOneCombos = new Set();
@@ -750,8 +749,8 @@ function openLightbox(idx) {
   const p = currentPieces[idx];
   document.getElementById('lb-preview').innerHTML = p.svg;
   const lbTitleEl = document.getElementById('lb-title');
-  lbTitleEl.textContent = pieceName(p.index) + (p.isOneOfOne ? ' · 1/1' : '');
-  lbTitleEl.classList.toggle('is-1of1', !!p.isOneOfOne);
+  lbTitleEl.textContent = pieceName(p.index);
+  lbTitleEl.classList.remove('is-1of1');
   document.getElementById('lb-traits').innerHTML = Object.entries(p.traits).map(([k, v]) =>
     `<div class="lb-trait"><div class="lb-trait-k">${k}</div><div class="lb-trait-v">${String(v).replace(/_/g, ' ')} <span style="font-size:9px;color:${rarityColor(p.rarity[k])};text-transform:uppercase;">${p.rarity[k]}</span></div></div>`).join('');
   document.getElementById('lb-download-png').onclick = () => downloadPNG(p);
@@ -989,7 +988,7 @@ const VG = (function(){
     el.className = 'tile'; el.dataset.idx = i; el.tabIndex = 0;
     el.setAttribute('role', 'button'); el.setAttribute('aria-label', 'Open #' + p.index);
     ensureRanked();
-    el.innerHTML = `<div class="art"></div><div class="${p.isOneOfOne ? 'tile-label is-1of1' : 'tile-label'}"${p.rarityRank ? ` title="Rarity rank ${p.rarityRank} of ${currentPieces.length}${p.rarityTier ? ' · ' + p.rarityTier : ''}"` : ''}>${pieceName(p.index).replace(/#\d+$/, m => `<span class="no${p.rarityTier ? ' ' + p.rarityTier : ''}">${m}</span>`)}</div>`;
+    el.innerHTML = `<div class="art"></div><div class="tile-label"${p.rarityRank ? ` title="Rarity rank ${p.rarityRank} of ${currentPieces.length}${p.rarityTier ? ' · ' + p.rarityTier : ''}"` : ''}>${pieceName(p.index).replace(/#\d+$/, m => `<span class="no${p.rarityTier ? ' ' + p.rarityTier : ''}">${m}</span>`)}</div>`;
     place(el, i);
     return el;
   }

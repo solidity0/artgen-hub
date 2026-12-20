@@ -2876,7 +2876,7 @@ function render(){
   const pieces=new Array(count); currentPieces=pieces; _isRendering=true;
   VG.reset(0);
 
-  const baseLabel=formatWithCommas(count)+' generated · seed '+formatWithCommas(seed)+(currentTier!=='any'?' · '+currentTier:'')+(ooCount>0?' · '+formatWithCommas(ooCount)+' 1/1':'');
+  const baseLabel=formatWithCommas(count)+' generated · seed '+formatWithCommas(seed)+(currentTier!=='any'?' · '+currentTier:'');
   document.getElementById('status-label').textContent=baseLabel;
 
   // 1/1 variety: every trait draws from its full pool (not forced to the rare tier), and each 1/1
@@ -2991,7 +2991,7 @@ function openLightbox(idx){
   lbIdx = idx;
   const p=currentPieces[idx];
   document.getElementById('lb-preview').innerHTML=getDisplaySVG(p);
-  const lt=document.getElementById('lb-title');lt.textContent=pieceName(p.index) + (p.isOneOfOne ? ' · 1/1' : '');lt.classList.toggle('is-1of1',!!p.isOneOfOne);
+  const lt=document.getElementById('lb-title');lt.textContent=pieceName(p.index);lt.classList.remove('is-1of1');
   { const rares=Object.keys(p.rarity).filter(k=>p.rarity[k]==='rare'&&p.traits[k]!=='none').length, au=p.traits.aura&&p.traits.aura!=='none'?p.traits.aura:'';
     document.getElementById('lb-sub').innerHTML=`<span>${charName(p.index)}</span><span><b>${rares}</b> rare trait${rares===1?'':'s'}</span>${au?`<span class="au">aura · ${au}</span>`:''}`; }
   document.getElementById('lb-traits').innerHTML=Object.entries(p.traits).map(([k,v])=>`<div class="lb-trait r-${p.rarity[k]}"><div class="lb-trait-k">${traitTypeLabel(k)}</div><div class="lb-trait-v">${String(v).replace(/_/g,' ')} <span style="font-size:9px;color:${rarityColor(p.rarity[k])};text-transform:uppercase;">${p.rarity[k]}</span></div></div>`).join('');
@@ -3225,7 +3225,7 @@ const VG = (function(){
     el.className = 'tile'; el.dataset.idx = i; el.tabIndex = 0;
     el.setAttribute('role', 'button'); el.setAttribute('aria-label', 'Open #' + p.index);
     const aura = p.traits.aura && p.traits.aura !== 'none' ? p.traits.aura : '';
-    el.innerHTML = `<div class="art"></div><div class="tile-label${p.isOneOfOne ? ' is-1of1' : ''}${p.isOneOfOne || aura ? ' has-badge' : ''}"><span class="nm"${p.rarityRank ? ` title="Rarity rank ${p.rarityRank} of ${currentPieces.length}${p.rarityTier ? ' · ' + p.rarityTier : ''}"` : ''}>${pieceName(p.index).replace(/#\d+$/, m => `<span class="no${p.rarityTier ? ' ' + p.rarityTier : ''}">${m}</span>`)}</span>${!p.isOneOfOne && aura ? `<span class="bd au">${aura}</span>` : ''}</div>`;
+    el.innerHTML = `<div class="art"></div><div class="tile-label${aura ? ' has-badge' : ''}"><span class="nm"${p.rarityRank ? ` title="Rarity rank ${p.rarityRank} of ${currentPieces.length}${p.rarityTier ? ' · ' + p.rarityTier : ''}"` : ''}>${pieceName(p.index).replace(/#\d+$/, m => `<span class="no${p.rarityTier ? ' ' + p.rarityTier : ''}">${m}</span>`)}</span>${aura ? `<span class="bd au">${aura}</span>` : ''}</div>`;
     place(el, i);
     return el;
   }
