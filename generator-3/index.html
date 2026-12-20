@@ -191,7 +191,7 @@ main { padding:24px; max-width:1280px; margin:0 auto; }
 .tile-label .bd.au { color:var(--orange); }
 .tile-label.is-1of1 { color:var(--white); font-weight:400; }
 /* token number coloured by rarity rank within the batch, like OpenSea: top 1% legendary, 10% epic, 25% rare, 50% uncommon */
-.tile-label .no.uncommon { color:#2fae5f; } .tile-label .no.rare { color:#2081e2; } .tile-label .no.epic { color:#a259ff; } .tile-label .no.legendary { color:#f5a623; }
+.tile-label .no.uncommon, .lb-title .no.uncommon { color:#2fae5f; } .tile-label .no.rare, .lb-title .no.rare { color:#2081e2; } .tile-label .no.epic, .lb-title .no.epic { color:#a259ff; } .tile-label .no.legendary, .lb-title .no.legendary { color:#f5a623; }
 @media(max-width:600px) { .tile-label { height:22px; line-height:22px; font-size:9px; padding:0 1px; } .tile-label .bd { display:none; } }
 .lb-inner { max-width:1180px; }
 @media(min-width:601px) { .lb-body { grid-template-columns:minmax(0,1.35fr) minmax(0,1fr); } } /* phones keep the stacked viewer */
@@ -2671,6 +2671,10 @@ function charName(i) { return G.characterName(i, batchSeed); }
 // a piece is named by its character name plus its number (e.g. "Ireth of the Deep #1"), no collection prefix
 // pieces are artworks, so they're simply numbered: the collection name (from the Name box) + #N,
 // falling back to "Oddling #N" when no name is set
+// the token number, coloured by rarity rank (same colours as the gallery tiles)
+function numberedName(p){ const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  return esc(pieceName(p.index)).replace(/#\d+$/, m => `<span class="no${p.rarityTier ? ' ' + p.rarityTier : ''}"${p.rarityRank ? ` title="Rarity rank ${p.rarityRank}"` : ''}>${m}</span>`); }
+function ensureRankedSafe(){ if (typeof ensureRanked === 'function') ensureRanked(); }
 function pieceName(i) { const n = (document.getElementById('collection-name-input') || {}).value; return ((n && n.trim()) || 'Oddling') + ' #' + i; }
 function getFileSafeName() { return (document.getElementById('collection-name-input').value.trim().toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/(^-|-$)/g,'')) || 'collection'; }
 function getSymbol() { return document.getElementById('collection-symbol-input').value.trim().toUpperCase(); }
@@ -2991,7 +2995,7 @@ function openLightbox(idx){
   lbIdx = idx;
   const p=currentPieces[idx];
   document.getElementById('lb-preview').innerHTML=getDisplaySVG(p);
-  const lt=document.getElementById('lb-title');lt.textContent=pieceName(p.index);lt.classList.remove('is-1of1');
+  const lt=document.getElementById('lb-title');lt.innerHTML = (ensureRankedSafe(), numberedName(p));lt.classList.remove('is-1of1');
   { const rares=Object.keys(p.rarity).filter(k=>p.rarity[k]==='rare'&&p.traits[k]!=='none').length, au=p.traits.aura&&p.traits.aura!=='none'?p.traits.aura:'';
     document.getElementById('lb-sub').innerHTML=`<span>${charName(p.index)}</span><span><b>${rares}</b> rare trait${rares===1?'':'s'}</span>${au?`<span class="au">aura · ${au}</span>`:''}`; }
   document.getElementById('lb-traits').innerHTML=Object.entries(p.traits).map(([k,v])=>`<div class="lb-trait r-${p.rarity[k]}"><div class="lb-trait-k">${traitTypeLabel(k)}</div><div class="lb-trait-v">${String(v).replace(/_/g,' ')} <span style="font-size:9px;color:${rarityColor(p.rarity[k])};text-transform:uppercase;">${p.rarity[k]}</span></div></div>`).join('');
@@ -3225,7 +3229,7 @@ const VG = (function(){
     el.className = 'tile'; el.dataset.idx = i; el.tabIndex = 0;
     el.setAttribute('role', 'button'); el.setAttribute('aria-label', 'Open #' + p.index);
     const aura = p.traits.aura && p.traits.aura !== 'none' ? p.traits.aura : '';
-    el.innerHTML = `<div class="art"></div><div class="tile-label${aura ? ' has-badge' : ''}"><span class="nm"${p.rarityRank ? ` title="Rarity rank ${p.rarityRank} of ${currentPieces.length}${p.rarityTier ? ' · ' + p.rarityTier : ''}"` : ''}>${pieceName(p.index).replace(/#\d+$/, m => `<span class="no${p.rarityTier ? ' ' + p.rarityTier : ''}">${m}</span>`)}</span>${aura ? `<span class="bd au">${aura}</span>` : ''}</div>`;
+    el.innerHTML = `<div class="art"></div><div class="tile-label"><span class="nm"${p.rarityRank ? ` title="Rarity rank ${p.rarityRank} of ${currentPieces.length}${p.rarityTier ? ' · ' + p.rarityTier : ''}"` : ''}>${pieceName(p.index).replace(/#\d+$/, m => `<span class="no${p.rarityTier ? ' ' + p.rarityTier : ''}">${m}</span>`)}</span></div>`;
     place(el, i);
     return el;
   }
