@@ -2054,8 +2054,10 @@ function ensureRanked(){ if (_rankedFor !== currentPieces || currentPieces._rank
 function numberedName(p){ const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
   return esc(pieceName(p.index)).replace(/#\d+$/, m => `<span class="no${p.rarityTier ? ' ' + p.rarityTier : ''}"${p.rarityRank ? ` title="Rarity rank ${p.rarityRank}"` : ''}>${m}</span>`); }
 function ensureRankedSafe(){ if (typeof ensureRanked === 'function') ensureRanked(); }
+// a piece's download name is its display name, e.g. "Oddling #9" (only characters Windows/macOS forbid are dropped)
+function pieceFileName(p){ return pieceName(p.index).replace(/[\\/:*?"<>|]+/g, '').trim(); }
 function pieceName(i) { const n = (document.getElementById('collection-name-input') || {}).value; return ((n && n.trim()) || 'Ink Hound') + ' #' + i; }
-function getFileSafeName() { return (document.getElementById('collection-name-input').value.trim().toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/(^-|-$)/g,'')) || 'inkpups'; }
+function getFileSafeName() { return (document.getElementById('collection-name-input').value.trim().toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/(^-|-$)/g,'')) || pieceName(0).replace(/\s*#\d+$/, '').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/(^-|-$)/g,'') || 'collection'; }
 function getSymbol() { return document.getElementById('collection-symbol-input').value.trim().toUpperCase(); }
 function getDescription() { return document.getElementById('collection-description-input').value.trim(); }
 
@@ -2427,7 +2429,7 @@ const VG = (function(){
 /* ---------- files ---------- */
 function showToast(msg,ms){const t=document.getElementById('toast');t.textContent=msg;t.classList.add('show');clearTimeout(window._tt);window._tt=setTimeout(()=>t.classList.remove('show'),ms||2600);}
 function saveBlob(b, name){const u=URL.createObjectURL(b);const a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),2000);}
-function downloadSVG(p){saveBlob(new Blob([getDisplaySVG(p)],{type:'image/svg+xml'}),getFileSafeName()+'-'+p.index+'.svg');showToast('SVG downloaded');}
+function downloadSVG(p){saveBlob(new Blob([getDisplaySVG(p)],{type:'image/svg+xml'}),pieceFileName(p) + '.svg');showToast('SVG downloaded');}
 // SVG → PNG. Loads the SVG as a data: URL first (sandboxed previews / strict CSPs often block blob: images),
 // falling back to a blob: URL only if data: fails.
 function svgToDataUrl(svg){ return 'data:image/svg+xml;base64,' + btoa(unescape(encodeURIComponent(svg))); }
@@ -2445,7 +2447,7 @@ async function svgToPngBlob(svgString,size){
   const c = await svgToCanvas(svgString,size);
   return new Promise((res,rej)=>c.toBlob(b=>b?res(b):rej(new Error('toBlob')),'image/png'));
 }
-async function downloadPNG(p){try{const b=await svgToPngBlob(ensureSVG(p), 2048);saveBlob(b,getFileSafeName()+'-'+p.index+'.png');showToast('PNG downloaded');}catch(e){showToast('PNG render failed — try SVG');}}
+async function downloadPNG(p){try{const b=await svgToPngBlob(ensureSVG(p), 2048);saveBlob(b,pieceFileName(p) + '.png');showToast('PNG downloaded');}catch(e){showToast('PNG render failed — try SVG');}}
 // Copy the piece as a real PNG image (pastes into X, Discord, Telegram, Photoshop…).
 // The blob promise goes straight into ClipboardItem so Safari keeps the click's user-gesture.
 async function copyImage(p){
@@ -2460,7 +2462,7 @@ async function copyImage(p){
   // Fallback 1: native share sheet (mobile) → Copy / Save image / send to an app
   try{
     const blob = await pngPromise;
-    const file = new File([blob], getFileSafeName()+'-'+p.index+'.png', {type:'image/png'});
+    const file = new File([blob], pieceFileName(p) + '.png', {type:'image/png'});
     if(navigator.canShare && navigator.canShare({files:[file]})){ await navigator.share({files:[file]}); return; }
   }catch(e){ if(e && e.name==='AbortError') return; }
   // Fallback 2: clipboard is blocked here (e.g. an embedded preview). Swap the preview for a real PNG
@@ -3424,7 +3426,7 @@ if (typeof svgToPngBlob === 'function') {
     fileSave(blob, name); return 'downloaded';
   };
   const animOn = () => { try { return !!currentAnimate; } catch (e) { return false; } };
-  const pngName = (p) => getFileSafeName() + '-' + p.index + '.png';
+  const pngName = (p) => pieceFileName(p) + '.png';
   async function pngOf(p) {
     let svg = typeof ensureSVG === 'function' ? ensureSVG(p) : null;
     if (typeof svg !== 'string') svg = p.svg;
@@ -3457,7 +3459,7 @@ if (typeof svgToPngBlob === 'function') {
         const svg = typeof getDisplaySVG === 'function' ? getDisplaySVG(p) : p.svg;
         say('Making animated GIF… 0%', true);
         blob = await hubAnimatedGif(svg, { onProgress: r => say('Making animated GIF… ' + Math.round(r * 100) + '%', true) });
-        name = getFileSafeName() + '-' + p.index + '.gif';
+        name = pieceFileName(p) + '.gif';
       } else {
         blob = await pngOf(p);
         name = pngName(p);

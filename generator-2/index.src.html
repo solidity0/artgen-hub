@@ -343,11 +343,13 @@ function ensureRanked(){ if (_rankedFor !== currentPieces || currentPieces._rank
 function numberedName(p){ const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
   return esc(pieceName(p.index)).replace(/#\d+$/, m => `<span class="no${p.rarityTier ? ' ' + p.rarityTier : ''}"${p.rarityRank ? ` title="Rarity rank ${p.rarityRank}"` : ''}>${m}</span>`); }
 function ensureRankedSafe(){ if (typeof ensureRanked === 'function') ensureRanked(); }
+// a piece's download name is its display name, e.g. "Oddling #9" (only characters Windows/macOS forbid are dropped)
+function pieceFileName(p){ return pieceName(p.index).replace(/[\\/:*?"<>|]+/g, '').trim(); }
 function pieceName(i) { return 'Glyph #' + i; }
 function getFileSafeName() {
   const v = document.getElementById('collection-name-input').value.trim();
   const slug = v.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
-  return slug || 'collection';
+  return slug || pieceName(0).replace(/\s*#\d+$/, '').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/(^-|-$)/g,'') || 'collection';
 }
 function getSymbol() { return document.getElementById('collection-symbol-input').value.trim().toUpperCase(); }
 function getDescription() { return document.getElementById('collection-description-input').value.trim(); }
@@ -646,7 +648,7 @@ function downloadSVG(p) {
   const blob = new Blob([p.svg], { type: 'image/svg+xml' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
-  a.href = url; a.download = getFileSafeName() + '-' + p.index + '.svg';
+  a.href = url; a.download = pieceFileName(p) + '.svg';
   document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
   showToast('SVG downloaded');
 }
@@ -655,7 +657,7 @@ async function downloadPNG(p) {
     const blob = await svgToPngBlob(p.svg, 2048);
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
-    a.href = url; a.download = getFileSafeName() + '-' + p.index + '.png';
+    a.href = url; a.download = pieceFileName(p) + '.png';
     document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
     showToast('PNG downloaded');
   } catch (e) { showToast('PNG render failed — try the SVG instead'); }
@@ -1062,7 +1064,7 @@ async function copyImage(p){
   // Fallback 1: native share sheet (mobile) → Copy / Save image / send to an app
   try {
     const blob = await pngPromise;
-    const file = new File([blob], getFileSafeName() + '-' + p.index + '.png', { type: 'image/png' });
+    const file = new File([blob], pieceFileName(p) + '.png', { type: 'image/png' });
     if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file] }); return; }
   } catch (e) { if (e && e.name === 'AbortError') return; }
   // Fallback 2: clipboard is blocked here (e.g. an embedded preview). Swap the preview for a real PNG
@@ -2029,7 +2031,7 @@ if (typeof svgToPngBlob === 'function') {
     fileSave(blob, name); return 'downloaded';
   };
   const animOn = () => { try { return !!currentAnimate; } catch (e) { return false; } };
-  const pngName = (p) => getFileSafeName() + '-' + p.index + '.png';
+  const pngName = (p) => pieceFileName(p) + '.png';
   async function pngOf(p) {
     let svg = typeof ensureSVG === 'function' ? ensureSVG(p) : null;
     if (typeof svg !== 'string') svg = p.svg;
@@ -2062,7 +2064,7 @@ if (typeof svgToPngBlob === 'function') {
         const svg = typeof getDisplaySVG === 'function' ? getDisplaySVG(p) : p.svg;
         say('Making animated GIF… 0%', true);
         blob = await hubAnimatedGif(svg, { onProgress: r => say('Making animated GIF… ' + Math.round(r * 100) + '%', true) });
-        name = getFileSafeName() + '-' + p.index + '.gif';
+        name = pieceFileName(p) + '.gif';
       } else {
         blob = await pngOf(p);
         name = pngName(p);
