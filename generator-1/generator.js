@@ -682,33 +682,30 @@ function eyesMarkup(shapeId, colorHex, eyeR, glowR, opts) {
   // seeded helper: value in [lo, hi], or 0.5 mid when no rng (keeps determinism testable)
   const rnd = (lo, hi) => lo + ((rng ? rng() : 0.5) * (hi - lo));
   const f2 = n => Number(n).toFixed(2);
+  // both eyes close together, whatever the piece
+  let lidAt = null;
+  const lids = (art, x, y, reach, r, ph) => { if (lidAt === null) lidAt = (+ph) / 4; return lidPose(0, lidAt, art) + lidPose(0.5, lidAt, lidHalf(art, [[x, y, reach]])) + lidPose(1, lidAt, lidShut(x, y, r, colorHex, Math.max(3.5, eyeR * 0.2))); };
 
   let body;
 
   if (shapeId === 'round_glow' || shapeId === 'radiant_glow') {
     body = [cxL, cxR].map(cx => {
-      let glowAnim = '', blink = '';
+      let glowAnim = '', bph = 0;
       if (animate) {
         // breathing pulse: the two glow rings swell/fade. Per-eye phase offset so
         // the pair doesn't pulse in lockstep.
         const dur = f2(rnd(2.6, 4.2));
         const phase = f2(rnd(0, 1.5));
         glowAnim = `<animate attributeName="opacity" values="0.15;0.32;0.15" dur="${dur}s" begin="-${phase}s" repeatCount="indefinite"/>`;
-        // eye-local blink: squash ONLY the eyeball+pupil vertically about the eye
-        // center. The glow rings stay put, so the iris closes without any rect on
-        // the head. Long seeded cycle, fast close, staggered per eye.
-        const bdur = f2(rnd(4.5, 7.5));
-        const bphase = f2(rnd(0, 4));
-        blink = `<animateTransform attributeName="transform" type="scale" additive="sum" values="1 1;1 1;1 0.05;1 1;1 1" keyTimes="0;0.9;0.95;1;1" dur="${bdur}s" begin="-${bphase}s" repeatCount="indefinite"/>`;
+        rnd(); bph = rnd(0, 4); // (draw kept)
       }
       const outerAnim = animate ? glowAnim : '';
       const innerAnim = animate ? glowAnim.replace('0.15;0.32;0.15', '0.25;0.45;0.25') : '';
-      const eyeball = animate
-        ? `<g transform="translate(${cx} ${cy})">${blink}<circle cx="0" cy="0" r="${eyeR}" fill="${colorHex}"/><circle cx="0" cy="0" r="${Math.round(eyeR * 0.3)}" fill="#0a0a0a"/></g>`
-        : `<circle cx="${cx}" cy="${cy}" r="${eyeR}" fill="${colorHex}"/><circle cx="${cx}" cy="${cy}" r="${Math.round(eyeR * 0.3)}" fill="#0a0a0a"/>`;
-      return `<circle cx="${cx}" cy="${cy}" r="${glowR[1]}" fill="${colorHex}" opacity="0.15">${outerAnim}</circle>`
+      const eyeball = `<circle cx="${cx}" cy="${cy}" r="${eyeR}" fill="${colorHex}"/><circle cx="${cx}" cy="${cy}" r="${Math.round(eyeR * 0.3)}" fill="#0a0a0a"/>`;
+      const art = `<circle cx="${cx}" cy="${cy}" r="${glowR[1]}" fill="${colorHex}" opacity="0.15">${outerAnim}</circle>`
            + `<circle cx="${cx}" cy="${cy}" r="${glowR[0]}" fill="${colorHex}" opacity="0.25">${innerAnim}</circle>`
            + eyeball;
+      return animate ? lids(art, cx, cy, glowR[1] + 2, eyeR, bph) : art;
     }).join('');
   }
   else if (shapeId === 'glitch') {
@@ -754,35 +751,31 @@ function eyesMarkup(shapeId, colorHex, eyeR, glowR, opts) {
     const eyeCy = noMouth ? cy : cy - 10;
     const bigR = Math.round(eyeR * 1.3);
     const bigGlow = glowR;
-    let glowAnim = '', blink = '';
+    let glowAnim = '', bph = 0;
     if (animate) {
       const dur = f2(rnd(2.6, 4.2));
       glowAnim = `<animate attributeName="opacity" values="0.15;0.32;0.15" dur="${dur}s" repeatCount="indefinite"/>`;
-      const bdur = f2(rnd(4.5, 7.5));
-      const bphase = f2(rnd(0, 4));
-      blink = `<animateTransform attributeName="transform" type="scale" additive="sum" values="1 1;1 1;1 0.05;1 1;1 1" keyTimes="0;0.9;0.95;1;1" dur="${bdur}s" begin="-${bphase}s" repeatCount="indefinite"/>`;
+      rnd(); bph = rnd(0, 4); // (draw kept)
     }
     const innerAnim = animate ? glowAnim.replace('0.15;0.32;0.15', '0.25;0.45;0.25') : '';
-    const eyeball = animate
-      ? `<g transform="translate(${cx} ${eyeCy})">${blink}<circle cx="0" cy="0" r="${bigR}" fill="${colorHex}"/><circle cx="0" cy="0" r="${Math.round(bigR * 0.3)}" fill="#0a0a0a"/></g>`
-      : `<circle cx="${cx}" cy="${eyeCy}" r="${bigR}" fill="${colorHex}"/><circle cx="${cx}" cy="${eyeCy}" r="${Math.round(bigR * 0.3)}" fill="#0a0a0a"/>`;
+    const eyeball = `<circle cx="${cx}" cy="${eyeCy}" r="${bigR}" fill="${colorHex}"/><circle cx="${cx}" cy="${eyeCy}" r="${Math.round(bigR * 0.3)}" fill="#0a0a0a"/>`;
     body = `<circle cx="${cx}" cy="${eyeCy}" r="${bigGlow[1]}" fill="${colorHex}" opacity="0.15">${animate ? glowAnim : ''}</circle>`
          + `<circle cx="${cx}" cy="${eyeCy}" r="${bigGlow[0]}" fill="${colorHex}" opacity="0.25">${innerAnim}</circle>`
          + eyeball;
+    if (animate) body = lids(body, cx, eyeCy, Math.max(bigR, bigGlow[1]) + 2, bigR, bph);
   }
   else if (shapeId === 'x_dead') {
     const w = Math.round(eyeR * 0.8), sw = Math.round(eyeR * 0.32);
-    // animated: both Xs blink together, squashing shut about their centre and opening again, now and then
+    // animated: both Xs blink together, now and then
     // (same number of seeded draws as before, so every other animation on the piece keeps its timing)
-    let blinkDur = 0, blinkAt = 0;
+    let blinkAt = 0;
     body = [cxL, cxR].map((cx, k) => {
       const xs = `<line x1="${cx - w}" y1="${cy - w}" x2="${cx + w}" y2="${cy + w}" stroke="${colorHex}" stroke-width="${sw}" stroke-linecap="round"/>`
            + `<line x1="${cx + w}" y1="${cy - w}" x2="${cx - w}" y2="${cy + w}" stroke="${colorHex}" stroke-width="${sw}" stroke-linecap="round"/>`;
       if (!animate) return `<g opacity="1">${xs}</g>`;
-      const d = f2(rnd(3.6, 6)), ph = f2(rnd(0, 3));
-      if (!k) { blinkDur = d; blinkAt = ph; }
-      return `<g transform="translate(${cx} ${cy})"><g><animateTransform attributeName="transform" type="scale" values="1 1;1 1;1 0.08;1 1;1 1" keyTimes="0;0.88;0.93;0.98;1" dur="${blinkDur}s" begin="-${blinkAt}s" repeatCount="indefinite"/>`
-           + `<g transform="translate(${-cx} ${-cy})">${xs}</g></g></g>`;
+      rnd(); const ph = rnd(0, 3);
+      if (!k) blinkAt = ph / 3 * 4;
+      return lids(xs, cx, cy, w + sw, eyeR, blinkAt);
     }).join('');
   }
   else if (shapeId === 'void_stare') {
@@ -823,14 +816,10 @@ function eyesMarkup(shapeId, colorHex, eyeR, glowR, opts) {
     // elaborate design).
     const r = Math.round(eyeR * 0.35);
     body = [cxL, cxR].map(cx => {
-      let blink = '';
-      if (animate) {
-        const bdur = f2(rnd(4, 7)), bphase = f2(rnd(0, 3));
-        blink = `<animateTransform attributeName="transform" type="scale" additive="sum" values="1 1;1 1;1 0.1;1 1;1 1" keyTimes="0;0.92;0.96;1;1" dur="${bdur}s" begin="-${bphase}s" repeatCount="indefinite"/>`;
-      }
-      return animate
-        ? `<g transform="translate(${cx} ${cy})">${blink}<circle cx="0" cy="0" r="${r}" fill="${colorHex}"/></g>`
-        : `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${colorHex}"/>`;
+      const dot = `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${colorHex}"/>`;
+      if (!animate) return dot;
+      rnd(); const ph = rnd(0, 3); // (draws kept)
+      return lids(dot, cx, cy, r + 2, r * 1.3, ph / 3 * 4);
     }).join('');
   }
   else if (shapeId === 'spiral' || shapeId === 'void_spiral') {
@@ -1336,6 +1325,27 @@ function accessoryMarkup(rng, accId, eyeCtx) {
 // Added only to the animated variant, so the still art is byte-identical. Small dots / stars twinkle,
 // soft clouds and haze drift, and an ambient layer (a slow drifting light and a few rising motes)
 // sits behind the character. Timing comes from its own seeded stream, so no trait ever moves.
+// ---------- eyelid blink (animate on) ----------
+// Same blink as Generator 3: a lid comes down (half, shut, half) on exact 12 fps frames of the 6 s loop. The eye never
+// squashes, and each pose is switched by opacity, so no clip ever moves. at: 0..1, where in the loop the blink falls.
+function lidPose(cover, at, inner) {
+  const a = 6 + Math.round(Math.max(0, Math.min(1, at)) * 54), on = [0, 0.5, 1, 0.5, 0].map((c) => (c === cover ? 1 : 0));
+  return `<g opacity="${on[0]}"><animate attributeName="opacity" values="${on.join(';')}" keyTimes="0;${[a, a + 1, a + 3, a + 4].map((k) => (k / 72).toFixed(4)).join(';')}" calcMode="discrete" dur="6s" repeatCount="indefinite"/>${inner}</g>`;
+}
+// the closed eye: a soft downward curve
+function lidShut(x, y, r, col, w) {
+  const n = (v) => (+v).toFixed(1);
+  return `<path d="M${n(x - r * 0.85)},${n(y + 1)} Q${n(x)},${n(y + r * 0.6)} ${n(x + r * 0.85)},${n(y + 1)}" stroke="${col}" stroke-width="${n(w)}" fill="none" stroke-linecap="round"/>`;
+}
+// the eyes with their top half hidden by a still, softly arched clip. The id is named after the shape it holds, so it
+// means the same thing in every copy on a page. eyes: [x, y, reach, keepWhole]
+function lidHalf(body, eyes) {
+  const n = (v) => (+v).toFixed(1);
+  const d = eyes.map(([x, y, R, keep]) => { const top = keep ? y - R : y, k = keep ? 0 : R * 0.18; return `M${n(x - R)},${n(top + k)} Q${n(x)},${n(top - k)} ${n(x + R)},${n(top + k)} V${n(y + R + 4)} H${n(x - R)} Z`; }).join(' ');
+  const id = 'lh' + d.replace(/[^\d]+/g, '_');
+  return `<clipPath id="${id}"><path d="${d}"/></clipPath><g clip-path="url(#${id})">${body}</g>`;
+}
+
 function liveBg(m, seed, index, hints) {
   hints = hints || {};
   const r = mulberry32((((seed ?? 0) * 7717) + (index | 0) * 313 + 9) >>> 0);
