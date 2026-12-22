@@ -1241,6 +1241,8 @@ document.addEventListener('keydown', e => {
   else if ((e.key === 'c' || e.key === 'C') && !e.metaKey && !e.ctrlKey) copyImage(currentPieces[lbIdx]);
 });
 document.getElementById('grid').addEventListener('keydown', e => { if (e.key !== 'Enter' && e.key !== ' ') return; const t = e.target.closest('.tile'); if (!t) return; e.preventDefault(); openLightbox(parseInt(t.dataset.idx, 10)); });
+// Enter in Supply / Seed / 1/1 runs Generate (main keyboard and numpad Enter alike)
+['count-input','seed-input','oneofone-input'].forEach(id => { const el = document.getElementById(id); if (el) el.addEventListener('keydown', e => { if (e.key !== 'Enter' || e.isComposing) return; e.preventDefault(); document.getElementById('generate-btn').click(); }); });
 
 document.getElementById('chain-controls').addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;currentChain=b.dataset.chain;document.querySelectorAll('#chain-controls .chip').forEach(c=>c.classList.remove('active'));b.classList.add('active');applyChainTheme(currentChain);});
 document.getElementById('collection-name-input').addEventListener('input',()=>{const v=document.getElementById('collection-name-input').value.trim();document.getElementById('h1-text').textContent=v||'WYRDS';document.title=(v||'WYRDS')+' — Generator';});

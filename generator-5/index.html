@@ -2559,6 +2559,8 @@ document.getElementById('tier-controls').addEventListener('click',e=>{const b=e.
 document.getElementById('controls').addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;const key=b.dataset.key,id=b.dataset.id,row=b.parentElement;if(id===''){locks[key]=[];row.querySelectorAll('.chip').forEach(c=>c.classList.remove('active'));b.classList.add('active');return;}const i=locks[key].indexOf(id);if(i===-1){locks[key].push(id);b.classList.add('active');}else{locks[key].splice(i,1);b.classList.remove('active');}const rc=row.querySelector('.chip[data-id=""]');if(locks[key].length===0){if(rc)rc.classList.add('active');}else{if(rc)rc.classList.remove('active');}});
 document.getElementById('grid').addEventListener('click',e=>{const t=e.target.closest('.tile');if(!t)return;openLightbox(parseInt(t.dataset.idx,10));});
 document.getElementById('grid').addEventListener('keydown',e=>{if(e.key!=='Enter'&&e.key!==' ')return;const t=e.target.closest('.tile');if(!t)return;e.preventDefault();openLightbox(parseInt(t.dataset.idx,10));});
+// Enter in Supply / Seed / 1/1 runs Generate (main keyboard and numpad Enter alike)
+['count-input','seed-input','oneofone-input'].forEach(id => { const el = document.getElementById(id); if (el) el.addEventListener('keydown', e => { if (e.key !== 'Enter' || e.isComposing) return; e.preventDefault(); document.getElementById('generate-btn').click(); }); });
 document.getElementById('animate-toggle').title='Brings every character to life: the gallery, the viewer and SVG / OpenSea exports all animate.';
 document.getElementById('animate-toggle').addEventListener('click',()=>{
   currentAnimate=!currentAnimate;
