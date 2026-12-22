@@ -620,6 +620,26 @@ function sparkFlash(inner, d, b, lo) {
 // Added only to the animated variant, so the still art is byte-identical. Small dots / stars twinkle,
 // soft clouds and haze drift, and an ambient layer (a slow drifting light and a few rising motes)
 // sits behind the character. Timing comes from its own seeded stream, so no trait ever moves.
+// ---------- eyelid blink (animate on) ----------
+// Same blink as Generator 3: a lid comes down (half, shut, half) on exact 12 fps frames of the 6 s loop. The eye never
+// squashes, and each pose is switched by opacity, so no clip ever moves. at: 0..1, where in the loop the blink falls.
+function lidPose(cover, at, inner) {
+  const a = 6 + Math.round(Math.max(0, Math.min(1, at)) * 54), on = [0, 0.5, 1, 0.5, 0].map((c) => (c === cover ? 1 : 0));
+  return `<g opacity="${on[0]}"><animate attributeName="opacity" values="${on.join(';')}" keyTimes="0;${[a, a + 1, a + 3, a + 4].map((k) => (k / 72).toFixed(4)).join(';')}" calcMode="discrete" dur="6s" repeatCount="indefinite"/>${inner}</g>`;
+}
+// the closed eye: a soft downward curve
+function lidShut(x, y, r, col, w) {
+  const n = (v) => (+v).toFixed(1);
+  return `<path d="M${n(x - r * 0.85)},${n(y + 1)} Q${n(x)},${n(y + r * 0.6)} ${n(x + r * 0.85)},${n(y + 1)}" stroke="${col}" stroke-width="${n(w)}" fill="none" stroke-linecap="round"/>`;
+}
+// the eyes with their top half hidden by a still, softly arched clip. The id is named after the shape it holds, so it
+// means the same thing in every copy on a page. eyes: [x, y, reach, keepWhole]
+function lidHalf(body, eyes) {
+  const n = (v) => (+v).toFixed(1);
+  const d = eyes.map(([x, y, R, keep]) => { const top = keep ? y - R : y, k = keep ? 0 : R * 0.18; return `M${n(x - R)},${n(top + k)} Q${n(x)},${n(top - k)} ${n(x + R)},${n(top + k)} V${n(y + R + 4)} H${n(x - R)} Z`; }).join(' ');
+  const id = 'lh' + d.replace(/[^\d]+/g, '_');
+  return `<clipPath id="${id}"><path d="${d}"/></clipPath><g clip-path="url(#${id})">${body}</g>`;
+}
 function liveBg(m, seed, index, hints) {
   hints = hints || {};
   const r = mulberry32((((seed ?? 0) * 7717) + (index | 0) * 313 + 9) >>> 0);
@@ -747,7 +767,7 @@ function ambientBg(x, y, w, h, uid, seed, index) {
       `<clipPath id="hc${uid}"><path d="${headD}"/></clipPath></defs>`;
 
     { const bgm = backgroundMarkup(rng, t.background, bgBase, ink, uid, animate);
-      svg += animate ? sceneWrap(liveBg(bgm, piece.seed, piece.index), ({ static: 'jitter', void: 'breathe drift', blood: 'drift', fog: 'drift', smoke: 'drift rise', hatch: 'drift', paper: 'drift' })[t.background] || 'drift', piece.seed, piece.index, WIDTH, HEIGHT) + ambientBg(0, 0, WIDTH, HEIGHT, uid + '_' + piece.index, piece.seed, piece.index) : bgm; }
+      svg += animate ? sceneWrap(liveBg(bgm, piece.seed, piece.index), t.background === 'smoke' ? 'rise' : '' /* the scene holds still, only its specks move (as in Gen 3); fading it let the page show through as a grey flash */, piece.seed, piece.index, WIDTH, HEIGHT) + ambientBg(0, 0, WIDTH, HEIGHT, uid + '_' + piece.index, piece.seed, piece.index) : bgm; }
 
     const headStart = svg.length;
     // live: only the head moves (ears, head, face), pivoting where it meets the neck; the neck and chest stay put.
@@ -1264,15 +1284,15 @@ function ambientBg(x, y, w, h, uid, seed, index) {
     /* eyes */
     // animate: every eye blinks (both together, own seeded rhythm per piece); pupils glance around
     const er = mulberry32(hashSeed(String(uid), 'eyes-anim'));
-    const blinkDur = (3.2 + er() * 2.6).toFixed(2), blinkAt = (er() * 3).toFixed(2), lookDur = (4 + er() * 3).toFixed(2);
-    const blink = (inner, x, y) => animate ? `<g transform="translate(${f(x)} ${f(y)})"><g><animateTransform attributeName="transform" type="scale" values="1 1;1 1;1 0.08;1 1;1 1" keyTimes="0;0.9;0.94;0.98;1" dur="${blinkDur}s" begin="-${blinkAt}s" repeatCount="indefinite"/><g transform="translate(${f(-x)} ${f(-y)})">${inner}</g></g></g>` : inner;
+    er(); const blinkAt = er(), lookDur = (4 + er() * 3).toFixed(2);
     const look = (inner) => animate ? `<g><animateTransform attributeName="transform" type="translate" values="0 0;0 0;2.6 0;2.6 0;-2.6 0.6;-2.6 0.6;0 0" keyTimes="0;0.2;0.28;0.48;0.56;0.8;1" dur="${lookDur}s" repeatCount="indefinite"/>${inner}</g>` : inner;
     {
       for (const e of eyes) {
         const { x, y, r } = e;
         if (halo) s += `<circle cx="${f(x)}" cy="${f(y)}" r="${f(r + 7)}" fill="${headFill}"/>`;
-        s += glow(x, y, r * (t.eyes === 'hollow' ? 1.3 : 1.45));
-        const eyeStart = s.length;
+        const halo5 = glow(x, y, r * (t.eyes === 'hollow' ? 1.3 : 1.45));
+        if (!animate) s += halo5;
+        const eyeStart = s.length; let tear = '';
         // every eye is a real eye: a coloured iris with a darker rim, a pupil and two catch-lights. Each style adds its
         // own twist on top (spiral or starburst iris, slit pupil, a dead clouded eye, a black eye, a bloody tear).
         const iris = eyeHex || '#6b4a24';
@@ -1318,20 +1338,27 @@ function ambientBg(x, y, w, h, uid, seed, index) {
             const R = r * 1.15;
             s += realEye(R, iris, { pupil: 0.5 });
             const len = 16 + rng() * 18, bx = x + jit(rng, 3);
-            s += `<path d="M${f(bx - 2.4)},${f(y + R - 1)}L${f(bx - 1.6)},${f(y + R + len)}Q${f(bx)},${f(y + R + len + 6)} ${f(bx + 1.6)},${f(y + R + len)}L${f(bx + 2.4)},${f(y + R - 1)}Z" fill="#c0001a"/>`;
+            tear = `<path d="M${f(bx - 2.4)},${f(y + R - 1)}L${f(bx - 1.6)},${f(y + R + len)}Q${f(bx)},${f(y + R + len + 6)} ${f(bx + 1.6)},${f(y + R + len)}L${f(bx + 2.4)},${f(y + R - 1)}Z" fill="#c0001a"/>`;
             break;
           }
           case 'puppy': s += realEye(r * 1.3, eyeHex || '#3a2416', { pupil: 0.62 }); break;
         }
-        if (t.eyes !== 'puppy') {
-          // almond lids: inner corner low toward the nose, outer corner a little higher; heavier upper lid
+        // almond lids: inner corner low toward the nose, outer corner a little higher; heavier upper lid, which
+        // comes down over the eye in a blink (drop: 0 open, 1 half, 2 shut)
+        const almond = (drop) => {
+          if (t.eyes === 'puppy') return '';
           const sd = x < HX ? -1 : 1, R = t.eyes === 'hollow' ? r * 1.15 : r;
           const ix = x + sd * R * 1.75, iy = y + R * 0.3, ox = x - sd * R * 1.7, oy = y - R * 0.15;
-          s += `<path d="M${f(ix)},${f(iy)}Q${f(x + sd * R * 0.2)},${f(y - R * 1.75)} ${f(ox)},${f(oy)}" fill="none" stroke="${featInk}" stroke-width="2.2" stroke-linecap="round"/>`;
-          s += `<path d="M${f(ix)},${f(iy)}Q${f(x)},${f(y + R * 1.55)} ${f(ox)},${f(oy)}" fill="none" stroke="${featInk}" stroke-width="1.3" stroke-linecap="round" opacity=".8"/>`;
-          s += `<path d="M${f(ix)},${f(iy)}q${f(sd * 2)},${f(5)} ${f(sd * 1)},${f(10)}" fill="none" stroke="${featInk}" stroke-width="1.2" stroke-linecap="round" opacity=".6"/>`;
-        }
-        if (animate) s = s.slice(0, eyeStart) + blink(s.slice(eyeStart), x, y);
+          let a = '';
+          if (drop < 2) a += `<path d="M${f(ix)},${f(iy)}Q${f(x + sd * R * 0.2)},${f(y - R * (drop ? 0.3 : 1.75))} ${f(ox)},${f(oy)}" fill="none" stroke="${featInk}" stroke-width="2.2" stroke-linecap="round"/>`;
+          a += `<path d="M${f(ix)},${f(iy)}Q${f(x)},${f(y + R * 1.55)} ${f(ox)},${f(oy)}" fill="none" stroke="${featInk}" stroke-width="${drop < 2 ? 1.3 : 2.2}" stroke-linecap="round"${drop < 2 ? ' opacity=".8"' : ''}/>`;
+          return a + `<path d="M${f(ix)},${f(iy)}q${f(sd * 2)},${f(5)} ${f(sd * 1)},${f(10)}" fill="none" stroke="${featInk}" stroke-width="1.2" stroke-linecap="round" opacity=".6"/>`;
+        };
+        if (animate) {
+          const ball = s.slice(eyeStart), reach = r * 1.3 + 4;
+          s = s.slice(0, eyeStart) + lidPose(0, blinkAt, halo5 + ball + almond(0)) + lidPose(0.5, blinkAt, lidHalf(halo5 + ball, [[x, y, reach]]) + almond(1))
+            + lidPose(1, blinkAt, t.eyes === 'puppy' ? lidShut(x, y, r * 1.3, featInk, 2.4) : almond(2)) + tear;
+        } else s += tear + almond(0);
       }
     }
 

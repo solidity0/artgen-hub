@@ -179,9 +179,9 @@ function drawPaper(bg, paper, rng) {
 
 // doodles sit in a band hugging the figure (denser above the head), never off in the corners
 function drawDoodles(kind, rng, live, inkCol) {
-  if (kind.id === 'none') return '';
+  if (kind.id === 'none') return [];
   const n = { busy: 13, some: 10, lots: 17, stars_only: 10 }[kind.id] || 12;
-  const placed = []; let s = '';
+  const placed = [], items = [];
   for (let tries = 0; placed.length < n && tries < 900; tries++) {
     const a = Math.PI * (0.9 + rng() * 1.2), d = rng();
     const x = 240 + Math.cos(a) * (118 + d * 92), y = 176 + Math.sin(a) * (104 + d * 70);
@@ -208,9 +208,35 @@ function drawDoodles(kind, rng, live, inkCol) {
       fl = `<animateMotion path="M${R} 0 A${R} ${R} 0 1 ${dir} ${-R} 0 A${R} ${R} 0 1 ${dir} ${R} 0" dur="${dur}s" begin="-${f(AR() * 6)}s" repeatCount="indefinite"/>`;
       if (AR() < 0.55) { const sd = AR() < 0.5 ? 360 : -360; spin = `<animateTransform attributeName="transform" type="rotate" values="0;${sd}" dur="${f(4 + AR() * 6)}s" additive="sum" repeatCount="indefinite"/>`; }
     }
-    s += `<g transform="translate(${f(x)} ${f(y)})"><g>${fl}<g transform="rotate(${rot}) scale(1.75)">${spin}${g}</g></g></g>`;
+    items.push({ x, y, svg: `<g>${fl}<g transform="rotate(${rot}) scale(1.75)">${spin}${g}</g></g>` });
   }
-  return s;
+  return items;
+}
+// doodles never sit on the head, its toppers or its ears: any that would is moved to a free spot (own seeded stream,
+// so nothing else on the piece changes), or left out when the page is full. busy: [x, y, radius] on the page
+function layDoodles(items, busy, r) {
+  const clear = (x, y) => busy.every(([bx, by, br]) => (bx - x) ** 2 + (by - y) ** 2 > (br + 30) ** 2), done = items.filter((d) => clear(d.x, d.y));
+  for (const d of items) {
+    if (done.includes(d)) continue;
+    for (let k = 0; k < 500; k++) {
+      const x = 34 + r() * 412, y = 34 + r() * 272, gap = k < 300 ? 50 : 44;
+      if (!clear(x, y) || (y > 170 && Math.abs(x - 240) < 118) || done.some((q) => (q.x - x) ** 2 + (q.y - y) ** 2 < gap * gap)) continue;
+      done.push({ x, y, svg: d.svg }); break;
+    }
+  }
+  return done.map((d) => `<g transform="translate(${f(d.x)} ${f(d.y)})">${d.svg}</g>`).join('');
+}
+// what the head, topper and ears take up, in head units
+function headSpace(g, topper, ears) {
+  const x = g.cx, t = g.top, [lx, ly] = g.sL, [rx, ry] = g.sR, out = [];
+  for (let a = -0.5; a <= 0.51; a += 0.25) for (let b = 0.1; b < 1; b += 0.2) out.push([x + a * (rx - lx), t + b * (g.hb - t), 10]);
+  const T = { ball_antenna: [[x, t - 20, 6], [x - 15, t - 44, 10], [x, t - 44, 10], [x + 15, t - 44, 10]], twin_bobbles: [[x - 41, t - 45, 12], [x + 41, t - 45, 12], [x - 24, t - 18, 4], [x + 24, t - 18, 4]],
+    propeller: [-44, -22, 0, 22, 44].map((k) => [x + k, t - 32, 8]), spark: [[x, t - 50, 24], [x, t - 16, 4]], halo: [-24, 0, 24].map((k) => [x + k, t - 30, 16]),
+    egg_stick: [[x + 6, t - 52, 20], [x, t - 18, 4]], windup_key: [[x - 18, t - 36, 15], [x + 18, t - 36, 15]], flower_pot: [[x, t - 66, 16], [x, t - 38, 6], [x, t - 14, 16]] }[topper] || [];
+  if (topper === 'coil') { T.push([x, t - 30, 26]); const H = (ly + ry) / 2 - t + 50; for (let i = 0; i <= 16; i++) { const u = i / 16, w = Math.sin(Math.PI * u); T.push([lx + 4 + (rx - lx - 8) * u + (u < 0.5 ? -1 : 1) * Math.pow(Math.abs(Math.cos(Math.PI * u)), 0.6) * w * 34, ly + (ry - ly) * u - w * H - 11, 12]); } }
+  const E = { ball_rods: [[lx - 33, ly - 26, 13], [rx + 33, ry - 26, 13]], discs: [[lx - 3, ly, 16], [rx + 3, ry, 16]], bolts: [[lx - 18, ly, 12], [rx + 18, ry, 12]], dish: [[lx - 26, ly - 9, 17], [rx + 26, ry - 9, 17]],
+    lollipop: [[rx + 44, ry - 48, 18], [rx + 20, ry - 22, 5]], crank: [[lx - 22, ly, 8], [lx - 22, ly + 26, 9]], pipes: [[lx - 18, ly - 50, 9], [rx + 18, ry - 50, 9], [lx - 18, ly - 18, 8], [rx + 18, ry - 18, 8]] }[ears] || [];
+  return out.concat(T, E);
 }
 
 // ---------- head ----------
@@ -750,7 +776,11 @@ function renderFromTraits(picks, index, seed, opts) {
   // the hand-drawn wobble filter is skipped while animating (it would be redrawn every frame)
   const hd = ''; // crisp lines: the old wobble filter softened every edge
   const lean = f((rng() - 0.5) * 8);
-  s += `<g${hd}><g>${dark ? `<g filter="url(#lo${HID})">${doodles}</g>` : doodles}<g id="fg2${HID}" transform="translate(240 434) rotate(${lean}) scale(.86) translate(-240 -434) translate(0 ${jump})"><g>${bob}<g>${bob2}${r}</g></g></g></g></g>`;
+  // head units -> page: tilt and scale about the neck, then the whole figure's lean, scale and jump
+  const turn = (x, y, a, k) => { const c = Math.cos(a * Math.PI / 180) * k, q = Math.sin(a * Math.PI / 180) * k; return [x * c - y * q, x * q + y * c]; };
+  const busy = headSpace(g, p.topper.id, p.ears.id).map(([x, y, r0]) => { const [hx, hy] = turn(x - g.cx, y - (g.hb - 4), +tilt, HS), [bx, by] = turn(hx + g.cx - 240, hy + g.hb - 4 + drop + jump - 434, +lean, 0.86); return [bx + 240, by + 434, r0 * HS * 0.86]; });
+  const doodleArt = layDoodles(doodles, busy, mulberry32(((seed ?? 0) * 8111 + index * 197 + 23) >>> 0));
+  s += `<g${hd}><g>${dark ? `<g filter="url(#lo${HID})">${doodleArt}</g>` : doodleArt}<g id="fg2${HID}" transform="translate(240 434) rotate(${lean}) scale(.86) translate(-240 -434) translate(0 ${jump})"><g>${bob}<g>${bob2}${r}</g></g></g></g></g>`;
   return `<svg width="480" height="480" viewBox="0 0 480 480" xmlns="http://www.w3.org/2000/svg" shape-rendering="geometricPrecision">${s}</svg>`;
 }
 

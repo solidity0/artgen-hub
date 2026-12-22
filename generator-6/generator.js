@@ -702,7 +702,7 @@ function drawSunken(jx, skinHex) {
     path(`M${x-14} ${EYE_Y+14} Q${x} ${EYE_Y+22} ${x+14} ${EYE_Y+14}`, 'none', { stroke: c, sw: 2.5, opacity: 0.7 })).join('');
 }
 
-function drawEyes(style, jx, skinHex) {
+function drawEyes(style, jx, skinHex, part) { // part: 'eyes' or 'drips' (the blood stays put while the eyes blink)
   const { ink } = faceInk(skinHex);
   const xs = [EYE_LX + jx*EYE_JITTER, EYE_RX + jx*EYE_JITTER], y = EYE_Y;
   const socketRim = luma(skinHex) < 60 ? { stroke: '#5a5a5a', sw: 2 } : { stroke: false };
@@ -749,10 +749,9 @@ function drawEyes(style, jx, skinHex) {
     });
   } else if (style === 'bleeding') {
     xs.forEach((x, i) => {
-      s += ellipse(x, y, 10, 12, '#07070a', socketRim);
-      s += circle(x + 3, y - 3, 2, '#ffffff', { stroke: false, opacity: 0.8 });
+      if (part !== 'drips') s += ellipse(x, y, 10, 12, '#07070a', socketRim) + circle(x + 3, y - 3, 2, '#ffffff', { stroke: false, opacity: 0.8 });
       const len = i ? 30 : 42, bx = x - 2 + i * 3;
-      s += path(`M${bx-3} ${y+9} Q${bx-2} ${y+len*0.6} ${bx-4} ${y+len} Q${bx} ${y+len+7} ${bx+4} ${y+len} Q${bx+2} ${y+len*0.6} ${bx+3} ${y+9} Z`, BLOOD, { stroke: false });
+      if (part !== 'eyes') s += path(`M${bx-3} ${y+9} Q${bx-2} ${y+len*0.6} ${bx-4} ${y+len} Q${bx} ${y+len+7} ${bx+4} ${y+len} Q${bx+2} ${y+len*0.6} ${bx+3} ${y+9} Z`, BLOOD, { stroke: false });
     });
   } else if (style === 'stitched') {
     xs.forEach(x => {
@@ -855,7 +854,7 @@ const HAIR_SHAPES = {
     front: 'M128 110 Q124 70 132 44 Q140 30 200 28 Q260 30 268 44 Q276 70 272 110 Q236 98 200 98 Q164 98 128 110 Z'
   },
   afro: {
-    back: 'M200 22 C260 22 296 54 296 110 C296 146 286 170 276 180 L124 180 C114 170 104 146 104 110 C104 54 140 22 200 22 Z',
+    back: 'M200 32 C260 32 296 60 296 112 C296 146 286 170 276 180 L124 180 C114 170 104 146 104 112 C104 60 140 32 200 32 Z',
     front: 'M120 134 Q124 82 200 80 Q276 82 280 134 Q244 112 200 114 Q156 112 120 134 Z'
   },
   spiky: {
@@ -1194,6 +1193,26 @@ function sparkFlash(inner, d, b, lo) {
 // Added only to the animated variant, so the still art is byte-identical. Small dots / stars twinkle,
 // soft clouds and haze drift, and an ambient layer (a slow drifting light and a few rising motes)
 // sits behind the character. Timing comes from its own seeded stream, so no trait ever moves.
+// ---------- eyelid blink (animate on) ----------
+// Same blink as Generator 3: a lid comes down (half, shut, half) on exact 12 fps frames of the 6 s loop. The eye never
+// squashes, and each pose is switched by opacity, so no clip ever moves. at: 0..1, where in the loop the blink falls.
+function lidPose(cover, at, inner) {
+  const a = 6 + Math.round(Math.max(0, Math.min(1, at)) * 54), on = [0, 0.5, 1, 0.5, 0].map((c) => (c === cover ? 1 : 0));
+  return `<g opacity="${on[0]}"><animate attributeName="opacity" values="${on.join(';')}" keyTimes="0;${[a, a + 1, a + 3, a + 4].map((k) => (k / 72).toFixed(4)).join(';')}" calcMode="discrete" dur="6s" repeatCount="indefinite"/>${inner}</g>`;
+}
+// the closed eye: a soft downward curve
+function lidShut(x, y, r, col, w) {
+  const n = (v) => (+v).toFixed(1);
+  return `<path d="M${n(x - r * 0.85)},${n(y + 1)} Q${n(x)},${n(y + r * 0.6)} ${n(x + r * 0.85)},${n(y + 1)}" stroke="${col}" stroke-width="${n(w)}" fill="none" stroke-linecap="round"/>`;
+}
+// the eyes with their top half hidden by a still, softly arched clip. The id is named after the shape it holds, so it
+// means the same thing in every copy on a page. eyes: [x, y, reach, keepWhole]
+function lidHalf(body, eyes) {
+  const n = (v) => (+v).toFixed(1);
+  const d = eyes.map(([x, y, R, keep]) => { const top = keep ? y - R : y, k = keep ? 0 : R * 0.18; return `M${n(x - R)},${n(top + k)} Q${n(x)},${n(top - k)} ${n(x + R)},${n(top + k)} V${n(y + R + 4)} H${n(x - R)} Z`; }).join(' ');
+  const id = 'lh' + d.replace(/[^\d]+/g, '_');
+  return `<clipPath id="${id}"><path d="${d}"/></clipPath><g clip-path="url(#${id})">${body}</g>`;
+}
 function liveBg(m, seed, index, hints) {
   hints = hints || {};
   const r = mulberry32((((seed ?? 0) * 7717) + (index | 0) * 313 + 9) >>> 0);
@@ -1327,9 +1346,17 @@ function renderFromTraits(picks, index, seed, opts) {
   const jx = 0;
   body += drawFacialHair(facialHair && facialHair.id, hairColor, skinTone.hex);
   body += drawSunken(jx, skinTone.hex);
-  body += drawEyes(eyeStyle.id, jx, skinTone.hex);
+  if (animate) {
+    // blink: the lid is part of the eye, so scars, glasses and brows stay on top of it and nothing is painted on the skin
+    const br = mulberry32((seed ?? 0) * 70001 + index * 9973 + 3); br();
+    const at = br(), es = eyeStyle.id, eyes = drawEyes(es, jx, skinTone.hex, 'eyes'), ink = faceInk(skinTone.hex).ink;
+    const xs = [EYE_LX + jx*EYE_JITTER, EYE_RX + jx*EYE_JITTER], wink = es === 'wink';
+    body += lidPose(0, at, eyes) + lidPose(0.5, at, lidHalf(eyes, xs.map((x, i) => [x, EYE_Y, 22, wink && i === 1])))
+      + lidPose(1, at, xs.map((x, i) => wink && i ? line(`M${x-10} ${EYE_Y+1} L${x+10} ${EYE_Y+1}`, ink, 4) : lidShut(x, EYE_Y, 13, ink, 4)).join(''))
+      + (es === 'bleeding' ? drawEyes(es, jx, skinTone.hex, 'drips') : '');
+  } else body += drawEyes(eyeStyle.id, jx, skinTone.hex);
   body += drawMouth((mouth && mouth.id) || (_cute ? 'smile' : 'stitched'), skinTone.hex, jitterRng, !!facialHair && ['mustache', 'goatee', 'beard'].includes(facialHair.id) && facialHair.id);
-  if (horned) body += hairStyle.id === 'afro' ? '<g transform="translate(0 -16)">' + drawAccessory(accId, 0, skinTone.hex) + '</g>' : drawAccessory(accId, 0, skinTone.hex);
+  if (horned) body += hairStyle.id === 'afro' ? '<g transform="translate(0 -4)">' + drawAccessory(accId, 0, skinTone.hex) + '</g>' : drawAccessory(accId, 0, skinTone.hex);
   body += drawHairFront(hairStyle.id, hairColor, gradId, capped);
   const covered = capped || hairStyle.id === 'durag';
   const browR = animate ? mulberry32((seed ?? 0) * 70001 + index * 9973 + 41) : null;
@@ -1340,21 +1367,7 @@ function renderFromTraits(picks, index, seed, opts) {
   if (accId !== 'chain' && !horned) body += capped ? '<g transform="translate(0 -6)">' + drawAccessory(accId, jx, skinTone.hex) + '</g>' : drawAccessory(accId, jx, skinTone.hex);
   if (capped) body += brows(); // over the brim edge, never hidden under it
 
-  let blinkAnim = '';
-  if (animate) {
-    const animRng = mulberry32((seed ?? 0) * 70001 + index * 9973 + 3);
-    const dur = (3.5 + animRng()*2.5).toFixed(2);
-    const phase = (animRng()*3).toFixed(2);
-    // Blink: skin-colored lids with a closed-eye line fade in over the eyes
-    // briefly, then back out.
-    const { ink } = faceInk(skinTone.hex);
-    const lids = [EYE_LX + jx*EYE_JITTER, EYE_RX + jx*EYE_JITTER].map(x =>
-      ellipse(x, EYE_Y, 17, 16, skinTone.hex, { stroke: false }) +
-      line(`M${x-10} ${EYE_Y+2} L${x+10} ${EYE_Y+2}`, ink, 4)).join('');
-    blinkAnim = `<g opacity="0"><animate attributeName="opacity" values="0;0;1;0;0" keyTimes="0;0.46;0.5;0.54;1" dur="${dur}s" begin="-${phase}s" repeatCount="indefinite"/>${lids}</g>`;
-  }
-
-  if (hm) { body = body.slice(0, headMark) + hm.open + body.slice(headMark) + blinkAnim + hm.close; blinkAnim = ''; }
+  if (hm) body = body.slice(0, headMark) + hm.open + body.slice(headMark) + hm.close;
 
   // cold moonlight (scary) or warm golden sun (cute) from the upper-left, over everything but the vignette
   const sunId = `${_sid}sun`;
@@ -1366,7 +1379,7 @@ function renderFromTraits(picks, index, seed, opts) {
   const svg = `<svg width="${SIZE}" height="${SIZE}" viewBox="${CROP.x} ${CROP.y} ${CROP.size} ${CROP.size}" xmlns="http://www.w3.org/2000/svg">
 ${defs}${(at => animate ? liveBg(at, seed, index) + ambientBg(CROP.x, CROP.y, CROP.size, CROP.size, _sid, seed, index) : at)(drawAtmosphere(bgHex, fxRng))}
 ${body}
-${blinkAnim}
+
 ${sun}
 ${drawVignette()}
 </svg>`;
