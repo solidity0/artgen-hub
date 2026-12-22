@@ -620,14 +620,28 @@ function liveBrows(markup, r, amp) {
 // Horror mouths. A small seeded offset keeps them from sitting on exactly the
 // same spot on every face.
 const CAVITY = '#1a0406', BLOOD = '#a3000f', TOOTH = '#f2ecd8';
-function drawMouth(style, skinHex, rng, centred) {
+// animate: open mouths close, rest shut for about a second and open again, twice in the 6 s loop, on exact 12 fps frames.
+// Three still drawings (open, half, shut) are switched by opacity, so nothing is squashed and no clip moves.
+const OPEN_MOUTHS = ['grin', 'gape', 'teeth'];
+function liveMouth(style, skinHex, rng, centred, r) {
+  const open = drawMouth(style, skinHex, rng, centred);
+  if (!OPEN_MOUTHS.includes(style)) return open;
+  const start = 1 + Math.floor(r() * 18), seq = [[0, 1], [start, 0.5], [start + 1, 0], [start + 14, 0.5], [start + 15, 1]];
+  const kt = seq.map(([k]) => (k / 36).toFixed(4)).join(';');
+  return [1, 0.5, 0].map((gap) => {
+    const on = seq.map(([, g]) => (g === gap ? 1 : 0));
+    return `<g opacity="${on[0]}"><animate attributeName="opacity" values="${on.join(';')}" keyTimes="${kt}" calcMode="discrete" dur="3s" repeatCount="indefinite"/>${gap === 1 ? open : drawMouth(style, skinHex, () => 0.9, centred, gap)}</g>`;
+  }).join('');
+}
+// gap: 1 as drawn, 0.5 half closed, 0 shut (only the open mouths use it)
+function drawMouth(style, skinHex, rng, centred, gap = 1) {
   // rng draws kept for seed stability, but every mouth now sits dead-centre under the nose
   if (rng() < 0.4) rng();
   const ox = 0;
   const x = CX + ox;
   // under a mustache the mouth drops a little so the mustache doesn't sit on the lip / teeth
   // with a goatee/beard it stays up in the gap between mustache and chin hair, so it doesn't vanish into the beard
-  if (centred && style !== 'fangs') return `<g transform="translate(0 ${centred === 'beard' || centred === 'goatee' ? 5 : 9})">` + drawMouth(style, skinHex, () => 0.9, false) + '</g>';
+  if (centred && style !== 'fangs') return `<g transform="translate(0 ${centred === 'beard' || centred === 'goatee' ? 5 : 9})">` + drawMouth(style, skinHex, () => 0.9, false, gap) + '</g>';
   const { ink } = faceInk(skinHex);
   const lip = luma(skinHex) < 60 ? shadePixel(skinHex, 40) : shadePixel(skinHex, -50);
   const rim = { stroke: luma(skinHex) < 60 ? '#6a6a6a' : outlineOf(skinHex), sw: 2.5 };
@@ -651,9 +665,11 @@ function drawMouth(style, skinHex, rng, centred) {
     s += path(`M${x-12} ${fy} L${x-8} ${fy+14} L${x-4} ${fy} Z`, TOOTH, { stroke: ink, sw: 1.8 });
     s += path(`M${x+4} ${fy} L${x+8} ${fy+14} L${x+12} ${fy} Z`, TOOTH, { stroke: ink, sw: 1.8 });
     s += line(`M${x-18} ${fy-2} Q${x} ${fy+4} ${x+18} ${fy-2}`, lip, 4);
+  } else if (style === 'grin' && gap === 0) {
+    s += line(`M${x-30} 197 Q${x} 215 ${x+30} 197`, lip, 4) + line(`M${x-33} 199 L${x-28} 194 M${x+33} 199 L${x+28} 194`, lip, 3);
   } else if (style === 'grin') {
     // wide jack-o'-lantern grin with jagged teeth
-    const cav = `M${x-32} 192 Q${x} 206 ${x+32} 192 Q${x+22} 222 ${x} 222 Q${x-22} 222 ${x-32} 192 Z`;
+    const cav = `M${x-32} 192 Q${x} 206 ${x+32} 192 Q${x+22} ${gap < 1 ? 213 : 222} ${x} ${gap < 1 ? 213 : 222} Q${x-22} ${gap < 1 ? 213 : 222} ${x-32} 192 Z`;
     let t = `M${x-28} 195`;
     for (let i = -28; i < 28; i += 8) t += ` L${x+i+4} ${i % 16 === 0 ? 208 : 205} L${x+i+8} ${197 + Math.abs(i) * 0.08}`;
     // teeth are clipped to the mouth so none poke out past the lips at the corners
@@ -661,17 +677,25 @@ function drawMouth(style, skinHex, rng, centred) {
     s += path(cav, CAVITY, { stroke: false });
     s += `<clipPath id="${gid}"><path d="${cav}"/></clipPath><g clip-path="url(#${gid})">` +
       path(t + ` Q${x} 203 ${x-28} 195 Z`, TOOTH, { stroke: false }) +
-      path(`M${x-14} 222 L${x-10} 212 L${x-6} 222 Z M${x+6} 222 L${x+10} 212 L${x+14} 222 Z`, TOOTH, { stroke: false }) + '</g>';
+      (gap < 1 ? '' : path(`M${x-14} 222 L${x-10} 212 L${x-6} 222 Z M${x+6} 222 L${x+10} 212 L${x+14} 222 Z`, TOOTH, { stroke: false })) + '</g>';
     s += path(cav, 'none', rim);
   } else if (style === 'gape') {
     // sits a clear gap below the nose (its top used to touch the nose tip)
-    s += ellipse(x, 208, 9, 11, CAVITY, rim);
+    // shut, it is a short lip line and the drip hangs from there
+    s += gap === 0 ? line(`M${x-10} 209 Q${x} 206 ${x+10} 209`, lip, 4) : ellipse(x, 208, 9, gap < 1 ? 5.5 : 11, CAVITY, rim);
+    if (gap < 1) s += '<g transform="translate(0 ' + (gap ? -4 : -7) + ')">';
     // short drip that ends on the chin (it used to run down past the head onto the shirt)
     s += path(`M${x+3} 217 Q${x+5} 222 ${x+4.5} 226 Q${x+3} 229.5 ${x+1.5} 226 Q${x+1} 222 ${x+1} 218 Z`, '#c8e8b0', { stroke: false, opacity: 0.85 });
+    if (gap < 1) s += '</g>';
   } else if (style === 'bloody') {
     s += line(`M${x-16} 202 Q${x} 198 ${x+16} 202`, lip, 4);
     s += path(`M${x+10} 202 Q${x+14} 212 ${x+13} 224 Q${x+13} 232 ${x+9} 232 Q${x+6} 230 ${x+7} 222 Q${x+8} 212 ${x+10} 202 Z`, BLOOD, { stroke: false });
     s += path(`M${x-12} 203 Q${x-10} 210 ${x-11} 214 Q${x-13} 216 ${x-14} 213 Q${x-14} 208 ${x-12} 203 Z`, BLOOD, { stroke: false });
+  } else if (style === 'teeth' && gap === 0) {
+    s += line(`M${x-22} 204 Q${x} 207 ${x+22} 204`, lip, 4);
+  } else if (style === 'teeth' && gap < 1) {
+    s += rrect(x - 22, 198.5, 44, 11, 5, TOOTH, rim) + line(`M${x-22} 204 L${x+22} 204`, CAVITY, 2.5);
+    for (let i = -14; i <= 14; i += 7) s += line(`M${x+i} 199.5 L${x+i} 208.5`, CAVITY, 1.8);
   } else if (style === 'teeth') {
     // lipless, skull-like rows of teeth
     s += rrect(x - 22, 194, 44, 20, 6, TOOTH, rim);
@@ -1355,7 +1379,8 @@ function renderFromTraits(picks, index, seed, opts) {
       + lidPose(1, at, xs.map((x, i) => wink && i ? line(`M${x-10} ${EYE_Y+1} L${x+10} ${EYE_Y+1}`, ink, 4) : lidShut(x, EYE_Y, 13, ink, 4)).join(''))
       + (es === 'bleeding' ? drawEyes(es, jx, skinTone.hex, 'drips') : '');
   } else body += drawEyes(eyeStyle.id, jx, skinTone.hex);
-  body += drawMouth((mouth && mouth.id) || (_cute ? 'smile' : 'stitched'), skinTone.hex, jitterRng, !!facialHair && ['mustache', 'goatee', 'beard'].includes(facialHair.id) && facialHair.id);
+  const mouthArgs = [(mouth && mouth.id) || (_cute ? 'smile' : 'stitched'), skinTone.hex, jitterRng, !!facialHair && ['mustache', 'goatee', 'beard'].includes(facialHair.id) && facialHair.id];
+  body += animate ? liveMouth(...mouthArgs, mulberry32((seed ?? 0) * 70001 + index * 9973 + 59)) : drawMouth(...mouthArgs);
   if (horned) body += hairStyle.id === 'afro' ? '<g transform="translate(0 -4)">' + drawAccessory(accId, 0, skinTone.hex) + '</g>' : drawAccessory(accId, 0, skinTone.hex);
   body += drawHairFront(hairStyle.id, hairColor, gradId, capped);
   const covered = capped || hairStyle.id === 'durag';
