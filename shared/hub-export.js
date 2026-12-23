@@ -5,7 +5,9 @@
    - HubExport: the download details panel (chain, supply, 1/1s, metadata, contents, size, progress bar, ETA),
      opened when a download starts and any time the status pill is tapped.
    - hubSaveImage / downloadPNG: a single piece saves straight to Photos / Gallery on phones (share sheet → Save
-     Image): a PNG, or an animated GIF when Animate is on. */
+     Image): a PNG, or an animated GIF when Animate is on.
+   - HubSeeds: favorite seeds (star in the seed box, list behind the favorites button), the seed in the viewer, and
+     the "make this batch again" lines in the README. */
 (function () {
   'use strict';
   const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
@@ -200,7 +202,7 @@
       setPhase(cancelled ? 'Download cancelled.' : 'Download failed: ' + ((e && e.message) || e) + '. Nothing was saved — try again.', cancelled ? '' : 'err');
       const t = document.getElementById('toast'); if (t) { t.classList.remove('hub-live'); t.textContent = cancelled ? 'Download cancelled' : 'Download failed — tap for details'; t.classList.add('show'); clearTimeout(window._tt); window._tt = setTimeout(() => t.classList.remove('show'), 5000); }
     },
-    show
+    show, styles: ensureUI
   };
 
 })();
@@ -377,7 +379,7 @@ if (typeof svgToPngBlob === 'function') {
     fileSave(blob, name); return 'downloaded';
   };
   const animOn = () => { try { return !!currentAnimate; } catch (e) { return false; } };
-  const pngName = (p) => getFileSafeName() + '-' + p.index + '.png';
+  const pngName = (p) => getFileSafeName() + '-' + p.index + '-seed-' + batchSeed + '.png';
   async function pngOf(p) {
     let svg = typeof ensureSVG === 'function' ? ensureSVG(p) : null;
     if (typeof svg !== 'string') svg = p.svg;
@@ -394,7 +396,7 @@ if (typeof svgToPngBlob === 'function') {
   }
   if (typeof openLightbox === 'function') {
     const _open = openLightbox;
-    window.openLightbox = function (idx) { const out = _open.apply(this, arguments); try { prepare(currentPieces[idx]); } catch (e) {} return out; };
+    window.openLightbox = function (idx) { const out = _open.apply(this, arguments); HubSeeds.inViewer(); try { prepare(currentPieces[idx]); } catch (e) {} return out; };
   }
   window.downloadPNG = async function (p) {
     if (!animOn() && ready && ready.p === p && ready.blob) {
@@ -410,7 +412,7 @@ if (typeof svgToPngBlob === 'function') {
         const svg = typeof getDisplaySVG === 'function' ? getDisplaySVG(p) : p.svg;
         say('Making animated GIF… 0%', true);
         blob = await hubAnimatedGif(svg, { onProgress: r => say('Making animated GIF… ' + Math.round(r * 100) + '%', true) });
-        name = getFileSafeName() + '-' + p.index + '.gif';
+        name = getFileSafeName() + '-' + p.index + '-seed-' + batchSeed + '.gif';
       } else {
         blob = await pngOf(p);
         name = pngName(p);
@@ -433,4 +435,157 @@ if (typeof svgToPngBlob === 'function') {
   document.addEventListener('click', () => setTimeout(relabel, 0), true);
   document.addEventListener('keydown', () => setTimeout(relabel, 0), true);
   if (document.readyState !== 'loading') relabel(); else document.addEventListener('DOMContentLoaded', relabel);
+})();
+
+/* ------------------------------------------------------------------------------------------------------------------
+   Favorite seeds. A seed only brings a batch back with the same supply, 1/1 count, tier and locked traits, so a
+   favorite keeps all of them. Saved in this browser, one list per generator; "Save list" / "Load list" move it to
+   another device or keep it safe. */
+(function () {
+  'use strict';
+  const $ = (id) => document.getElementById(id);
+  const gen = (/generator-(\d+)/.exec(location.pathname) || [])[1] || 'x', KEY = 'artgen-fav-seeds-' + gen;
+  const comma = (n) => Number(n).toLocaleString('en-US');
+  const label = (k) => k.replace(/([A-Z])/g, ' $1').replace(/^./, c => c.toUpperCase()); // headShape -> Head Shape
+  const esc = (t) => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  // only well-formed entries: the list can come from a file
+  function clean(list) {
+    const seen = new Set(), out = [];
+    for (const f of Array.isArray(list) ? list : []) {
+      if (!f || !Number.isSafeInteger(f.seed) || f.seed < 0 || seen.has(f.seed)) continue;
+      seen.add(f.seed);
+      const picks = {};
+      for (const k of Object.keys(f.locks || {})) if (Array.isArray(f.locks[k]) && f.locks[k].length) picks[k] = f.locks[k].map(String);
+      out.push({ seed: f.seed, supply: Math.max(1, Math.floor(+f.supply) || 24), ones: Math.max(0, Math.floor(+f.ones) || 0), tier: String(f.tier || 'any'), locks: picks });
+    }
+    return out;
+  }
+  let favs = [];
+  const load = () => { try { favs = clean(JSON.parse(localStorage.getItem(KEY))); } catch (e) {} };
+  const store = () => { try { localStorage.setItem(KEY, JSON.stringify(favs)); return true; } catch (e) { return false; } };
+  const typed = (id) => parseFormattedInt($(id).value) || 0;
+  // the batch on screen, or what is set in the boxes when a new seed was typed but not generated yet
+  function current() {
+    const seed = typed('seed-input');
+    const now = seed === batchSeed
+      ? { seed, supply: currentPieces.length, ones: currentPieces.filter(p => p && p.isOneOfOne).length, tier: batchPicks.tier, locks: batchPicks.locks }
+      : { seed, supply: typed('count-input'), ones: typed('oneofone-input'), tier: currentTier, locks };
+    return clean([now])[0];
+  }
+  const picksText = (f) => Object.keys(f.locks).filter(k => f.locks[k].length).map(k => label(k) + ': ' + f.locks[k].join(' / ').replace(/_/g, ' '));
+
+  const st = document.createElement('style');
+  st.textContent = `
+.run-row .field:has(#seed-input) { position:relative; }
+.run-row #seed-input { padding-right:26px !important; }
+@media (hover:hover), (pointer:fine) { .run-row #seed-input { width:calc(8ch + 34px) !important; } }
+.fav-star { position:absolute; right:1px; bottom:1px; width:26px; height:calc(100% - 2px); padding:0; border:0; background:transparent; color:var(--mid); font-size:15px; line-height:1; cursor:pointer; }
+.fav-star:hover, .fav-star.on { color:var(--acid); }
+.fav-list { list-style:none; margin:0 0 14px !important; padding:0 !important; }
+.fav-list li { display:flex; align-items:center; gap:8px; padding:9px 0; border-bottom:1px solid var(--border); }
+.fav-list .what { flex:1; min-width:0; }
+.fav-list .what b { display:block; color:var(--white); font-size:14px; }
+.fav-list .what span { color:var(--mid); font-size:11px; word-break:break-word; }
+@media (hover:none) and (pointer:coarse) { .run-row #seed-input { padding:0 28px !important; } .fav-star { width:44px; font-size:18px; } }`;
+  document.head.appendChild(st);
+
+  const star = document.createElement('button');
+  star.type = 'button'; star.className = 'fav-star'; star.id = 'fav-star';
+  $('seed-input').after(star);
+  const open = document.createElement('button');
+  open.type = 'button'; open.className = 'chip'; open.id = 'fav-open';
+  $('status-label').after(open);
+  let box = null;
+
+  let last = '';
+  function mark() {
+    const on = favs.some(f => f.seed === typed('seed-input')), sig = on + '|' + favs.length;
+    if (sig === last) return; last = sig;
+    star.textContent = on ? '\u2605' : '\u2606'; star.classList.toggle('on', on);
+    star.title = on ? 'Remove this seed from favorites' : 'Add this seed to favorites';
+    star.setAttribute('aria-label', star.title); star.setAttribute('aria-pressed', on);
+    open.textContent = '\u2605 favorite seeds (' + favs.length + ')';
+  }
+  function draw() {
+    mark(); if (!box) return;
+    box.querySelector('.fav-list').innerHTML = favs.map(f => '<li><div class="what"><b>' + comma(f.seed) + '</b><span>'
+      + esc([comma(f.supply) + ' pieces', f.ones + ' 1/1' + (f.ones === 1 ? '' : 's')].concat(f.tier !== 'any' ? [f.tier + ' tier'] : [], picksText(f)).join(' \u00b7 '))
+      + '</span></div><button class="go" data-open="' + f.seed + '">Open</button><button data-del="' + f.seed + '" aria-label="Remove seed ' + f.seed + '">Remove</button></li>').join('')
+      || '<li><div class="what"><span>No favorites yet. Tap the star in the seed box to keep a seed.</span></div></li>';
+  }
+  function use(f) {
+    // through the page's own buttons, so the chips, the folded headings and the picks all stay in step
+    $('reset-btn').click();
+    const press = (sel, test) => { const c = [...document.querySelectorAll(sel)].find(test); if (c && !c.classList.contains('active')) c.click(); return !!c; };
+    let missing = !press('#tier-controls .chip', c => c.dataset.tier === f.tier);
+    for (const k of Object.keys(f.locks)) for (const id of f.locks[k]) if (!press('#controls .chip', c => c.dataset.key === k && c.dataset.id === id)) missing = true;
+    $('seed-input').value = formatWithCommas(f.seed); $('count-input').value = formatWithCommas(f.supply); $('oneofone-input').value = formatWithCommas(f.ones);
+    $('generate-btn').click(); draw();
+    showToast(missing ? 'Seed ' + comma(f.seed) + ' opened, but a trait it used no longer exists' : 'Seed ' + comma(f.seed) + ' opened');
+  }
+  function show() {
+    if (!box) {
+      box = document.createElement('div'); box.className = 'hub-dl'; box.id = 'fav-panel';
+      box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-label', 'Favorite seeds');
+      box.innerHTML = '<div class="card"><h3>Favorite seeds</h3><div class="phase">Saved in this browser. Save the list to keep a copy or move it to another device.</div><ul class="fav-list"></ul>'
+        + '<div class="row"><button class="save">Save list</button><button class="load">Load list</button><button class="close">Close</button></div><input type="file" accept=".json,application/json" hidden></div>';
+      document.body.appendChild(box);
+      HubExport.styles();
+      const file = box.querySelector('input');
+      box.addEventListener('click', (e) => {
+        const b = e.target.closest('button');
+        if (e.target === box || (b && b.classList.contains('close'))) return hide();
+        if (!b) return;
+        if (b.dataset.open) { const f = favs.find(x => x.seed === +b.dataset.open); hide(); if (f) use(f); }
+        else if (b.dataset.del) { load(); favs = favs.filter(x => x.seed !== +b.dataset.del); store(); draw(); }
+        else if (b.classList.contains('load')) file.click();
+        else if (b.classList.contains('save')) {
+          if (!favs.length) return showToast('No favorites to save yet');
+          const u = URL.createObjectURL(new Blob([JSON.stringify({ generator: gen, favorites: favs }, null, 2)], { type: 'application/json' }));
+          const a = document.createElement('a'); a.href = u; a.download = 'favorite-seeds-gen-' + gen + '.json'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 4000);
+        }
+      });
+      file.addEventListener('change', async () => {
+        const f = file.files[0]; file.value = ''; if (!f) return;
+        try {
+          const d = JSON.parse(await f.text());
+          if (String(d.generator) !== gen) return showToast('That list belongs to another generator');
+          load(); const n = favs.length; favs = clean(favs.concat(d.favorites)); store(); draw();
+          showToast(favs.length - n + ' favorite' + (favs.length - n === 1 ? '' : 's') + ' added');
+        } catch (e) { showToast('That file is not a favorites list'); }
+      });
+    }
+    load(); draw(); box.classList.add('open'); box.querySelector('.close').focus();
+  }
+  function hide() { box.classList.remove('open'); open.focus(); }
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && box && box.classList.contains('open')) hide(); });
+  open.addEventListener('click', show);
+  star.addEventListener('click', () => {
+    load(); // another tab may have changed the list
+    const c = current(); if (!c) return;
+    const had = favs.some(f => f.seed === c.seed);
+    favs = had ? favs.filter(f => f.seed !== c.seed) : [c].concat(favs);
+    const ok = store(); draw();
+    showToast(!ok ? 'This browser would not save the favorite' : had ? 'Seed ' + comma(c.seed) + ' removed from favorites' : 'Seed ' + comma(c.seed) + ' added to favorites');
+  });
+  window.addEventListener('storage', (e) => { if (e.key === KEY) { load(); draw(); } });
+  // the page writes the seed box from code too (reroll), which fires no event
+  $('seed-input').addEventListener('input', mark);
+  document.addEventListener('click', () => setTimeout(mark, 0));
+
+  window.HubSeeds = {
+    recipe() {
+      const p = Object.keys(batchPicks.locks).length ? picksText(batchPicks) : [];
+      return ['SEED: ' + batchSeed, 'To make this same batch again, set these in the generator and press Generate:',
+        '  Seed ' + batchSeed + ', Supply ' + currentPieces.length + ', 1/1 ' + currentPieces.filter(x => x.isOneOfOne).length + ', Tier ' + batchPicks.tier,
+        '  Locked traits: ' + (p.length ? p.join('; ') : 'none (all random)')];
+    },
+    inViewer() {
+      const t = $('lb-traits'); if (!t || t.querySelector('.fav-seed')) return;
+      const d = document.createElement('div'); d.className = 'lb-trait fav-seed';
+      d.innerHTML = '<div class="lb-trait-k">seed</div><div class="lb-trait-v">' + comma(batchSeed) + '</div>';
+      t.appendChild(d);
+    }
+  };
+  load(); draw();
 })();
