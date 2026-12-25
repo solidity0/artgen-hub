@@ -99,7 +99,7 @@ upper-left light.
 |-------|--------|
 | background | 27 — white dots, stipple, flat colours (sage, dusty blue, terracotta, ink navy, mustard, dusty rose, plum, bottle green, sky blue, ETH blue), hatch, newsprint, ink wash, scribble, splats, matte black (stars/wash/splat/red stars), … |
 | headShape · headFill | 10 (incl. cone, and abstract as a faceted shard with inked joints) · 6 (outline → hatch shade → ink black → splatter) |
-| hair | 10 — messy, spiky, dreads, bandana, horns, horns red (1/1-only), tentacles, … |
+| hair | 9 — messy, dreads, bandana, horns, horns red (1/1-only), tentacles, … |
 | eyeColor · eyeStyle | 7 (white is 1/1-only) · 7 (starburst, hollow star, spiral, …) |
 | mouth · clothing · accessory | 12 (flat, grin, smirk, frown, wobbly, pout, buck tooth, tongue, drool, …) · 16 (8 styles × modern/classic) · 10 (incl. 4 earring styles: hoop, stud, double hoop, cross) |
 | expression · inkStyle · tag | 6 · 5 (clean line → chaotic) · 2 |
