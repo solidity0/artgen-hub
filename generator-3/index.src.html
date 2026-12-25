@@ -457,6 +457,7 @@ function generateOne(index,seed,opts) {
   picks.build=G.pickBuild(seed,index,locks.build);
   // v3 polish traits, each on its own seeded stream (same calls as the engine's generatePiece)
   picks.feature=G.pickFeature(seed,index,picks.hair.id,locks.feature);
+  picks=G.fixAntennaHair(picks,!!sigOverride||!!(locks.hair&&locks.hair.length));
   picks.scarfColor=G.pickScarfColor(seed,index,picks.clothing.id,locks.scarfColor);
   picks.scarfStyle=G.pickScarfStyle(seed,index,picks.clothing.id,locks.scarfStyle);
   picks.aura=G.pickAura(seed,index,isOneOfOne,G.rareCount(picks),locks.aura);
