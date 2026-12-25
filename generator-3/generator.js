@@ -258,7 +258,7 @@ const TRAITS = {
   hair: [
     { id: 'none',        weight: 14, rarity: 'common' },
     { id: 'short_messy', weight: 16, rarity: 'common' },
-    { id: 'spiky',       weight: 14, rarity: 'common' },
+    { id: 'spiky',       weight: 14, rarity: 'common', retired: true }, // removed: too pointy. Same as mohawk below
     { id: 'mohawk',      weight: 12, rarity: 'uncommon', retired: true }, // removed: never drawn; fixHair() re-rolls this slot (kept so other seeds don't move)
     { id: 'long_wild',   weight: 12, rarity: 'uncommon' },
     { id: 'dreads',      weight: 10, rarity: 'uncommon' },
@@ -2132,7 +2132,10 @@ function pickTag(seed, index, accessoryId, lockIds) {
 
 function fixHair(hair, seed, index) {
   if (!hair || !hair.retired) return hair;
-  return weightedPick(mulberry32((seed ?? 0) * 100003 + index + 419), TRAITS.hair.filter(h => !h.retired && !ONE_OF_ONE_ONLY_HAIR.includes(h.id)));
+  const live = TRAITS.hair.filter(h => !h.retired && !ONE_OF_ONE_ONLY_HAIR.includes(h.id));
+  // mohawk retired first, when spiky was still in the list: it re-rolls over that same list, so its seeds keep their hair
+  if (hair.id === 'mohawk') hair = weightedPick(mulberry32((seed ?? 0) * 100003 + index + 419), TRAITS.hair.filter(h => h.id === 'spiky' || live.includes(h)));
+  return hair.retired ? weightedPick(mulberry32((seed ?? 0) * 100003 + index + 433), live) : hair;
 }
 function fixMouth(mouth, seed, index) {
   if (!mouth || !mouth.retired) return mouth;
