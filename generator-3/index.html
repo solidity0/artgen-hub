@@ -1164,8 +1164,13 @@ function headEdgeFn(P, cx, cy) {
     return best; };
   return edge;
 }
-function hairMarkup(style,cx,cy,headRx,headRy,ink,rng,edge,ears) {
+// Horns, bush and short messy hair come in two cuts, about half each: the original (plain points, thin strings) and
+// the fuller redrawn one. The first random draw picks the cut and is then used as usual, so an original is exactly the
+// shape it always was
+const originalCut = (first) => (first * 997) % 1 >= 0.5;
+function hairMarkup(style,cx,cy,headRx,headRy,ink,rand,edge,ears) {
   let out='';
+  const first=rand(), original=originalCut(first); let used=false; const rng=()=>{ if(!used){ used=true; return first; } return rand(); };
   const sideX = (y, side, inset) => { const x = edge && edge.side(y, side); return (x == null ? cx + side * headRx : x) - side * inset; };
   // with pointy ears on, nothing grows out of the stretch of head the ears cover
   const onEar = (y) => !!ears && y > cy - 62 && y < cy + 22;
@@ -1194,6 +1199,13 @@ function hairMarkup(style,cx,cy,headRx,headRy,ink,rng,edge,ears) {
       if(!onEar(cy+Math.sin(a)*r)) sp.push([up,`<path d="M${pt(l)} Q${pt(k1)} ${pt(t)} Q${pt(k2)} ${pt(q)} Z" ${skin2}/>`+(lightInk?'':mark(`M${pt(m0)} L${pt(m1)}`,0.9,0.38))]);
     }
     out+=sp.sort((x,y)=>x[0]-y[0]).map((x)=>x[1]).join('');
+  } else if(style==='short_messy' && original){
+    for(let i=0;i<16;i++){
+      const a=-Math.PI+(i/15)*Math.PI;
+      const e=edge&&edge(a), r1=e?e-2:headRx*0.9, r2=r1+12+rng()*12;
+      const one=`<path d="${roughLine(cx+Math.cos(a)*r1,cy+Math.sin(a)*r1,cx+Math.cos(a)*r2,cy+Math.sin(a)*r2-4,rng,3)}" stroke="${ink}" stroke-width="${(0.9+rng()*0.8).toFixed(1)}" fill="none"/>`;
+      if (!onEar(cy+Math.sin(a)*r1)) out+=one;
+    }
   } else if(style==='short_messy'){
     // short tousled hair, drawn BEHIND the head: overlapping tufts all brushed the same way, a few standing up
     const way=rng()<0.5?-1:1, n=15, tufts=[];
@@ -1247,6 +1259,16 @@ function hairMarkup(style,cx,cy,headRx,headRy,ink,rng,edge,ears) {
         +(lightInk?`<path data-join="1" d="M${pts.join(' L')}" stroke="#17171a" stroke-width="${(w-2.2).toFixed(1)}" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`:'')   // dark scenes: a dark loc with a light ink outline
         +(tm.length?`<path data-join="1" d="${tm.join(' ')}" stroke="${tw}" stroke-width="1.1" fill="none" opacity="${two}" stroke-linecap="round"/>`:'');
     }
+  } else if(style==='bush' && original){
+    for(let i=0;i<22;i++){
+      const a=-Math.PI+(i/21)*Math.PI;
+      const r=headRx*(0.85+rng()*0.5);
+      // a full hairline over the forehead, but level with the eyes the strands start at the edge, clear of them
+      const [bx,by]=Math.sin(a)<-0.5?[cx+Math.cos(a)*headRx*0.75,cy+Math.sin(a)*headRy*0.75]:rootAt(a,0.97,0);
+      const e=edge&&edge(a), out1=e?e+4+(r/headRx-0.85)*28:r;
+      const one=`<path d="${roughLine(bx,by,Math.sin(a)<-0.5?cx+Math.cos(a)*r:cx+Math.cos(a)*out1,Math.sin(a)<-0.5?cy+Math.sin(a)*r-6:cy+Math.sin(a)*out1-3,rng,3)}" stroke="${ink}" stroke-width="${(0.8+rng()*1).toFixed(1)}" fill="none"/>`;
+      if (Math.sin(a)<-0.5 || !onEar(by)) out+=one;
+    }
   } else if(style==='bush'){
     // a big soft bush of curls, drawn BEHIND the head: one bumpy silhouette round the crown and temples, filled with little curl marks
     const from=-Math.PI*1.12, to=Math.PI*0.12, n=15, puff=21+rng()*7;
@@ -1265,8 +1287,13 @@ function hairMarkup(style,cx,cy,headRx,headRy,ink,rng,edge,ears) {
     let dots=''; for(let i=1;i<10;i++){ const t=i/10,u=1-t,x=u*u*xl+2*u*t*cx+t*t*xr,y=u*u*(y0+5)+2*u*t*top+t*t*(y0+5); dots+=`<circle cx="${f1(x)}" cy="${f1(y)}" r="1.5" fill="${lightInk?ink:'#ffffff'}" opacity="${lightInk?0.8:0.7}"/>`; }
     out+=dots;
   } else if(style==='horns' || style==='horns_red'){
-    const red=style==='horns_red';
-    [-1,1].forEach((side)=>{
+    const red=style==='horns_red', hornColor=red?'#e63e3e':ink;
+    if(original) [-1,1].forEach((side)=>{
+      const bx=cx+side*headRx*0.5, at=(x)=>{ const y=edge&&edge.top(x); return (y&&isFinite(y)?y:cy-headRy*0.8)+7; };
+      const x1=bx-6*side+(rng()-0.5)*2, tx=bx+side*(14+rng()*8), h=30+rng()*20, x2=bx+10*side+(rng()-0.5)*2, y1=at(x1), y2=at(x2);
+      out+=`<path d="M${f1(x1)},${f1(y1)} L${f1(tx)},${f1((y1+y2)/2-h)} L${f1(x2)},${f1(y2)}" fill="${hornColor}" stroke="${hornColor}" stroke-width="1"/>`;
+    });
+    else [-1,1].forEach((side)=>{
       // planted on the crown: both corners of the base sit just inside the real outline, so a flat-topped head
       // carries them on top instead of on its forehead. They curve out, then up to the point, with growth rings
       const bx=cx+side*headRx*0.5, at=(x)=>{ const y=edge&&edge.top(x); return (y&&isFinite(y)?y:cy-headRy*0.8)+7; };
@@ -1577,6 +1604,7 @@ function liveHair(markup, id, cx, cy, headRx, headRy, seed) {
   const r = mulberry32(seed), t = (v) => (+v).toFixed(2), sp = '0.45 0 0.55 1';
   // each strand swings on its own, big enough to read through the stop-motion steps and out of step with the head
   const AMP = { tentacles: [3.5, 6.5], long_wild: [1.6, 3.4], dreads: [3, 5.5], bush: [0.8, 1.6], short_messy: [2, 4.5], spiky: [1.5, 3.2], bandana: [2, 4] }[id] || [3, 6];
+  if (/^<path[^>]* fill="none"/.test(markup)) { if (id === 'bush') AMP.splice(0, 2, 3, 5); else if (id === 'short_messy') AMP.splice(0, 2, 4, 7); }   // thin strings swing further than full hair
   // split into top-level elements; a path starts a strand, anything else (suckers, beads) joins the strand before it
   const els = []; let depth = 0, from = 0;
   markup.replace(/<(\/?)(\w+)[^>]*?(\/?)>/g, (tag, close, name, self, at) => {
@@ -2164,7 +2192,8 @@ function renderFromTraits(picks, index, seed, opts) {
   const headSkin = darkHead ? (lightBg ? '#1a1a1a' : '#0c0c0c') : (lightBg?(toneSkin||'#FBF7EF'):'#151515');
   // v3 polish odd features that sit BEHIND the head (ears, antennae): the head's own fill covers their roots
   // dreads and every style that leaves from the edge of the head: the head itself trims the roots, none poke into the face
-  const hairBehind = /^(dreads|short_messy|long_wild|spiky|tentacles|bush)$/.test(hair.id);
+  const stringBush = hair.id === 'bush' && originalCut(mulberry32((seed??0)*100003+index+7)());   // the original bush starts on the forehead, so it is drawn on the face
+  const hairBehind = /^(dreads|short_messy|long_wild|spiky|tentacles|bush)$/.test(hair.id) && !stringBush;
   if (hairBehind) { const dl = (m) => animate ? liveHair(m, hair.id, cx, cy, headRx, headRy, ((seed??0)*5813+index*197+29)>>>0) : m;
     svg += lagWrap(dl(hairMarkup(hair.id, cx, cy, headRx, headRy, ink, mulberry32((seed??0)*100003+index+7), headEdgeFn(headPoly, cx, cy), featureId==='pointy_ears')), 1.2); }
   if (featureId==='pointy_ears') {
@@ -2224,6 +2253,7 @@ function renderFromTraits(picks, index, seed, opts) {
   const hairGain = /^(horns|bandana)/.test(hair.id) ? 0 : 1.2; // horns are rigid (part of the skull); soft hair trails the head
   if (hair.id==='bandana') svg+=`<g clip-path="url(#hw${sid})">`+hairMarkup(hair.id, cx, cy, headRx, headRy, faceInk, mulberry32((seed??0)*100003+index+7), headEdge)+'</g>';
   else if (!hairBehind) svg+=lagWrap(hairLive(hairMarkup(hair.id, cx, cy, headRx, headRy, ink, mulberry32((seed??0)*100003+index+7), headEdge, featureId==='pointy_ears')), hairGain);
+  if(faceInk!==ink && stringBush) /* the only style that starts on the face; the rest leave from its edge */ svg+=`<g clip-path="url(#hw${sid})">`+lagWrap(hairLive(hairMarkup(hair.id, cx, cy, headRx, headRy, faceInk, mulberry32((seed??0)*100003+index+7), headEdge, featureId==='pointy_ears')), hairGain)+'</g>';
   svg+='</g>';
   const rngN=mulberry32((seed??0)*100003+index+9);
   const noseType=Math.floor(rngN()*3);
@@ -2726,19 +2756,19 @@ function characterName(index, seed) {
   let h = ((seed >>> 0) ^ 0x9e3779b9) >>> 0;
   const next = () => { h = Math.imul(h ^ (h >>> 15), 0x2c1b3c6d) >>> 0; h = (h ^ (h + Math.imul(h ^ (h >>> 7), 0x297a2d39))) >>> 0; return (h ^ (h >>> 14)) >>> 0; };
   const gcd = (a, b) => (b ? gcd(b, a % b) : a);
-  let a = (next() % (N - 1)) + 1; while (gcd(a, N) !== 1) a = (a % (N - 1)) + 1;
-  const b = next() % N;
+  let a = (rng() % (N - 1)) + 1; while (gcd(a, N) !== 1) a = (a % (N - 1)) + 1;
+  const b = rng() % N;
   const i0 = Math.max(0, (index | 0) - 1), k = i0 % N, cycle = Math.floor(i0 / N);
   const m = (a * k + b) % N;
   // second mixing round (bijective per row/column) so neighbouring pieces don't read alphabetically
   const nF = F.length, nL = L.length;
-  let c = (next() % (nF - 1)) + 1; while (gcd(c, nF) !== 1) c = (c % (nF - 1)) + 1;
-  let d = (next() % (nL - 1)) + 1; while (gcd(d, nL) !== 1) d = (d % (nL - 1)) + 1;
+  let c = (rng() % (nF - 1)) + 1; while (gcd(c, nF) !== 1) c = (c % (nF - 1)) + 1;
+  let d = (rng() % (nL - 1)) + 1; while (gcd(d, nL) !== 1) d = (d % (nL - 1)) + 1;
   // first names cycle through the whole list before any repeats (k mod nF is a bijection), and each
   // block of nF pieces gets a fresh surname shuffle: (k mod nF, k div nF) -> (first, last) stays one-to-one
   void m;
   const fi = (c * (k % nF) + b) % nF;
-  let e = (next() % (nL - 1)) + 1; while (gcd(e, nL) !== 1) e = (e % (nL - 1)) + 1; // coprime, so surnames spread evenly
+  let e = (rng() % (nL - 1)) + 1; while (gcd(e, nL) !== 1) e = (e % (nL - 1)) + 1; // coprime, so surnames spread evenly
   const li = (d * Math.floor(k / nF) + e * fi + b) % nL;
   const roman = (n) => { let r = '', v = [[1000,'M'],[900,'CM'],[500,'D'],[400,'CD'],[100,'C'],[90,'XC'],[50,'L'],[40,'XL'],[10,'X'],[9,'IX'],[5,'V'],[4,'IV'],[1,'I']]; for (const [x, s] of v) while (n >= x) { r += s; n -= x; } return r; };
   return F[fi] + ' ' + L[li] + (cycle ? ' ' + roman(cycle + 1) : '');
