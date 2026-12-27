@@ -456,7 +456,7 @@ if (typeof svgToPngBlob === 'function') {
       seen.add(f.seed);
       const picks = {};
       for (const k of Object.keys(f.locks || {})) if (Array.isArray(f.locks[k]) && f.locks[k].length) picks[k] = f.locks[k].map(String);
-      out.push({ seed: f.seed, supply: Math.max(1, Math.floor(+f.supply) || 24), ones: Math.max(0, Math.floor(+f.ones) || 0), tier: String(f.tier || 'any'), locks: picks, mind: f.mind === true, memory: f.mind === true ? HubMind.cleanMemory(f.memory) : null });
+      out.push({ seed: f.seed, supply: Math.max(1, Math.floor(+f.supply) || 24), ones: Math.max(0, Math.floor(+f.ones) || 0), tier: String(f.tier || 'any'), locks: picks, mind: f.mind === true, memory: f.mind === true ? HubMind.cleanMemory(f.memory) : null, pack: f.pack === 2 ? 2 : 1 });
     }
     return out;
   }
@@ -468,8 +468,8 @@ if (typeof svgToPngBlob === 'function') {
   function current() {
     const seed = typed('seed-input');
     const now = seed === batchSeed
-      ? { seed, supply: currentPieces.length, ones: currentPieces.filter(p => p && p.isOneOfOne).length, tier: batchPicks.tier, locks: batchPicks.locks, mind: HubMind.batchOn(), memory: HubMind.batchMemory() }
-      : { seed, supply: typed('count-input'), ones: typed('oneofone-input'), tier: currentTier, locks, mind: HubMind.isOn(), memory: HubMind.nextMemory(seed) };
+      ? { seed, supply: currentPieces.length, ones: currentPieces.filter(p => p && p.isOneOfOne).length, tier: batchPicks.tier, locks: batchPicks.locks, mind: HubMind.batchOn(), memory: HubMind.batchMemory(), pack: HubMind.pack() }
+      : { seed, supply: typed('count-input'), ones: typed('oneofone-input'), tier: currentTier, locks, mind: HubMind.isOn(), memory: HubMind.nextMemory(seed), pack: HubMind.nextPack(seed) };
     return clean([now])[0];
   }
   const picksText = (f) => Object.keys(f.locks).filter(k => f.locks[k].length).map(k => label(k) + ': ' + f.locks[k].join(' / ').replace(/_/g, ' '));

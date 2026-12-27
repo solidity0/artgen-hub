@@ -118,6 +118,7 @@ upper-left light.
 
 | Trait | Values |
 |-------|--------|
+| vibe | 3 — odd (82%), evil (10%), scary (8%): evil and scary faces get their own eyes (glare, serpent, bleeding, void stare), mouths (jagged grin, clenched teeth, scream, sewn smile) and brows (wicked, haunted) |
 | background | 27 — white dots, stipple, flat colours (sage, dusty blue, terracotta, ink navy, mustard, dusty rose, plum, bottle green, sky blue, ETH blue), hatch, newsprint, ink wash, scribble, splats, matte black (stars/wash/splat/red stars), … |
 | headShape · headFill | 10 (incl. cone, and abstract as a faceted shard with inked joints) · 6 (outline → hatch shade → ink black → splatter) |
 | hair | 9 — messy, dreads, bandana, horns, horns red (1/1-only), tentacles, … |
