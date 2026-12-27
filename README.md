@@ -29,7 +29,7 @@ same batch. With it off, a seed gives exactly the batch it gave before the mind 
 It also works like an agent, all in the browser with no outside service:
 
 - **Learns:** "More like this" / "Less like this" in the viewer (keys K and X). One memory per collection, kept in that browser.
-- **Takes a brief:** a set list of words plus the trait names of that collection, for example `dark, quiet, 100 pieces, 5 with horns, no glasses`. Colours go with any part (`yellow backgrounds, red eyes`), short forms and typos are fine, and what is named holds for every piece unless softened (`some`, `5 with`, `20% with`). It says what it did not understand or could not do.
+- **Takes a brief:** a set list of words plus the trait names of that collection, for example `dark, quiet, 100 pieces, 5 with horns, no glasses`. Colours go with any part (`yellow backgrounds, red eyes`), short forms and typos are fine, and what is named holds for every piece unless softened (`some`, `5 with`, `20% with`). Open requests work too (`do what is best for an eth collection`, `surprise me`): it looks at more versions before settling, and a named chain lends its colours to about a third of the batch. It says what it did not understand or could not do.
 - **Reviews its batch:** redoes the weakest pieces (up to 8, batches up to 2,000) and says which and why.
 - **Hunts for seeds:** goes through seeds by itself and lists the best six.
 
