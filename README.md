@@ -26,6 +26,16 @@ starts from an idea, it sketches many versions, throws out the weak ones and kee
 behind each piece. Locks, tiers, 1/1s and every trait rule still apply, and the same seed and settings always give the
 same batch. With it off, a seed gives exactly the batch it gave before the mind existed.
 
+It also works like an agent, all in the browser with no outside service:
+
+- **Learns:** "More like this" / "Less like this" in the viewer (keys K and X). One memory per collection, kept in that browser.
+- **Takes a brief:** a set list of words plus the trait names of that collection, for example `dark, quiet, 100 pieces, 5 with horns, no glasses`. It says what it did not understand or could not do.
+- **Reviews its batch:** redoes the weakest pieces (up to 8, batches up to 2,000) and says which and why.
+- **Hunts for seeds:** goes through seeds by itself and lists the best six.
+
+A seed gives the same mind batch only with the same brief and learned taste. Favorites keep both, and the download recipe
+includes a mind code that restores them when pasted into the brief box.
+
 Code: `shared/hub-mind.js`. When a generator gains or loses a trait value, update its line in `TASTE` there, then run
 `node shared/sync.js`.
 
