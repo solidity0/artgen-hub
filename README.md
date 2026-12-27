@@ -18,6 +18,17 @@ works on GitHub Pages and can be inscribed on-chain as-is.
 | 7 | **MYSFITS** | Quirky hand-drawn robots built from odd parts; one of them is a Mysfit | 🤖 | [generator-7](https://solidity0.github.io/artgen-hub/generator-7/index.html) |
 | 8 | **WYRDS** | Flat retro blob monsters with mismatched eyes and riso grain | 👀 | [generator-8](https://solidity0.github.io/artgen-hub/generator-8/index.html) |
 
+## The mind
+
+Every generator page has a `mind` switch, on by default. With it on, the hub chooses trait combinations itself instead
+of rolling each trait alone: each seed gives it a taste (colours and traits it is into, traits it avoids), each piece
+starts from an idea, it sketches many versions, throws out the weak ones and keeps the best. The viewer shows the idea
+behind each piece. Locks, tiers, 1/1s and every trait rule still apply, and the same seed and settings always give the
+same batch. With it off, a seed gives exactly the batch it gave before the mind existed.
+
+Code: `shared/hub-mind.js`. When a generator gains or loses a trait value, update its line in `TASTE` there, then run
+`node shared/sync.js`.
+
 Slots 9 and 10 are on the hub as blank "coming soon" cards until their art is ready.
 
 ---

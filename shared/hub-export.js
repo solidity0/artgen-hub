@@ -396,7 +396,7 @@ if (typeof svgToPngBlob === 'function') {
   }
   if (typeof openLightbox === 'function') {
     const _open = openLightbox;
-    window.openLightbox = function (idx) { const out = _open.apply(this, arguments); HubSeeds.inViewer(); try { prepare(currentPieces[idx]); } catch (e) {} return out; };
+    window.openLightbox = function (idx) { const out = _open.apply(this, arguments); HubSeeds.inViewer(currentPieces[idx]); try { prepare(currentPieces[idx]); } catch (e) {} return out; };
   }
   window.downloadPNG = async function (p) {
     if (!animOn() && ready && ready.p === p && ready.blob) {
@@ -456,7 +456,7 @@ if (typeof svgToPngBlob === 'function') {
       seen.add(f.seed);
       const picks = {};
       for (const k of Object.keys(f.locks || {})) if (Array.isArray(f.locks[k]) && f.locks[k].length) picks[k] = f.locks[k].map(String);
-      out.push({ seed: f.seed, supply: Math.max(1, Math.floor(+f.supply) || 24), ones: Math.max(0, Math.floor(+f.ones) || 0), tier: String(f.tier || 'any'), locks: picks });
+      out.push({ seed: f.seed, supply: Math.max(1, Math.floor(+f.supply) || 24), ones: Math.max(0, Math.floor(+f.ones) || 0), tier: String(f.tier || 'any'), locks: picks, mind: f.mind === true });
     }
     return out;
   }
@@ -468,8 +468,8 @@ if (typeof svgToPngBlob === 'function') {
   function current() {
     const seed = typed('seed-input');
     const now = seed === batchSeed
-      ? { seed, supply: currentPieces.length, ones: currentPieces.filter(p => p && p.isOneOfOne).length, tier: batchPicks.tier, locks: batchPicks.locks }
-      : { seed, supply: typed('count-input'), ones: typed('oneofone-input'), tier: currentTier, locks };
+      ? { seed, supply: currentPieces.length, ones: currentPieces.filter(p => p && p.isOneOfOne).length, tier: batchPicks.tier, locks: batchPicks.locks, mind: HubMind.batchOn() }
+      : { seed, supply: typed('count-input'), ones: typed('oneofone-input'), tier: currentTier, locks, mind: HubMind.isOn() };
     return clean([now])[0];
   }
   const picksText = (f) => Object.keys(f.locks).filter(k => f.locks[k].length).map(k => label(k) + ': ' + f.locks[k].join(' / ').replace(/_/g, ' '));
@@ -509,12 +509,13 @@ if (typeof svgToPngBlob === 'function') {
   function draw() {
     mark(); if (!box) return;
     box.querySelector('.fav-list').innerHTML = favs.map(f => '<li><div class="what"><b>' + comma(f.seed) + '</b><span>'
-      + esc([comma(f.supply) + ' pieces', f.ones + ' 1/1' + (f.ones === 1 ? '' : 's')].concat(f.tier !== 'any' ? [f.tier + ' tier'] : [], picksText(f)).join(' \u00b7 '))
+      + esc([comma(f.supply) + ' pieces', f.ones + ' 1/1' + (f.ones === 1 ? '' : 's')].concat(f.tier !== 'any' ? [f.tier + ' tier'] : [], f.mind ? ['mind on'] : [], picksText(f)).join(' \u00b7 '))
       + '</span></div><button class="go" data-open="' + f.seed + '">Open</button><button data-del="' + f.seed + '" aria-label="Remove seed ' + f.seed + '">Remove</button></li>').join('')
       || '<li><div class="what"><span>No favorites yet. Tap the star in the seed box to keep a seed.</span></div></li>';
   }
   function use(f) {
     // through the page's own buttons, so the chips, the folded headings and the picks all stay in step
+    HubMind.set(f.mind); // favorites kept before the mind existed open with it off, exactly as they were
     $('reset-btn').click();
     const press = (sel, test) => { const c = [...document.querySelectorAll(sel)].find(test); if (c && !c.classList.contains('active')) c.click(); return !!c; };
     let missing = !press('#tier-controls .chip', c => c.dataset.tier === f.tier);
@@ -577,14 +578,17 @@ if (typeof svgToPngBlob === 'function') {
     recipe() {
       const p = Object.keys(batchPicks.locks).length ? picksText(batchPicks) : [];
       return ['SEED: ' + batchSeed, 'To make this same batch again, set these in the generator and press Generate:',
-        '  Seed ' + batchSeed + ', Supply ' + currentPieces.length + ', 1/1 ' + currentPieces.filter(x => x.isOneOfOne).length + ', Tier ' + batchPicks.tier,
+        '  Seed ' + batchSeed + ', Supply ' + currentPieces.length + ', 1/1 ' + currentPieces.filter(x => x.isOneOfOne).length + ', Tier ' + batchPicks.tier + ', Mind ' + (HubMind.batchOn() ? 'on' : 'off'),
         '  Locked traits: ' + (p.length ? p.join('; ') : 'none (all random)')];
     },
-    inViewer() {
+    inViewer(p) {
       const t = $('lb-traits'); if (!t || t.querySelector('.fav-seed')) return;
       const d = document.createElement('div'); d.className = 'lb-trait fav-seed';
       d.innerHTML = '<div class="lb-trait-k">seed</div><div class="lb-trait-v">' + comma(batchSeed) + '</div>';
       t.appendChild(d);
+      if (!p || !p.mindIdea) return;
+      const m = d.cloneNode(true); m.className = 'lb-trait mind-idea';
+      m.firstChild.textContent = 'the idea'; m.lastChild.textContent = p.mindIdea; t.appendChild(m);
     }
   };
   load(); draw();
