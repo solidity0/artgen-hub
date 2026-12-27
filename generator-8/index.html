@@ -674,6 +674,12 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api;
      - does it fit the idea            - is there one thing to look at, or is everything shouting
      - do the colours belong together  - has it just done this (it remembers the batch so far)
    Now and then it breaks its own rule on purpose. The same seed and settings always give the same choices.
+
+   On top of that it works like an agent, all in the browser: it learns from "more / less like this" (one memory per
+   collection), follows a short written brief, looks the finished batch over and redoes the weakest pieces, and can hunt
+   through seeds for the best ones. What a batch was made with (its brief and what was learned by then) is its "memory";
+   favorites and downloads keep it, so they open the same later. A batch with no memory (saved before this existed) is
+   made exactly the old way.
    Source: shared/hub-mind.js. Run node shared/sync.js after editing. */
 const HubMind = (function () {
   'use strict';
@@ -783,20 +789,114 @@ const HubMind = (function () {
     return { say, hue, parts: COLOUR[g] || [] };
   }
 
+  // ---- the brief: a set list of words, read against the traits this collection really has
+  const FEELS = { q: 'quiet calm silent minimal simple subtle still clean', t: 'soft cute gentle sweet tender kind friendly innocent wholesome', p: 'fun funny playful happy cheerful silly goofy joyful', e: 'eerie creepy spooky scary weird strange haunted unsettling horror odd', f: 'fierce angry mean aggressive tough dangerous evil menacing', n: 'loud noisy chaotic busy wild crazy intense messy' };
+  const FEELNAME = { q: 'quiet', t: 'soft', p: 'playful', e: 'eerie', f: 'fierce', n: 'loud' };
+  const TONE = { dark: ['dark', 1], darker: ['dark', 1], night: ['dark', 1], light: ['dark', -1], bright: ['dark', -1], lighter: ['dark', -1], warm: ['temp', 1], hot: ['temp', 1], cold: ['temp', -1], cool: ['temp', -1], colourful: ['hues', 4], colorful: ['hues', 4], muted: ['hues', 0], monochrome: ['hues', 0], colourless: ['hues', 0], colorless: ['hues', 0] };
+  const TONENAME = { dark1: 'dark', 'dark-1': 'light', temp1: 'warm', 'temp-1': 'cold', hues4: 'colourful', hues0: 'muted' };
+  const FILLER = new Set('a an the of and or but with some more mostly make me it its feel feeling feels look looking looks one ones very really all batch please i want wants would like give to be in on for should have has having them they that is are this lots many few bit little pretty kind sort character characters piece pieces vibe vibes mood style colour colours color colors tone tones set collection only just each every everything them their there'.split(' '));
+  const SAME = { hat: 'cap', hats: 'cap', specs: 'glasses', shades: 'glasses', sunglasses: 'glasses', smiling: 'smile', grinning: 'grin', puppy: 'dog', kitten: 'cat', horned: 'horns', antennas: 'antennae', stitches: 'stitched' };
+  const one = (w) => (w.length > 3 && /[^s]s$/.test(w) ? w.slice(0, -1) : w);
+  function readBrief(text, TRAITS) {
+    const B = { count: null, ones: null, feel: {}, notFeel: {}, tone: {}, want: [], no: [], quotas: [], got: [], lost: [] };
+    let s = ' ' + String(text || '').toLowerCase().slice(0, 200) + ' ';
+    s = s.replace(/(\d[\d,]*)\s*(?:x\s*)?1\/1s?/g, (m, n) => { B.ones = +n.replace(/,/g, ''); B.got.push(B.ones + ' 1/1'); return ' , '; });
+    s = s.replace(/(\d[\d,]*)\s*(?:pieces?|characters?|supply|items?|nfts?|total)\b(?!\s+with)/g, (m, n) => { B.count = Math.max(1, +n.replace(/,/g, '')); B.got.push(B.count + ' pieces'); return ' , '; });
+    const values = [];
+    for (const k of Object.keys(TRAITS)) if (Array.isArray(TRAITS[k])) for (const v of TRAITS[k]) if (v && v.id && !v.retired) values.push({ k, v: v.id, t: words(v.id).split(' ').map(one), kt: words(k).split(' ').map(one) });
+    const find = (g) => { // exact run of words in a value's name, or "red eyes": a value plus the trait it belongs to
+      const run = (list, x) => list.some((_, i) => x.every((w, j) => list[i + j] === w));
+      let hit = values.filter((x) => x.v !== 'none' && run(x.t, g));
+      if (!hit.length && g.length > 1) hit = values.filter((x) => x.v !== 'none' && x.kt.includes(g[g.length - 1]) && run(x.t, g.slice(0, -1)));
+      return hit.map((x) => x.k + ':' + x.v);
+    };
+    for (const clause of s.split(/[,;.!\n]+/)) {
+      const T = clause.match(/\d+|[a-z']+/g) || []; let neg = false, q = null;
+      for (let i = 0; i < T.length; i++) {
+        const w = T[i];
+        if (/^\d+$/.test(w)) { q = { n: +w, feel: {}, want: [], no: [], names: [] }; neg = false; continue; }
+        if (/^(no|not|without|never|avoid|less|non|don't|dont)$/.test(w)) { neg = true; continue; }
+        if (/^(but|with|and)$/.test(w)) { neg = false; continue; }
+        const f = Object.keys(FEELS).find((c) => FEELS[c].split(' ').includes(w)), said = (neg ? 'no ' : '');
+        let hit = null, len = 0;
+        for (let n = 3; n && !hit; n--) if (i + n <= T.length) {
+          const g = T.slice(i, i + n).map((x) => one(SAME[x] || x)), m = (n === 1 && (f || TONE[w] || FILLER.has(w))) ? [] : find(g);
+          if (m.length) { hit = m; len = n; }
+        }
+        if (hit) { const name = T.slice(i, i + len).join(' '); (q || B)[neg ? 'no' : 'want'].push(hit); (q ? q.names : B.got).push(said + name); i += len - 1; continue; }
+        if (f) { if (q) q.feel[f] = 1; else (neg ? B.notFeel : B.feel)[f] = 1; (q ? q.names : B.got).push(said + FEELNAME[f]); continue; }
+        if (TONE[w] && !q) { const [a, v] = TONE[w], z = neg && a !== 'hues' ? -v : neg ? 4 - v : v; B.tone[a] = z; B.got.push(TONENAME[a + z]); continue; }
+        if (neg) { const key = Object.keys(TRAITS).find((k) => words(k).split(' ').map(one).includes(one(w)) && Array.isArray(TRAITS[k]) && TRAITS[k].some((v) => v.id === 'none')); if (key) { (q || B).want.push([key + ':none']); (q ? q.names : B.got).push('no ' + w); continue; } }
+        if (w.length > 1 && !FILLER.has(w)) B.lost.push(w);
+      }
+      if (q) { if (q.names.length) { B.quotas.push(q); B.got.push(q.n + ' ' + q.names.join(' ')); } else B.lost.push(String(q.n)); }
+    }
+    return B;
+  }
+
+  // ---- memory: { v, b: the brief, w: { 'trait:value': -1..1 }, i: { idea: -1..1 }, n: how many ratings }
+  function cleanMemory(m) {
+    if (!m || typeof m !== 'object') return null;
+    const nums = (o, ok) => { const out = {}; for (const k of Object.keys(o || {}).slice(0, 500)) { const v = Math.round(+o[k] * 100) / 100; if (ok(k) && Number.isFinite(v) && v) out[k] = Math.max(-1, Math.min(1, v)); } return out; };
+    return { v: 2, b: String(m.b || '').slice(0, 200), w: nums(m.w, (k) => /^\w+:\w+$/.test(k)), i: nums(m.i, (k) => IDEAS.some((x) => x.name === k)), n: Math.max(0, Math.floor(+m.n) || 0) };
+  }
+  // ratings: [{ t: traits, i: idea, v: 1 | -1 }]. A trait counts by how much better or worse it does than the rest.
+  function learn(list) {
+    const up = list.filter((x) => x.v > 0).length, n = list.length, b = Math.max(0.3, Math.min(0.7, (up + 2) / (n + 4))), sure = n / (n + 8);
+    const c = {}, d = {}, add = (o, k, v) => { const e = o[k] || (o[k] = [0, 0]); e[v > 0 ? 0 : 1]++; };
+    for (const x of list) { for (const k of Object.keys(x.t)) add(c, k + ':' + x.t[k], x.v); if (x.i) add(d, x.i, x.v); }
+    const grade = (o) => { const out = {}; for (const k of Object.keys(o)) { const [y, z] = o[k], w = Math.round(((y + 2 * b) / (y + z + 2) - b) * 1.6 * sure * 100) / 100; if (Math.abs(w) >= 0.02) out[k] = w; } return out; };
+    return { w: grade(c), i: grade(d), n, seen: c };
+  }
+
   // one batch's worth of thinking
-  function begin(o) {
+  function begin(o, mem) {
     const P = profile(o.gen, o.traits), r = stream(o.seed + o.gen * 104729), keys = Object.keys(P.say);
-    const pull = r(), temp = pull < 0.36 ? -1 : pull < 0.68 ? 1 : 0;
-    const pool = IDEAS.map((x) => [r() + (x.temp && x.temp === temp ? 0.25 : 0), x]).sort((a, b) => b[0] - a[0]).map((x) => x[1]).slice(0, 7);
+    const pull = r(); let temp = pull < 0.36 ? -1 : pull < 0.68 ? 1 : 0;
+    let pool = IDEAS.map((x) => [r() + (x.temp && x.temp === temp ? 0.25 : 0), x]).sort((a, b) => b[0] - a[0]).map((x) => x[1]).slice(0, 7);
     const tries = o.count <= 60 ? 260 : o.count <= 250 ? 120 : o.count <= 1000 ? 45 : o.count <= 5000 ? 24 : 12;
     const used = new Set(), chosen = {}, seen = {}, recent = [], ideasDone = {};
     let sketches = 0, made = 0, into = null, avoid = null, idea = null, left = 0, wasOdd = false;
+    // the brief bends the ideas it may choose from
+    const B = mem && mem.b ? readBrief(mem.b, o.traits) : null, W = (mem && mem.w) || {}, asked = new Set(), slots = {}, recs = [];
+    const LOUD = (f) => (f.n ? { loud: 0.7, stars: 4 } : f.f ? { loud: 0.5, stars: 2 } : f.e || f.p ? { loud: 0.4, stars: 2 } : { loud: 0.15, stars: 1 });
+    const darkest = (part) => P.parts.filter((p) => p[2] === part).some((p) => (o.traits[p[0]] || []).some((v) => { const c = !v.retired && P.hue[p[0]][v.id]; return c && c.l < 0.3; }));
+    const darkOn = P.parts.find((p) => p[2] === (darkest('ground') ? 'ground' : 'main'));
+    if (B) {
+      const f = Object.keys(B.feel), bend = (x) => {
+        const want = {}; for (const c of FEEL) { const v = Math.max((x.want[c] || 0) * (f.length ? 0.5 : 1), B.feel[c] ? 1 : 0); if (v) want[c] = v; }
+        return Object.assign({}, x, { want }, f.length ? LOUD(B.feel) : {}, B.tone.temp ? { temp: B.tone.temp } : {}, B.tone.hues !== undefined ? { hues: B.tone.hues } : {}, B.tone.dark ? { dark: 0 } : {});
+      };
+      const near = (x) => { let a = 0; for (const c of FEEL) a += (B.feel[c] ? 1 : -0.4) * (x.want[c] || 0); return a; };
+      if (f.length) pool = IDEAS.map((x, i) => [near(x), i, x]).sort((a, b) => b[0] - a[0] || a[1] - b[1]).slice(0, 5).map((x) => x[2]);
+      if (B.tone.temp) temp = B.tone.temp;
+      pool = pool.map(bend);
+      for (const s of B.want) for (const kv of s) asked.add(kv);
+      // "5 loud ones": spread through the batch
+      const rb = stream(o.seed * 3 + o.gen), jobs = [];
+      for (const q of B.quotas) { for (const s of q.want) for (const kv of s) asked.add(kv); for (let i = 0; i < q.n && jobs.length < o.count; i++) jobs.push([rb(), q]); }
+      jobs.sort((a, b) => a[0] - b[0]);
+      jobs.forEach(([, q], j) => { slots[Math.floor((j + rb()) * o.count / jobs.length)] = q; q.at = []; });
+      for (const q of B.quotas) if (Object.keys(q.feel).length) q.idea = Object.assign({ name: 'your brief: ' + q.names.join(' '), want: Object.assign({}, q.feel), hues: 2 }, LOUD(q.feel));
+    }
+    const has = (t, set) => set.some((kv) => { const i = kv.indexOf(':'); return t[kv.slice(0, i)] === kv.slice(i + 1); });
+    const liking = (t) => { let s = 0, n = 0; for (const k of Object.keys(t)) { s += W[k + ':' + t[k]] || 0; n++; } return n ? 4 * s / Math.sqrt(n) : 0; };
+    function obey(t, q) {
+      if (!B) return 0;
+      let s = 0;
+      for (const x of B.want) if (has(t, x)) s += 1.5;
+      for (const x of B.no) if (has(t, x)) s -= 6;
+      for (const c of Object.keys(B.notFeel)) for (const k of keys) { const v = P.say[k][t[k]]; if (v && v.loud && v.feel.includes(c)) s -= 0.5 * v.loud; }
+      for (const z of B.quotas) { for (const x of z.want) if (has(t, x)) s += z === q ? 8 : B.want.some((y) => y.some((kv) => x.includes(kv))) ? 0 : -5; if (z === q) for (const x of z.no) if (has(t, x)) s -= 8; }
+      if (B.tone.dark && darkOn) { const c = P.hue[darkOn[0]][t[darkOn[0]]]; if (c) s += (B.tone.dark > 0 ? c.l < 0.3 : c.l > 0.6) ? 1.5 : -1.5; }
+      return s;
+    }
     const note = (t) => { sketches++; for (const k of Object.keys(t)) { const c = seen[k] || (seen[k] = {}); c[t[k]] = (c[t[k]] || 0) + 1; } };
     const share = (k, v) => ((seen[k] && seen[k][v]) || 0) / sketches;
     // likes and dislikes come from what this batch can actually draw (locks and tier included)
     function settle() {
       const all = [];
-      for (const k of keys) for (const v of Object.keys(seen[k] || {})) if (v !== 'none' && k !== 'vibe' && P.say[k][v]) all.push({ k, v, s: share(k, v), loud: P.say[k][v].loud });
+      for (const k of keys) for (const v of Object.keys(seen[k] || {})) if (v !== 'none' && k !== 'vibe' && P.say[k][v] && !asked.has(k + ':' + v)) all.push({ k, v, s: share(k, v), loud: P.say[k][v].loud });
       const take = (test, n, not) => { const c = all.filter((x) => test(x) && !not.some((y) => y.k === x.k)).map((x) => [r(), x]).sort((a, b) => a[0] - b[0]).map((x) => x[1]), out = []; for (const x of c) if (out.length < n && !out.some((y) => y.k === x.k)) out.push(x); return out; };
       into = take((x) => x.loud >= 1 && x.s >= 0.03 && x.s < 0.4, 2, []);
       avoid = take((x) => x.s >= 0.05 && x.s < 0.4, 2, into);
@@ -804,7 +904,7 @@ const HubMind = (function () {
     // it stays with an idea for a few pieces, then drops it. Of the few it fancies next, it takes the one its sketches can
     // actually carry: some ideas don't suit some collections, or some locks
     function nextIdea(list) {
-      const c = pool.filter((x) => x !== idea).map((x) => [r() - (ideasDone[x.name] || 0) * 0.6, x]).sort((a, b) => b[0] - a[0]);
+      const c = pool.filter((x) => x !== idea).map((x) => [r() - (ideasDone[x.name] || 0) * 0.6 + (mem ? 0.8 * (mem.i[x.name] || 0) : 0), x]).sort((a, b) => b[0] - a[0]);
       let top = -Infinity;
       for (const [fancy, x] of c.slice(0, 4)) { let s = -Infinity; for (const [p] of list) s = Math.max(s, judge(p.traits, x, false, true)); s = round(s + fancy); if (s > top) { top = s; idea = x; } }
       ideasDone[idea.name] = (ideasDone[idea.name] || 0) + 1; left = 1 + Math.floor(r() * 3);
@@ -844,27 +944,77 @@ const HubMind = (function () {
       for (const { c, part } of C) if (part === 'main' || C.length === 1) for (let i = 0; i < Math.min(4, recent.length); i++) { const q = P.parts.find((p) => p[2] === 'main'), z = q && P.hue[q[0]][recent[i][q[0]]]; if (z && apart(z.h, c.h) < 20 && Math.abs(z.l - c.l) < 0.12) s -= 0.3 / (i + 1); }
       for (const k of Object.keys(t)) {   // rare stays rare: nothing may turn up far more often than the generator would draw it
         const have = (chosen[k] && chosen[k][t[k]]) || 0, liked = into.some((x) => x.k === k && x.v === t[k]), fair = share(k, t[k]) * (made + 1);
-        const over = have + 1 - (fair * (liked ? 2.2 : 1.5) + 1.6); if (over > 0) s -= 0.7 * over;
+        const over = have + 1 - (fair * (liked || W[k + ':' + t[k]] > 0.12 ? 2.2 : 1.5) + 1.6); if (over > 0 && !asked.has(k + ':' + t[k])) s -= 0.7 * over;
       }
       return round(s);
     }
     return {
       // draw(k): the generator's k-th sketch for this piece, or null. Returns the one it keeps.
       pick(draw, ones) {
-        const list = [], n = ones ? Math.max(40, tries) : tries;
-        for (let k = 0; k < 400 && list.length < n; k++) { const p = draw(k); if (!into || k < 40) note(p.traits); const id = JSON.stringify(p.traits); if (used.has(id)) { if (k > 60 && !list.length) continue; continue; } list.push([p, id]); }
+        const list = [], q = slots[made], n = q && q.want.length ? Math.max(tries, 500) : ones ? Math.max(40, tries) : tries, at = made;
+        for (let k = 0; k < (q ? 900 : 400) && list.length < n; k++) { const p = draw(k); if (!into || k < 40) note(p.traits); const id = JSON.stringify(p.traits); if (used.has(id)) { if (k > 60 && !list.length) continue; continue; } list.push([p, id]); }
         if (!into) settle();
         if (!list.length) { if (!idea) idea = pool[0]; const p = draw(0); p.mindIdea = idea.name; p.mindRepeat = true; made++; return p; }
-        if (left <= 0) nextIdea(list);
-        left--;
-        const slip = r() < 0.06, odd = slip && made > 2 && !wasOdd; wasOdd = odd;
+        if (q && q.idea) { if (!idea) idea = pool[0]; } else { if (left <= 0) nextIdea(list); left--; }
+        const mine = (q && q.idea) || idea;
+        const slip = r() < 0.06, odd = slip && made > 2 && !wasOdd && !q; wasOdd = odd;
         let best = null, top = -Infinity;
-        for (const [p, id] of list) { const s = judge(p.traits, idea, odd); if (s > top) { top = s; best = [p, id]; } }
+        for (const [p, id] of list) { const s = judge(p.traits, mine, odd) + (mem ? round(liking(p.traits) + obey(p.traits, q)) : 0); if (s > top) { top = s; best = [p, id]; } }
         const p = best[0]; used.add(best[1]); made++;
         for (const k of Object.keys(p.traits)) { const c = chosen[k] || (chosen[k] = {}); c[p.traits[k]] = (c[p.traits[k]] || 0) + 1; }
         recent.unshift(p.traits); if (recent.length > 6) recent.pop();
-        p.mindIdea = odd ? 'a mistake it decided to keep' : idea.name;
+        p.mindIdea = odd ? 'a mistake it decided to keep' : mine.name;
+        if (mem && o.count <= 2000) recs.push({ draw, p, id: best[1], idea: mine, odd, q, at });
         return p;
+      },
+      // the second look: with the whole batch in front of it, redo the weakest few if it can do clearly better
+      review(pieces) {
+        const n = recs.length, redone = []; if (!mem || n < 4) return { looked: 0, redone };
+        const heavy = (k, v) => { const s = P.say[k] && P.say[k][v]; return s && s.loud ? 1 + s.loud : 0.5; };
+        const alike = (a, b) => { let s = 0, w = 0; for (const k of Object.keys(a)) { const x = Math.max(heavy(k, a[k]), heavy(k, b[k])); w += x; if (a[k] === b[k]) s += x; } return s / w; };
+        const twin = (t, skip) => { let top = 0, who = 0; if (n <= 400) for (let i = 0; i < n; i++) if (i !== skip) { const s = alike(t, recs[i].p.traits); if (s > top) { top = s; who = i; } } return { top, who }; };
+        const look = (t, x, i) => { const z = twin(t, i), a = { idea: judge(t, x.idea, false, true), taste: liking(t), brief: obey(t, x.q), twin: -5 * Math.max(0, z.top - 0.5), who: z.who }; a.sum = round(a.idea + a.taste + a.brief + a.twin); return a; };
+        recent.length = 0;
+        const all = recs.map((x, i) => [x.odd ? Infinity : look(x.p.traits, x, i).sum, i]).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+        for (const [s0, i] of all.slice(0, Math.max(1, Math.min(8, Math.round(n * 0.1))))) {
+          if (s0 === Infinity) continue;
+          const x = recs[i], old = x.p.traits, was = look(old, x, i);
+          for (const k of Object.keys(old)) chosen[k][old[k]]--;
+          made--;
+          const extra = (t) => judge(t, x.idea, false) - judge(t, x.idea, false, true), wasAll = was.sum + extra(old);
+          let best = null, top = wasAll + 0.6;
+          for (let k = 1000; k < 1160; k++) { const p = x.draw(k), id = JSON.stringify(p.traits); if (used.has(id)) continue; const a = look(p.traits, x, i), s = a.sum + extra(p.traits); if (s > top) { top = s; best = [p, id, a]; } }
+          made++;
+          if (best) {
+            const [p, id, a] = best, gain = [['brief', 'missed your brief'], ['taste', 'not your taste'], ['twin', 'too close to #' + (was.who + 1)], ['idea', 'did not carry its idea']].map(([k, why]) => [a[k] - was[k], why]).sort((u, v) => v[0] - u[0])[0];
+            p.mindIdea = x.p.mindIdea; p.mindRedo = gain[0] > 0.1 ? gain[1] : 'used a trait too often';
+            used.delete(x.id); used.add(id); x.p = p; x.id = id; pieces[x.at] = p; redone.push({ i: x.at + 1, why: p.mindRedo });
+          }
+          for (const k of Object.keys(x.p.traits)) { const c = chosen[k] || (chosen[k] = {}); c[x.p.traits[k]] = (c[x.p.traits[k]] || 0) + 1; }
+        }
+        redone.sort((a, b) => a.i - b.i);
+        return { looked: n, redone };
+      },
+      // how the brief went, counted on the finished pieces
+      brief(pieces) {
+        if (!B) return null;
+        const short = [];
+        for (const x of B.quotas) if (x.want.length) { const n = pieces.filter((p) => x.want.every((s) => has(p.traits, s))).length; if (n < x.n) short.push(x.n + ' ' + x.names.join(' ') + ' (got ' + n + ')'); }
+        for (const x of B.want) if (!pieces.some((p) => has(p.traits, x))) short.push(words(x[0].split(':')[1]));
+        if (B.tone.dark && darkOn && !pieces.some((p) => { const c = P.hue[darkOn[0]][p.traits[darkOn[0]]]; return c && (B.tone.dark > 0 ? c.l < 0.3 : c.l > 0.6); })) short.push(B.tone.dark > 0 ? 'dark' : 'light');
+        const marked = B.quotas.length ? recs.filter((x) => x.q).map((x) => x.at + 1) : [];
+        return { got: B.got, lost: B.lost, short, marked };
+      },
+      // for the seed hunt: how good is this batch as a whole
+      grade() {
+        const heavy = (k, v) => { const s = P.say[k] && P.say[k][v]; return s && s.loud ? 1 + s.loud : 0.5; };
+        let idea = 0, taste = 0, near = 0; const each = [];
+        for (const x of recs) {
+          const t = x.p.traits, a = judge(t, x.idea, false, true), b = liking(t) + obey(t, x.q); idea += a; taste += b; each.push([a + liking(t), x.p]);
+          let top = 0; for (const y of recs) if (y !== x) { let s = 0, w = 0; for (const k of Object.keys(t)) { const z = Math.max(heavy(k, t[k]), heavy(k, y.p.traits[k])); w += z; if (t[k] === y.p.traits[k]) s += z; } if (s / w > top) top = s / w; } near += top;
+        }
+        const n = recs.length || 1; each.sort((a, b) => b[0] - a[0]);
+        return { idea: idea / n, taste: taste / n, vary: -5 * near / n, best: each.slice(0, 4).map((x) => x[1]) };
       },
       mood() {
         const say = (x) => { const v = words(x.v), k = words(x.k); return k.split(' ').some((w) => v.includes(w)) ? v : v + ' ' + k; }, a = [];
@@ -875,38 +1025,196 @@ const HubMind = (function () {
     };
   }
 
-  // ---- page side: the switch, the note under it, and what favorites and downloads need to know
-  let on = true, now = null, wasOn = false;
-  const $ = (id) => document.getElementById(id);
+  // ---- page side: the switch, the brief, ratings, the report, the seed hunt, and what favorites and downloads need to know
+  let on = true, now = null, wasOn = false, memory = null, fixed = null, report = null, page = null;
+  const $ = (id) => document.getElementById(id), KEY = 'artgen-mind-ratings-' + (gen || 'x');
+  const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const plural = (n, w) => n + ' ' + w + (n === 1 ? '' : 's');
   try { on = localStorage.getItem('artgen-mind') !== '0'; } catch (e) {}
+  // ratings live in this browser, one list per collection
+  function ratings() { try { const a = JSON.parse(localStorage.getItem(KEY)); return Array.isArray(a) ? a.filter((x) => x && x.t && typeof x.t === 'object' && (x.v === 1 || x.v === -1)) : []; } catch (e) { return []; } }
+  function keepRatings(a) { try { localStorage.setItem(KEY, JSON.stringify(a.slice(-400))); return true; } catch (e) { return false; } }
+  const briefText = () => ($('mind-brief') ? $('mind-brief').value.trim() : '');
+  const live = () => { const l = learn(ratings()); return cleanMemory({ b: briefText(), w: l.w, i: l.i, n: l.n }); };
+  // a favorite or a download code brings its own memory: used for its seed until the brief or the ratings change
+  const memoryFor = (seed) => (fixed && (fixed.seed === null || fixed.seed === seed) ? fixed.memory : live());
+  const encode = (m) => 'mind-' + btoa(unescape(encodeURIComponent(JSON.stringify(m)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  function decode(t) { const m = /^mind-([\w-]+)$/.exec(t); if (!m) return undefined; try { const x = JSON.parse(decodeURIComponent(escape(atob(m[1].replace(/-/g, '+').replace(/_/g, '/'))))); return x === null ? null : cleanMemory(x) || undefined; } catch (e) { return undefined; } }
+
+  function learned() {
+    const l = learn(ratings()); if (!l.n) return 'Tap a character, then “more like this” or “less like this”, and it learns your taste.';
+    const named = Object.keys(l.w).filter((k) => l.seen[k][0] + l.seen[k][1] >= 2 && !/:(none|vibe)$/.test(k)).map((k) => { const i = k.indexOf(':'); return [l.w[k], sayTrait(k.slice(0, i), k.slice(i + 1)), k]; }).sort((a, b) => b[0] - a[0] || (a[2] < b[2] ? -1 : 1));
+    const yes = named.filter((x) => x[0] >= 0.06).slice(0, 3).map((x) => x[1]), no = named.filter((x) => x[0] <= -0.06).slice(-3).reverse().map((x) => x[1]);
+    return 'Learned from ' + plural(l.n, 'rating') + (yes.length || no.length ? '. ' + (yes.length ? 'You like ' + yes.join(', ') + '. ' : '') + (no.length ? 'Not ' + no.join(', ') + '.' : '') : '. Rate a few more and it will start to lean your way.');
+  }
+  function sayTrait(k, v) { const a = words(v), b = words(k); return b.split(' ').some((w) => a.includes(w)) ? a : a + ' ' + b; }
   function paint() {
     const b = $('mind-toggle'); if (!b) return;
     b.textContent = 'mind: ' + (on ? 'on' : 'off'); b.classList.toggle('active', on); b.setAttribute('aria-pressed', on);
-    const m = $('mind-note'); if (m) { const t = wasOn && now ? now.mood() : ''; m.textContent = t; m.style.display = t ? '' : 'none'; }
+    const box = $('mind-box'); if (!box) return;
+    box.style.display = on ? '' : 'none';
+    $('mind-note').textContent = wasOn && now ? now.mood() : '';
+    $('mind-learned').textContent = learned(); $('mind-forget').style.display = ratings().length ? '' : 'none';
+    const lines = [];
+    if (wasOn && report) {
+      const x = report.brief;
+      if (x) {
+        if (x.got.length) lines.push('Your brief: ' + x.got.join(', ') + '.' + (x.marked.length ? ' Special ones: ' + x.marked.slice(0, 12).map((n) => '#' + n).join(', ') + (x.marked.length > 12 ? '…' : '') + '.' : ''));
+        if (x.short.length) lines.push('Could not fully do: ' + x.short.join(', ') + '.');
+        if (x.lost.length) lines.push('Did not understand: ' + x.lost.join(', ') + '.');
+      }
+      if (report.looked) lines.push(report.redone.length ? 'Looked the batch over and redid ' + report.redone.length + ': ' + report.redone.map((y) => '#' + y.i + ' (' + y.why + ')').join(', ') + '.' : 'Looked the batch over and kept all of it.');
+    }
+    $('mind-report').innerHTML = lines.map((t) => '<div>' + esc(t) + '</div>').join('');
   }
-  function set(v) { on = !!v; try { localStorage.setItem('artgen-mind', on ? '1' : '0'); } catch (e) {} paint(); }
+  function set(v, f) {
+    on = !!v; try { localStorage.setItem('artgen-mind', on ? '1' : '0'); } catch (e) {}
+    if (f) { fixed = { seed: f.seed, memory: cleanMemory(f.memory) }; if ($('mind-brief')) $('mind-brief').value = fixed.memory ? fixed.memory.b : ''; }
+    paint();
+  }
+  // "100 pieces, 3 1/1" in the brief fill the page's own boxes
+  function applyBrief() {
+    const box = $('mind-brief'), t = box.value.trim(), m = decode(t);
+    if (m !== undefined) { fixed = { seed: null, memory: m }; box.value = m ? m.b : ''; showToast('Mind code loaded. Set its seed and press Generate'); return; }
+    if (/^mind-/.test(t)) { showToast('That mind code is damaged'); return; }
+    fixed = null; if (!page || !t) return;
+    const B = readBrief(t, page.traits), put = (id, n) => { $(id).value = formatWithCommas(n); };
+    if (B.count) put('count-input', B.count);
+    if (B.ones !== null) put('oneofone-input', B.ones);
+  }
+
+  // ---- ratings, in the viewer
+  const sameTraits = (a, b) => { const k = Object.keys(a); return k.length === Object.keys(b).length && k.every((x) => a[x] === b[x]); };
+  function paintRate(p) {
+    const was = ratings().find((x) => sameTraits(x.t, p.traits));
+    for (const v of [1, -1]) { const b = $(v > 0 ? 'mind-more' : 'mind-less'), sel = !!was && was.v === v; b.classList.toggle('btn-acid', sel); b.classList.toggle('btn-ghost', !sel); b.setAttribute('aria-pressed', sel); b.textContent = (sel ? '✓ ' : '') + (v > 0 ? 'More like this' : 'Less like this'); }
+  }
+  function rate(v) {
+    const i = lbIdx, p = currentPieces[i]; if (!p) return;
+    let a = ratings(); const was = a.find((x) => sameTraits(x.t, p.traits));
+    a = a.filter((x) => x !== was); const undo = was && was.v === v;
+    if (!undo) a.push({ t: Object.assign({}, p.traits), i: IDEAS.some((x) => x.name === p.mindIdea) ? p.mindIdea : '', v });
+    const ok = keepRatings(a); fixed = null; paintRate(p); paint();
+    showToast(!ok ? 'This browser would not save the rating' : undo ? 'Rating removed' : (v > 0 ? 'More like this' : 'Less like this') + '. The next batch will use it');
+    if (ok && !undo) setTimeout(() => { if ($('lightbox').classList.contains('open') && lbIdx === i && currentPieces[i] === p && currentPieces[i + 1]) openLightbox(i + 1); }, 320); // on to the next, so a batch can be rated quickly
+  }
+
+  // ---- the seed hunt
+  let hunt = null, huntBox = null, best = [], tried = 0, stats = null;
+  const breathe = () => new Promise((go) => { if (!document.hidden) return setTimeout(go, 0); const c = new MessageChannel(); c.port1.onmessage = () => go(); c.port2.postMessage(0); }); // hidden tabs slow timers down
+  async function runHunt(goal) {
+    const me = hunt = {}, n = Math.max(4, Math.min(24, parseFormattedInt($('count-input').value) || 24)), ones = Math.min(n, parseFormattedInt($('oneofone-input').value) || 0);
+    const mem = live(), set0 = { supply: n, ones, tier: currentTier, locks: JSON.parse(JSON.stringify(locks)) }, sig = JSON.stringify([set0, mem]);
+    if (!stats || stats.sig !== sig) { best = []; tried = 0; stats = { sig, idea: [], taste: [], vary: [] }; }
+    const end = tried + goal; drawHunt();
+    let t0 = performance.now();
+    while (tried < end && hunt === me) {
+      const seed = Math.floor(Math.random() * 100000); if (best.some((x) => x.seed === seed)) continue;
+      const m = begin({ gen: +gen, seed, count: n, traits: page.traits }, mem), pieces = [];
+      for (let i = 1; i <= n; i++) {
+        pieces.push(m.pick((k) => page.sketch(i, seed, i <= ones, k), i <= ones));
+        if (performance.now() - t0 > 28) { await breathe(); if (hunt !== me) return; t0 = performance.now(); }
+      }
+      m.review(pieces); const g = m.grade(); tried++;
+      for (const k of ['idea', 'taste', 'vary']) stats[k].push(g[k]);
+      const score = g.idea + g.taste + g.vary;
+      if (best.length < 6 || score > best[best.length - 1].score) {
+        best.push(Object.assign({ seed, score, g, memory: mem, mind: true, mood: m.mood(), art: g.best.map((p) => 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(page.art(p))) }, set0));
+        best.sort((a, b) => b.score - a.score); best.length = Math.min(6, best.length); drawHunt();
+      } else huntCount();
+      await breathe(); if (hunt !== me) return; t0 = performance.now();
+    }
+    if (hunt === me) hunt = null; drawHunt();
+  }
+  function why(x) { // what this seed does better than the others it went through
+    const z = ['idea', 'taste', 'vary'].map((k) => { const a = stats[k], m = a.reduce((s, v) => s + v, 0) / a.length, d = Math.sqrt(a.reduce((s, v) => s + (v - m) * (v - m), 0) / a.length); return [d > 0.001 ? (x.g[k] - m) / d : -9, { idea: 'Strong ideas', taste: x.memory.b ? 'Closest to your brief and taste' : 'Closest to your taste', vary: 'Most varied' }[k]]; }).sort((a, b) => b[0] - a[0]);
+    return z[0][1];
+  }
+  function huntCount() { if (huntBox) huntBox.querySelector('.phase').textContent = hunt ? 'Looked through ' + plural(tried, 'seed') + '. Best ones so far:' : tried ? 'Done. The best of ' + plural(tried, 'seed') + ':' : ''; }
+  function drawHunt() {
+    if (!huntBox) return; huntCount();
+    huntBox.querySelector('.hunt-list').innerHTML = best.map((x) => '<li><div class="pics">' + x.art.map((a) => '<img alt="" src="' + esc(a) + '">').join('') + '</div><div class="what"><b>' + x.seed.toLocaleString('en-US') + '</b><span>' + esc(why(x) + '. ' + x.mood) + '</span></div><div class="do"><button data-open="' + x.seed + '">Open</button><button data-keep="' + x.seed + '">' + (HubSeeds.has(x.seed) ? '★ Saved' : '☆ Save') + '</button></div></li>').join('');
+    huntBox.querySelector('.go').textContent = hunt ? 'Stop' : 'Look at 100 more';
+  }
+  function openHunt() {
+    if (!page) return;
+    if (!huntBox) {
+      HubExport.styles(); huntBox = document.createElement('div'); huntBox.className = 'hub-dl'; huntBox.id = 'hunt-panel';
+      huntBox.setAttribute('role', 'dialog'); huntBox.setAttribute('aria-modal', 'true'); huntBox.setAttribute('aria-label', 'Seed hunt');
+      huntBox.innerHTML = '<div class="card"><h3>Seed hunt</h3><div class="phase" aria-live="off"></div><div class="row"><button class="go">Stop</button><button class="close">Close</button></div><ul class="hunt-list"></ul></div>';
+      document.body.appendChild(huntBox);
+      huntBox.addEventListener('click', (e) => {
+        const b = e.target.closest('button'); if (e.target === huntBox || (b && b.classList.contains('close'))) return closeHunt(); if (!b) return;
+        const x = best.find((y) => y.seed === +(b.dataset.open || b.dataset.keep));
+        if (b.classList.contains('go')) { if (hunt) { hunt = null; drawHunt(); } else runHunt(100); }
+        else if (b.dataset.open && x) { closeHunt(); HubSeeds.open(x); }
+        else if (x) { HubSeeds.toggle(x); drawHunt(); }
+      });
+      document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && huntBox.classList.contains('open')) closeHunt(); });
+    }
+    if (document.activeElement === $('mind-brief')) $('mind-brief').blur();
+    huntBox.classList.add('open'); huntBox.querySelector('.close').focus(); runHunt(100);
+  }
+  function closeHunt() { hunt = null; huntBox.classList.remove('open'); $('mind-hunt').focus(); }
+
   function mount() {
     const a = $('animate-toggle'); if (!a || $('mind-toggle')) return;
     const st = document.createElement('style');
-    st.textContent = '#mind-toggle { font-size:11px; letter-spacing:.1em; text-transform:uppercase; font-weight:700; padding:10px 18px; line-height:normal; }'
-      + '#mind-note { color:var(--mid); font-size:12px; line-height:1.5; margin:14px auto 0; max-width:640px; text-align:center; text-wrap:balance; overflow-wrap:anywhere; }'
-      + '@media (hover:none) and (pointer:coarse) { .run-row #mind-toggle { grid-column:1/-1; grid-row:4; } .run-row #reset-btn, .run-row #csv-btn { grid-row:5 !important; } .run-row #download-batch-btn { grid-row:6 !important; } }'
-      + '@media (hover:hover), (pointer:fine) { .run-row #mind-toggle { order:6; } }'
-      + '@media (hover:hover) and (max-width:1500px), (pointer:fine) and (max-width:1500px) { .run-row { gap:7px !important; padding-left:8px !important; padding-right:8px !important; } .run-row .btn, .run-row #mind-toggle, .run-row #animate-toggle { padding:10px 8px !important; letter-spacing:.02em !important; } }';
+    st.textContent = `#mind-toggle { font-size:11px; letter-spacing:.1em; text-transform:uppercase; font-weight:700; padding:10px 18px; line-height:normal; }
+#mind-box { margin:16px auto 0; max-width:680px; text-align:center; color:var(--mid); font-size:12px; line-height:1.5; overflow-wrap:anywhere; }
+#mind-box > div { margin-top:8px; text-wrap:balance; }
+#mind-box .ask { display:flex; gap:8px; }
+#mind-brief { flex:1; min-width:0; height:40px; box-sizing:border-box; background:var(--panel); border:1px solid var(--border); color:var(--white); font-family:'Space Mono',monospace; font-size:12px; padding:0 12px; outline:none; border-radius:0; }
+#mind-brief:focus { border-color:var(--acid); }
+#mind-brief::placeholder { color:var(--mid); opacity:1; }
+#mind-hunt { height:40px; padding:0 14px; white-space:nowrap; font-size:11px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; }
+#mind-forget { background:none; border:0; padding:4px 6px; font:inherit; color:var(--mid); text-decoration:underline; cursor:pointer; }
+.hunt-list { list-style:none; margin:6px 0 0 !important; padding:0 !important; }
+#hunt-panel .row { position:sticky; top:-18px; z-index:1; background:var(--panel); padding:8px 0; justify-content:flex-start; }
+.hunt-list li { display:grid; grid-template-columns:1fr auto; gap:8px 12px; align-items:center; padding:12px 0; border-bottom:1px solid var(--border); }
+.hunt-list .pics { grid-column:1/-1; display:grid; grid-template-columns:repeat(4,1fr); gap:6px; }
+.hunt-list img { width:100%; aspect-ratio:1; object-fit:contain; display:block; background:var(--bg); }
+.hunt-list b { display:block; font-size:14px; color:var(--white); }
+.hunt-list span { color:var(--mid); font-size:11px; }
+.hunt-list .do { display:flex; flex-direction:column; gap:6px; }
+@media (hover:none) and (pointer:coarse) { .run-row #mind-toggle { grid-column:1/-1; grid-row:4; } .run-row #reset-btn, .run-row #csv-btn { grid-row:5 !important; } .run-row #download-batch-btn { grid-row:6 !important; }
+  #mind-box .ask { flex-direction:column; } #mind-brief { flex:none; width:100%; height:48px; text-align:center; } #mind-hunt { height:48px; justify-content:center; } #mind-forget { padding:10px; } }
+@media (hover:hover), (pointer:fine) { .run-row #mind-toggle { order:6; } }
+@media (hover:hover) and (max-width:1500px), (pointer:fine) and (max-width:1500px) { .run-row { gap:7px !important; padding-left:8px !important; padding-right:8px !important; } .run-row .btn, .run-row #mind-toggle, .run-row #animate-toggle { padding:10px 8px !important; letter-spacing:.02em !important; } }`;
     document.head.appendChild(st);
     const b = document.createElement('button'); b.type = 'button'; b.className = 'chip'; b.id = 'mind-toggle';
     b.title = 'On: the hub chooses each trait combination itself, with its own taste for every seed. Off: every trait is a separate random draw.';
     a.before(b);
-    const m = document.createElement('div'); m.id = 'mind-note'; m.setAttribute('aria-live', 'polite');
+    const m = document.createElement('div'); m.id = 'mind-box';
+    m.innerHTML = '<div class="ask"><input type="text" id="mind-brief" maxlength="4000" autocomplete="off" aria-label="Tell the mind what you want" placeholder="Tell it what you want: dark, quiet, 5 loud ones"><button type="button" class="chip" id="mind-hunt" title="It goes through seeds by itself and brings back the best ones">hunt for seeds</button></div>'
+      + '<div id="mind-note" aria-live="polite"></div><div id="mind-report"></div><div><span id="mind-learned"></span> <button type="button" id="mind-forget">Forget it all</button></div>';
     const s = document.querySelector('.status-row'); if (s) s.before(m);
     b.addEventListener('click', () => { set(!on); $('generate-btn').click(); });
+    $('mind-brief').addEventListener('change', applyBrief);
+    $('mind-brief').addEventListener('keydown', (e) => { if (e.key !== 'Enter' || e.isComposing) return; e.preventDefault(); $('mind-brief').blur(); $('generate-btn').click(); }); // leaving the box applies the brief
+    $('mind-hunt').addEventListener('click', openHunt);
+    let sure = 0; $('mind-forget').addEventListener('click', () => { // two taps: it cannot be undone
+      if (Date.now() - sure > 4000) { sure = Date.now(); $('mind-forget').textContent = 'Tap again to forget'; setTimeout(() => { $('mind-forget').textContent = 'Forget it all'; }, 4000); return; }
+      sure = 0; $('mind-forget').textContent = 'Forget it all'; keepRatings([]); fixed = null; paint(); showToast('Forgotten. Saved favorites still open the same');
+    });
+    const acts = document.querySelector('.lb-actions');
+    if (acts) {
+      for (const [id, text, key, v] of [['mind-less', 'Less like this', 'X', -1], ['mind-more', 'More like this', 'K', 1]]) { const x = document.createElement('button'); x.type = 'button'; x.className = 'btn btn-ghost'; x.id = id; x.textContent = text; x.title = 'Teaches the mind your taste (shortcut: ' + key + ')'; x.addEventListener('click', () => rate(v)); acts.prepend(x); }
+      document.addEventListener('keydown', (e) => { if (e.metaKey || e.ctrlKey || e.altKey || e.repeat || !$('lightbox').classList.contains('open') || /^(INPUT|TEXTAREA)$/.test(e.target.tagName)) return; const k = e.key.toLowerCase(); if (k === 'k') rate(1); else if (k === 'x') rate(-1); });
+    }
     paint();
   }
   if (typeof document !== 'undefined') mount();
   return {
-    begin, IDEAS, TASTE, set,
-    isOn: () => on, batchOn: () => wasOn, paint,
-    start(o) { wasOn = on; now = on ? begin(Object.assign({ gen: gen }, o)) : null; return now; }
+    begin, readBrief, learn, cleanMemory, IDEAS, TASTE, set, paint,
+    isOn: () => on, batchOn: () => wasOn,
+    page(x) { page = x; },
+    start(o) { wasOn = on; report = null; memory = on ? memoryFor(o.seed) : null; now = on ? begin(Object.assign({ gen: +gen }, o), memory) : null; return now; },
+    // the batch is complete: the second look, then the report
+    finish(pieces) { if (wasOn && now) { report = memory ? now.review(pieces) : { looked: 0, redone: [] }; report.brief = memory ? now.brief(pieces) : null; } paint(); },
+    batchMemory: () => (wasOn ? memory : null), nextMemory: (seed) => (on ? memoryFor(seed) : null),
+    code: () => encode(memory),
+    inViewer(p) { if (p && $('mind-more')) paintRate(p); }
   };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = HubMind;
@@ -1060,6 +1368,12 @@ function buildControls(){
 
 let _renderGen=0, _isRendering=false;
 
+// one version of piece i for the mind to judge: an ordinary draw, so every rule, lock and tier holds
+function mindSketch(i, seed, one, k) {
+  const q = one ? generateOne(i + k * 10000000, seed, { tierOverride: null, isOneOfOne: true }) : generateOne(i + k * 10000000, seed); q.index = i; return q;
+}
+HubMind.page({ traits: G.TRAITS, sketch: mindSketch, art: p => ensureSVG(p) });
+
 function render(){
   const myGen=++_renderGen;
   _svgCacheOrder.length=0;
@@ -1113,7 +1427,7 @@ function render(){
   // 1/1 reroll search on huge supplies still yields to the browser.
   const mind = HubMind.start({ seed, count, traits: G.TRAITS }); // null when the mind is switched off (shared/hub-mind.js)
   const thinkOne=(i,one)=>{
-    const p=mind.pick(k=>{ const q=one?generateOne(i+k*10000000,seed,{tierOverride:null,isOneOfOne:true}):generateOne(i+k*10000000,seed); q.index=i; return q; },one);
+    const p=mind.pick(k=>mindSketch(i,seed,one,k),one);
     if(p.mindRepeat) tierRepeats++;
     return p;
   };
@@ -1131,7 +1445,7 @@ function render(){
       requestAnimationFrame(pickChunk);
     } else {
       document.getElementById('status-label').textContent=baseLabel;
-      _isRendering=false; HubMind.paint();
+      _isRendering=false; HubMind.finish(pieces);
       if (tierRepeats) showToast(currentTier + ' tier ran out of new combos: ' + tierRepeats + ' piece' + (tierRepeats > 1 ? 's repeat' : ' repeats') + ' a combo so every piece stays ' + currentTier);
       VG.reset(count);
     }
@@ -2462,7 +2776,7 @@ if (typeof svgToPngBlob === 'function') {
       seen.add(f.seed);
       const picks = {};
       for (const k of Object.keys(f.locks || {})) if (Array.isArray(f.locks[k]) && f.locks[k].length) picks[k] = f.locks[k].map(String);
-      out.push({ seed: f.seed, supply: Math.max(1, Math.floor(+f.supply) || 24), ones: Math.max(0, Math.floor(+f.ones) || 0), tier: String(f.tier || 'any'), locks: picks, mind: f.mind === true });
+      out.push({ seed: f.seed, supply: Math.max(1, Math.floor(+f.supply) || 24), ones: Math.max(0, Math.floor(+f.ones) || 0), tier: String(f.tier || 'any'), locks: picks, mind: f.mind === true, memory: f.mind === true ? HubMind.cleanMemory(f.memory) : null });
     }
     return out;
   }
@@ -2474,8 +2788,8 @@ if (typeof svgToPngBlob === 'function') {
   function current() {
     const seed = typed('seed-input');
     const now = seed === batchSeed
-      ? { seed, supply: currentPieces.length, ones: currentPieces.filter(p => p && p.isOneOfOne).length, tier: batchPicks.tier, locks: batchPicks.locks, mind: HubMind.batchOn() }
-      : { seed, supply: typed('count-input'), ones: typed('oneofone-input'), tier: currentTier, locks, mind: HubMind.isOn() };
+      ? { seed, supply: currentPieces.length, ones: currentPieces.filter(p => p && p.isOneOfOne).length, tier: batchPicks.tier, locks: batchPicks.locks, mind: HubMind.batchOn(), memory: HubMind.batchMemory() }
+      : { seed, supply: typed('count-input'), ones: typed('oneofone-input'), tier: currentTier, locks, mind: HubMind.isOn(), memory: HubMind.nextMemory(seed) };
     return clean([now])[0];
   }
   const picksText = (f) => Object.keys(f.locks).filter(k => f.locks[k].length).map(k => label(k) + ': ' + f.locks[k].join(' / ').replace(/_/g, ' '));
@@ -2515,13 +2829,13 @@ if (typeof svgToPngBlob === 'function') {
   function draw() {
     mark(); if (!box) return;
     box.querySelector('.fav-list').innerHTML = favs.map(f => '<li><div class="what"><b>' + comma(f.seed) + '</b><span>'
-      + esc([comma(f.supply) + ' pieces', f.ones + ' 1/1' + (f.ones === 1 ? '' : 's')].concat(f.tier !== 'any' ? [f.tier + ' tier'] : [], f.mind ? ['mind on'] : [], picksText(f)).join(' \u00b7 '))
+      + esc([comma(f.supply) + ' pieces', f.ones + ' 1/1' + (f.ones === 1 ? '' : 's')].concat(f.tier !== 'any' ? [f.tier + ' tier'] : [], f.mind ? ['mind on'].concat(f.memory && f.memory.b ? ['"' + f.memory.b + '"'] : []) : [], picksText(f)).join(' \u00b7 '))
       + '</span></div><button class="go" data-open="' + f.seed + '">Open</button><button data-del="' + f.seed + '" aria-label="Remove seed ' + f.seed + '">Remove</button></li>').join('')
       || '<li><div class="what"><span>No favorites yet. Tap the star in the seed box to keep a seed.</span></div></li>';
   }
   function use(f) {
     // through the page's own buttons, so the chips, the folded headings and the picks all stay in step
-    HubMind.set(f.mind); // favorites kept before the mind existed open with it off, exactly as they were
+    HubMind.set(f.mind, f); // favorites kept before the mind existed open with it off, exactly as they were
     $('reset-btn').click();
     const press = (sel, test) => { const c = [...document.querySelectorAll(sel)].find(test); if (c && !c.classList.contains('active')) c.click(); return !!c; };
     let missing = !press('#tier-controls .chip', c => c.dataset.tier === f.tier);
@@ -2585,9 +2899,14 @@ if (typeof svgToPngBlob === 'function') {
       const p = Object.keys(batchPicks.locks).length ? picksText(batchPicks) : [];
       return ['SEED: ' + batchSeed, 'To make this same batch again, set these in the generator and press Generate:',
         '  Seed ' + batchSeed + ', Supply ' + currentPieces.length + ', 1/1 ' + currentPieces.filter(x => x.isOneOfOne).length + ', Tier ' + batchPicks.tier + ', Mind ' + (HubMind.batchOn() ? 'on' : 'off'),
-        '  Locked traits: ' + (p.length ? p.join('; ') : 'none (all random)')];
+        '  Locked traits: ' + (p.length ? p.join('; ') : 'none (all random)')]
+        .concat(HubMind.batchOn() ? ['  Mind code (paste it into the box under the controls first, it holds the brief and what the mind had learned):', '  ' + HubMind.code()] : []);
     },
+    has: (seed) => favs.some(f => f.seed === seed),
+    open(f) { const c = clean([f])[0]; if (c) use(c); },
+    toggle(f) { load(); const c = clean([f])[0]; if (!c) return; favs = favs.some(x => x.seed === c.seed) ? favs.filter(x => x.seed !== c.seed) : [c].concat(favs); if (!store()) showToast('This browser would not save the favorite'); draw(); },
     inViewer(p) {
+      HubMind.inViewer(p);
       const t = $('lb-traits'); if (!t || t.querySelector('.fav-seed')) return;
       const d = document.createElement('div'); d.className = 'lb-trait fav-seed';
       d.innerHTML = '<div class="lb-trait-k">seed</div><div class="lb-trait-v">' + comma(batchSeed) + '</div>';
