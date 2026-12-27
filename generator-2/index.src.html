@@ -342,11 +342,12 @@ const HubMind = (function () {
       headShape: 'round:t0 oval:q0 square:q0 angular:f1 cone:p1 skull:e1 elongated:e0 wide:p0 sunken:e1 abstract:p2',
       headFill: 'outline:q0 light_shade:q0 hatch_shade:q0 heavy_shade:e1 ink_black:e1 splatter:n2',
       hair: 'none:q0 short_messy:p1 long_wild:e2 dreads:q2 bush:p2 bandana:p1 horns:f2 horns_red:f3 tentacles:ep3',
-      eyeStyle: 'starburst:p1 round:t0 starburst_lg:p2 hollow_star:e1 hollow_socket:e2 x_eyes:e2 spiral:pn2',
-      mouth: 'flat:q0 grin:p1 stitched:e2 snarl:f2 fangs:f2 smirk:p1 frown:q0 wobbly:te1 tongue:p2 pout:t0 buck_tooth:p1 drool:e1',
+      eyeStyle: 'starburst:p1 round:t0 starburst_lg:p2 hollow_star:e1 hollow_socket:e2 x_eyes:e2 spiral:pn2 glare:f2 serpent:f2 bleeding:ef2 void_stare:e2',
+      mouth: 'flat:q0 grin:p1 stitched:e2 snarl:f2 fangs:f2 smirk:p1 frown:q0 wobbly:te1 tongue:p2 pout:t0 buck_tooth:p1 drool:e1 jagged_grin:f2 clenched_teeth:f2 scream:e2 sewn_smile:e2',
       clothing: 'none:q0 tshirt:q0 collar:q0 scarf:t1 suit:q1 tank:q0 chains:f2 armor:f2 scarf_classic:t1 chains_classic:f2 armor_classic:f2',
       accessory: 'none:q0 glasses:t1 scar:f1 earring:p1 stud:q0 double_hoop:p1 cross_earring:e1 nose_ring:p1 tattoo_face:f1 graffiti_tag:n1',
-      feature: 'none:q0 pointy_ears:p2 twin_antennae:p2', aura: 'none:q0 cosmic:e3 gilded:f2', expression: 'neutral:q0 menacing:f1 goofy:p1 angry:f1 dead:e1 ecstatic:p1',
+      vibe: 'odd:q0 evil:f2 scary:e2',
+      feature: 'none:q0 pointy_ears:p2 twin_antennae:p2', aura: 'none:q0 cosmic:e3 gilded:f2', expression: 'neutral:q0 menacing:f1 goofy:p1 angry:f1 dead:e1 ecstatic:p1 wicked:f1 haunted:e1',
       mood: 'calm:q0 curious:t0 sleepy:qt0 jittery:n1 shy:t0', inkStyle: 'clean_line:q0 sketchy:t0 heavy_ink:f0 loose:p0 chaotic:n1' },
     4: { vibe: 'friendly:tp1 scary:ef1', background: 'cream:t0 white:q0 concrete:q0 ash:q0 sand:t0 smog:e0 rust_haze:e1 blood_night:f2',
       hair: 'antenna:p1 twin_antenna:p1 cables:n2 fin:f1 none:q0', ears: 'round_oval:t0 pointed:f1 antenna_dish:p1 none:q0 large_round:t1 jagged_broken:e1',
@@ -571,7 +572,10 @@ const HubMind = (function () {
           if (!r || m.some((x) => COLOURS.includes(x) || LIGHTNESS[x])) for (const w of m) { const f = feelOf(w); if (f) mood(f); else if (!r && TONE[w] && !q) tone(w); }
         }
       };
-      const mood = (f) => { if (q) q.feel[f] = 1; else (neg ? B.notFeel : B.feel)[f] = 1; (q ? q.names : B.got).push((neg ? 'no ' : '') + FEELNAME[f]); };
+      const mood = (f) => { if (q) q.feel[f] = 1; else (neg ? B.notFeel : B.feel)[f] = 1;
+        const v = (TRAITS.vibe || []).find((x) => x.feel === f); // a whole-face look for that feeling: asked for, every piece wears it (two take turns)
+        if (v && neg) (q || B).no.push(['vibe:' + v.id]); else if (v && !(soft && !q)) { const to = q ? (q.strict = q.strict || {}) : B.strict; if (!(to.vibe || []).some((x) => x[0] === v.id)) (to.vibe = to.vibe || []).push([v.id]); }
+         (q ? q.names : B.got).push((neg ? 'no ' : '') + FEELNAME[f]); };
       const tone = (w) => { const [a, v] = TONE[w], z = neg && a !== 'hues' ? -v : neg ? 4 - v : v; B.tone[a] = z; B.got.push(TONENAME[a + z]); };
       for (let i = 0; i < T.length; i++) {
         const w = T[i];
@@ -827,7 +831,7 @@ const HubMind = (function () {
   }
 
   // ---- page side: the switch, the brief, ratings, the report, the seed hunt, and what favorites and downloads need to know
-  let on = true, now = null, wasOn = false, memory = null, fixed = null, report = null, page = null;
+  let on = true, pack = 2, now = null, wasOn = false, memory = null, fixed = null, report = null, page = null;
   const $ = (id) => document.getElementById(id), KEY = 'artgen-mind-ratings-' + (gen || 'x');
   const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const plural = (n, w) => n + ' ' + w + (n === 1 ? '' : 's');
@@ -839,8 +843,10 @@ const HubMind = (function () {
   const live = () => { const l = learn(ratings()); return cleanMemory({ b: briefText(), w: l.w, i: l.i, n: l.n }); };
   // a favorite or a download code brings its own memory: used for its seed until the brief or the ratings change
   const memoryFor = (seed) => (fixed && (fixed.seed === null || fixed.seed === seed) ? fixed.memory : live());
+  // which set of traits a batch was made with: 1 is everything saved before Oddlings had evil and scary faces
+  const packFor = (seed) => (fixed && (fixed.seed === null || fixed.seed === seed) ? fixed.pack : 2);
   const encode = (m) => 'mind-' + btoa(unescape(encodeURIComponent(JSON.stringify(m)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-  function decode(t) { const m = /^mind-([\w-]+)$/.exec(t); if (!m) return undefined; try { const x = JSON.parse(decodeURIComponent(escape(atob(m[1].replace(/-/g, '+').replace(/_/g, '/'))))); return x === null ? null : cleanMemory(x) || undefined; } catch (e) { return undefined; } }
+  function decode(t) { const m = /^mind-([\w-]+)$/.exec(t); if (!m) return undefined; try { const x = JSON.parse(decodeURIComponent(escape(atob(m[1].replace(/-/g, '+').replace(/_/g, '/'))))); if (x === null) return { m: null, pack: 1 }; const c = cleanMemory(x); return c ? { m: c, pack: x.pack === 2 ? 2 : 1 } : undefined; } catch (e) { return undefined; } }
 
   function learned() {
     const l = learn(ratings()); if (!l.n) return 'Tap a character, then “more like this” or “less like this”, and it learns your taste.';
@@ -871,13 +877,13 @@ const HubMind = (function () {
   }
   function set(v, f) {
     on = !!v; try { localStorage.setItem('artgen-mind', on ? '1' : '0'); } catch (e) {}
-    if (f) { fixed = { seed: f.seed, memory: cleanMemory(f.memory) }; if ($('mind-brief')) $('mind-brief').value = fixed.memory ? fixed.memory.b : ''; }
+    if (f) { fixed = { seed: f.seed, memory: cleanMemory(f.memory), pack: f.pack === 2 ? 2 : 1 }; if ($('mind-brief')) $('mind-brief').value = fixed.memory ? fixed.memory.b : ''; }
     paint();
   }
   // "100 pieces, 3 1/1" in the brief fill the page's own boxes
   function applyBrief() {
     const box = $('mind-brief'), t = box.value.trim(), m = decode(t);
-    if (m !== undefined) { fixed = { seed: null, memory: m }; box.value = m ? m.b : ''; showToast('Mind code loaded. Set its seed and press Generate'); return; }
+    if (m !== undefined) { fixed = { seed: null, memory: m.m, pack: m.pack }; box.value = m.m ? m.m.b : ''; showToast('Mind code loaded. Set its seed and press Generate'); return; }
     if (/^mind-/.test(t)) { showToast('That mind code is damaged'); return; }
     fixed = null; if (!page || !t) return;
     const B = readSmart(t, page.traits, +gen), put = (id, n) => { $(id).value = formatWithCommas(n); };
@@ -914,14 +920,14 @@ const HubMind = (function () {
       const seed = Math.floor(Math.random() * 100000); if (best.some((x) => x.seed === seed)) continue;
       const m = begin({ gen: +gen, seed, count: n, traits: page.traits }, mem), pieces = [];
       for (let i = 1; i <= n; i++) {
-        pieces.push(m.pick((k) => page.sketch(i, seed, i <= ones, k), i <= ones));
+        pieces.push(m.pick((k) => { const was = pack; pack = 2; try { return page.sketch(i, seed, i <= ones, k); } finally { pack = was; } }, i <= ones));
         if (performance.now() - t0 > 28) { await breathe(); if (hunt !== me) return; t0 = performance.now(); }
       }
       m.review(pieces); const g = m.grade(); tried++;
       for (const k of ['idea', 'taste', 'vary']) stats[k].push(g[k]);
       const score = g.idea + g.taste + g.vary;
       if (best.length < 6 || score > best[best.length - 1].score) {
-        best.push(Object.assign({ seed, score, g, memory: mem, mind: true, mood: m.mood(), art: g.best.map((p) => 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(page.art(p))) }, set0));
+        best.push(Object.assign({ seed, score, g, memory: mem, mind: true, pack: 2, mood: m.mood(), art: g.best.map((p) => 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(page.art(p))) }, set0));
         best.sort((a, b) => b.score - a.score); best.length = Math.min(6, best.length); drawHunt();
       } else huntCount();
       await breathe(); if (hunt !== me) return; t0 = performance.now();
@@ -1011,11 +1017,12 @@ const HubMind = (function () {
     begin, readBrief, readSmart, learn, cleanMemory, IDEAS, TASTE, set, paint,
     isOn: () => on, batchOn: () => wasOn,
     page(x) { page = x; },
-    start(o) { wasOn = on; report = null; memory = on ? memoryFor(o.seed) : null; now = on ? begin(Object.assign({ gen: +gen }, o), memory) : null; return now; },
+    start(o) { wasOn = on; pack = packFor(o.seed); if (pack < 2 && page && page.before) o = Object.assign({}, o, { traits: page.before }); report = null; memory = on ? memoryFor(o.seed) : null; now = on ? begin(Object.assign({ gen: +gen }, o), memory) : null; return now; },
     // the batch is complete: the second look, then the report
     finish(pieces) { if (wasOn && now) { report = memory ? now.review(pieces) : { looked: 0, redone: [] }; report.brief = memory ? now.brief(pieces) : null; } paint(); },
     batchMemory: () => (wasOn ? memory : null), nextMemory: (seed) => (on ? memoryFor(seed) : null),
-    code: () => encode(memory),
+    pack: () => pack, nextPack: packFor,
+    code: () => encode(memory && pack > 1 ? Object.assign({ pack }, memory) : memory),
     inViewer(p) { if (p && $('mind-more')) paintRate(p); }
   };
 })();
@@ -2849,7 +2856,7 @@ if (typeof svgToPngBlob === 'function') {
       seen.add(f.seed);
       const picks = {};
       for (const k of Object.keys(f.locks || {})) if (Array.isArray(f.locks[k]) && f.locks[k].length) picks[k] = f.locks[k].map(String);
-      out.push({ seed: f.seed, supply: Math.max(1, Math.floor(+f.supply) || 24), ones: Math.max(0, Math.floor(+f.ones) || 0), tier: String(f.tier || 'any'), locks: picks, mind: f.mind === true, memory: f.mind === true ? HubMind.cleanMemory(f.memory) : null });
+      out.push({ seed: f.seed, supply: Math.max(1, Math.floor(+f.supply) || 24), ones: Math.max(0, Math.floor(+f.ones) || 0), tier: String(f.tier || 'any'), locks: picks, mind: f.mind === true, memory: f.mind === true ? HubMind.cleanMemory(f.memory) : null, pack: f.pack === 2 ? 2 : 1 });
     }
     return out;
   }
@@ -2861,8 +2868,8 @@ if (typeof svgToPngBlob === 'function') {
   function current() {
     const seed = typed('seed-input');
     const now = seed === batchSeed
-      ? { seed, supply: currentPieces.length, ones: currentPieces.filter(p => p && p.isOneOfOne).length, tier: batchPicks.tier, locks: batchPicks.locks, mind: HubMind.batchOn(), memory: HubMind.batchMemory() }
-      : { seed, supply: typed('count-input'), ones: typed('oneofone-input'), tier: currentTier, locks, mind: HubMind.isOn(), memory: HubMind.nextMemory(seed) };
+      ? { seed, supply: currentPieces.length, ones: currentPieces.filter(p => p && p.isOneOfOne).length, tier: batchPicks.tier, locks: batchPicks.locks, mind: HubMind.batchOn(), memory: HubMind.batchMemory(), pack: HubMind.pack() }
+      : { seed, supply: typed('count-input'), ones: typed('oneofone-input'), tier: currentTier, locks, mind: HubMind.isOn(), memory: HubMind.nextMemory(seed), pack: HubMind.nextPack(seed) };
     return clean([now])[0];
   }
   const picksText = (f) => Object.keys(f.locks).filter(k => f.locks[k].length).map(k => label(k) + ': ' + f.locks[k].join(' / ').replace(/_/g, ' '));
