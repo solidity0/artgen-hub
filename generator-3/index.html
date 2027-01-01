@@ -535,6 +535,29 @@ function pickTemperament(seed, index, moodId) {
 // heavy ink draws bolder proportions, a clean line finer ones
 const INK_RANGE = { clean_line: 0.8, sketchy: 1.0, heavy_ink: 1.3, loose: 1.1, chaotic: 1.25 };
 const HEAVY_HAIR = ['long_wild', 'dreads', 'bush', 'tentacles'];
+// Body types: the big read of the figure, so two Odds side by side are different characters even as solid shapes.
+// head: head size, sx/sy: head width/height, wide: shoulder width, neck: px, neckW: neck thickness, tilt: degrees.
+const BODY_TYPES = {
+  standard:   { w: 6,  label: 'standard build' },
+  tiny_head:  { w: 12, label: 'tiny head on a big body',   head: 0.7,  wide: 1.38, neck: -2,  neckW: 1.45 },
+  big_head:   { w: 12, label: 'big head on a small body',  head: 1.3,  wide: 0.7,  neck: 6,   neckW: 0.75 },
+  tall_thin:  { w: 13, label: 'tall and thin',             sx: 0.72, sy: 1.2,  wide: 0.76, neck: 24, neckW: 0.8 },
+  short_wide: { w: 13, label: 'short and wide',            sx: 1.32, sy: 0.78, wide: 1.32, neck: -12, neckW: 1.4 },
+  chubby:     { w: 12, label: 'round and chubby',          sx: 1.2,  cheek: 0.24, jaw: -0.24, wide: 1.28, neck: -14, neckW: 1.7, round: true },
+  hunched:    { w: 10, label: 'hunched, head sunk low',    head: 0.9,  wide: 1.22, neck: -20, tilt: 5, neckW: 1.3 },
+  leaning:    { w: 10, label: 'leaning hard to one side',  tilt: 13, neck: 8 }
+};
+// Head shapes on top of the head trait: each bends the outline into its own silhouette.
+const HEAD_TYPES = {
+  natural:   { w: 8,  label: null },
+  pear:      { w: 13, label: 'pear (narrow top, wide jaw)', crown: 0.34, jaw: -0.3 },
+  egg:       { w: 12, label: 'egg (wide top, narrow chin)', crown: -0.18, jaw: 0.4 },
+  bean:      { w: 12, label: 'bean (curved to one side)',   bend: 0.17 },
+  peanut:    { w: 10, label: 'peanut (pinched brow)',       pinch: 0.2 },
+  box:       { w: 12, label: 'boxy (flat top, square jaw)', box: 0.75, jaw: -0.12 },
+  wide_flat: { w: 11, label: 'wide and flat',               sx: 1.24, sy: 0.8, box: 0.35 },
+  long_thin: { w: 11, label: 'long and thin',               sx: 0.78, sy: 1.2 }
+};
 // Body plan: this Odd's own proportions inside its head shape family, and its posture.
 function pickBodyPlan(seed, index, picks, temperId) {
   const r = v4r(seed, index, 903), T = TEMPERAMENTS[temperId] || TEMPERAMENTS.easy_going;
@@ -555,7 +578,26 @@ function pickBodyPlan(seed, index, picks, temperId) {
     slope: T.slope >= 8 && r() < 0.6 ? Math.round(12 + r() * 8) : (r(), 0),   // drooping shoulders on shy and grumpy builds only (a slight slope read as a notch)
     wide: T.wide * (1 + v4away(r, 0.07, 0.16))                   // shoulder width
   };
-  if (shape === 'abstract') { plan.jaw *= 0.5; plan.cheek *= 0.5; }
+  // the body type and head shape lead; the smaller rolls above only vary it within that type
+  const bodyType = weightedPick(v4r(seed, index, 913), Object.keys(BODY_TYPES).map((id) => ({ id, weight: BODY_TYPES[id].w }))).id;
+  const headType = weightedPick(v4r(seed, index, 915), Object.keys(HEAD_TYPES).map((id) => ({ id, weight: HEAD_TYPES[id].w }))).id;
+  const B = BODY_TYPES[bodyType], H = HEAD_TYPES[headType];
+  const soft = (v, keep) => 1 + (v - 1) * keep;   // the per-Odd rolls shrink once a type leads
+  plan.sx = soft(plan.sx, 0.45) * (B.sx || 1) * (H.sx || 1) * (B.head || 1);
+  plan.sy = soft(plan.sy, 0.45) * (B.sy || 1) * (H.sy || 1) * (B.head || 1);
+  plan.sx = Math.max(0.6, Math.min(1.5, plan.sx)); plan.sy = Math.max(0.62, Math.min(1.45, plan.sy));
+  plan.jaw = plan.jaw * 0.4 + (H.jaw || 0) + (B.jaw || 0);
+  plan.crown = plan.crown * 0.4 + (H.crown || 0);
+  plan.cheek = plan.cheek * 0.5 + (B.cheek || 0);
+  plan.bend = (H.bend || 0) * (plan.asym < 0 ? -1 : 1);
+  plan.pinch = H.pinch || 0; plan.box = H.box || 0;
+  plan.wide = soft(plan.wide, 0.4) * (B.wide || 1);
+  plan.neck = Math.round(plan.neck * 0.35 + (B.neck || 0));
+  plan.neckW = B.neckW || 1; plan.round = !!B.round;
+  if (B.tilt) plan.tilt = (plan.tilt < 0 ? -1 : 1) * (B.tilt + Math.abs(plan.tilt) * 0.3);
+  if (bodyType === 'hunched') plan.slope = 0;
+  plan.bodyType = bodyType; plan.headType = headType;
+  if (shape === 'abstract') { plan.jaw *= 0.5; plan.cheek *= 0.5; plan.bend *= 0.5; plan.pinch = 0; plan.box = 0; }
   return plan;
 }
 // Face layout: where the features sit, tied to the body plan (a tall forehead pushes the eyes down, a wide jaw spreads
@@ -627,14 +669,22 @@ function headWarp(cx, cy, rx, ry, plan) {
     kx *= 1 + plan.cheek * Math.exp(-Math.pow((v - 0.25) / 0.32, 2));         // cheeks
     if (v < 0) kx *= 1 - plan.crown * v * v;                                  // crown
     kx *= 1 + plan.asym * Math.sign(u);
-    const ny = v < 0 ? v * (1 + plan.fore * 0.06 + plan.crown * 0.3) : v;
-    return [cx + u * rx * kx, cy + ny * ry];
+    if (plan.pinch) kx *= 1 - plan.pinch * Math.exp(-Math.pow((v + 0.42) / 0.22, 2));   // peanut: a waist across the brow
+    let uu = u * kx, vv = v < 0 ? v * (1 + plan.fore * 0.06 + plan.crown * 0.3) : v;
+    if (plan.box) { const p = 2 + plan.box * 5, m = Math.hypot(uu, vv) || 1, a = Math.abs(uu) / m, b = Math.abs(vv) / m;   // towards a rounded box
+      const k2 = Math.pow(Math.pow(a, p) + Math.pow(b, p), -1 / p); uu *= k2; vv *= k2; }
+    if (plan.bend) uu += plan.bend * (1 - 2.2 * v * v);   // bean: the middle bows out to one side
+    return [cx + uu * rx, cy + vv * ry];
   };
 }
 // the same rng draws as roughPath / roughEllipse (so everything after the head stays in step), with warp and noise
-function roughPathV4(pts, rng, jit, warp, hn) {
-  const n = pts.length;
-  const jp = pts.map((p, i) => { const a = rj(rng, jit), b = rj(rng, jit), [x, y] = warp ? warp(p) : p, o = hn ? hn(i / n, x, y) : [0, 0], k = hn ? hn.detail : 1;
+function roughPathV4(pts, rng, jit, warp, hn, sub) {
+  // sub: extra points along each edge (no rng draws, so the render stream stays in step) that let a box bend
+  const all = [];
+  pts.forEach((p, i) => { all.push([p, true]); const q = pts[(i + 1) % pts.length];
+    for (let s = 1; s <= (sub || 0); s++) { const t = s / (sub + 1); all.push([[p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t], false]); } });
+  const n = all.length;
+  const jp = all.map(([p, drawn], i) => { const a = drawn ? rj(rng, jit) : 0, b = drawn ? rj(rng, jit) : 0, [x, y] = warp ? warp(p) : p, o = hn ? hn(i / n, x, y) : [0, 0], k = hn ? hn.detail : 1;
     return [x + a * k + o[0], y + b * k + o[1]]; });
   return smoothPath(jp, true);
 }
@@ -665,8 +715,8 @@ function previewFinish(svg, mode, figMark) {
   // drop the offset drop shadows, offset accent rims and the accent glow: they are colour, not shape
   const strip = (m) => m.replace(/<path[^>]*transform="translate\((?:7 9|-3\.5 -2\.5|0 0)\)"[^>]*\/>/g, '')
                         .replace(/<rect[^>]*fill="url\(#ag[^"]*\)"[^>]*\/>/g, '');
-  const head = svg.slice(0, svg.indexOf('>') + 1).replace(/viewBox="[^"]*"/, 'viewBox="20 20 360 360"');
-  const paper = '<rect x="-100" y="-100" width="700" height="700" fill="#ffffff"/>';
+  const head = svg.slice(0, svg.indexOf('>') + 1).replace(/viewBox="[^"]*"/, 'viewBox="-20 0 440 440"');   // one fixed frame for every piece, tall enough for long necks
+  const paper = '<rect x="-200" y="-200" width="900" height="900" fill="#ffffff"/>';
   if (mode === 'line') return head + paper + strip(svg.slice(figMark));
   // silhouette: every painted mark goes solid black (masks, clip paths and defs keep their own colours)
   const body = strip(svg.slice(figMark)).split(/(<mask[\s\S]*?<\/mask>|<clipPath[\s\S]*?<\/clipPath>|<defs>[\s\S]*?<\/defs>|<linearGradient[\s\S]*?<\/linearGradient>|<radialGradient[\s\S]*?<\/radialGradient>)/).map(part =>
@@ -2355,7 +2405,7 @@ function renderFromTraits(picks, index, seed, opts) {
   if (C) { headRx *= C.plan.sx; headRy *= C.plan.sy; }
   const hWarp = C ? headWarp(cx, cy, headRx, headRy, C.plan) : null;
   const hNoise = C ? headNoise(seed, index, inkStyle.id, cx, cy, headRx, headRy, cy + C.face.eyeDy) : null;
-  const rPath = (pts) => C ? roughPathV4(pts, rng, jit, hWarp, hNoise) : roughPath(pts, rng, jit);
+  const rPath = (pts) => C ? roughPathV4(pts, rng, jit, hWarp, hNoise, pts.length === 4 ? 2 : 1) : roughPath(pts, rng, jit);
 
   let headPath; const headCorners = [];
   if(headShape.id==='square'){
@@ -2503,13 +2553,15 @@ function renderFromTraits(picks, index, seed, opts) {
   svg+=`<g>`;
   let shoulderAt = () => null;   // height of the drawn shoulder line at x
   // v4: shoulder width from the temperament and a slope from the body plan (posture)
-  const dims = () => { const d = buildDims(picks.build ? picks.build.id : 'soft', headRx); if (!C) return d;
-    const Wb = d.Wb * C.plan.wide; return { Wb, r: Math.min(d.r, Wb * 0.92), sl: Math.max(d.sl || 0, C.plan.slope) }; };
+  const dims = () => { const d = buildDims(picks.build ? picks.build.id : 'soft', C ? headRx0 : headRx); if (!C) return d;   // v4: shoulders from the family size, so head and body can differ
+    const Wb = d.Wb * C.plan.wide; return { Wb, r: C.plan.round ? Wb * 0.9 : Math.min(d.r, Wb * 0.92), sl: Math.max(d.sl || 0, C.plan.slope) }; };
+  // v4: neck thickness from the body type, measured from the head family's size (a tiny head still gets a real neck)
+  const neckW = () => C ? Math.max(9, headRx0 * 0.2 * C.plan.neckW) : Math.max(12, headRx * 0.2);
   // v3.1 body: solid neck + rounded shoulders matching the head (same base fill, wash shading,
   // accent rim and soft shadow), sized to the head; clothing linework is drawn on top of it
   { const skin = lightBg ? (toneSkin || '#FBF7EF') : '#151515', shade = lightBg ? (toneShade || '#2b241d') : '#000';
     const neckY = cy + bodyRy - 4, sy = neckY + 26, { Wb, r, sl = 0 } = dims(), bot = H + 40; // shoulders per 'build' trait
-    const nw = Math.max(12, headRx * 0.2);
+    const nw = neckW();
     const f = (v) => v.toFixed(1), ti = Wb * 0.32;
     neckLift = neckLiftFor(Math.max(16, nw + 3), neckY);  // sloped builds: flat only across the collar, then down to the shoulder
     // the drawn shoulder line itself, so fill, rim, shadow and clothing all end exactly where the ink does
@@ -2529,7 +2581,7 @@ function renderFromTraits(picks, index, seed, opts) {
        + roundForm(bust, 'fb'+sid, { shade, accent, light: lightBg ? 0.7 : 0.16, rim: lightBg ? 0.35 : 0.5, k: lightBg ? 0.8 : 1, body: true }) + '</g>';
     svg+=`<path d="${bust}" fill="none" stroke="${ink}" stroke-width="${sw}" stroke-linejoin="round" opacity="0.9"/>`;
   }
-  { const nw = Math.max(12, headRx * 0.2), ny = cy + bodyRy - 12 - neckLift, sy = cy + bodyRy + 22, f = (v) => v.toFixed(1), yl = shoulderAt(cx-nw-2) ?? sy, yr = shoulderAt(cx+nw+2) ?? sy;   // they stop on the shoulder line
+  { const nw = neckW(), ny = cy + bodyRy - 12 - neckLift, sy = cy + bodyRy + 22, f = (v) => v.toFixed(1), yl = shoulderAt(cx-nw-2) ?? sy, yr = shoulderAt(cx+nw+2) ?? sy;   // they stop on the shoulder line
     svg += `<path d="M${f(cx-nw)},${f(ny)} L${f(cx-nw-2)},${f(yl)} M${f(cx+nw)},${f(ny)} L${f(cx+nw+2)},${f(yr)}" stroke="${ink}" stroke-width="${sw}" fill="none" opacity="0.9"/>`; }
   // soft cast shadow of the head, only where it falls on the neck and body (it used to hang in the air either side)
   svg+=`<g clip-path="url(#bw${sid})"><ellipse cx="${cx+6}" cy="${(cy+bodyRy+7).toFixed(1)}" rx="${(headRx*0.72).toFixed(1)}" ry="14" fill="${lightBg?'#2a2119':'#000'}" opacity="${lightBg?0.2:0.45}"/></g>`;
@@ -2538,10 +2590,10 @@ function renderFromTraits(picks, index, seed, opts) {
     let hd = ''; for (let i = 0; i < 8; i++) { const x = bx0 + i * 6 + (g()-0.5)*4, y = by0 + i * 4 + (g()-0.5)*4; hd += `M${x.toFixed(1)},${y.toFixed(1)} l${(-10+(g()-0.5)*3).toFixed(1)},${(30+(g()-0.5)*8).toFixed(1)} `; }
     svg += `<path d="${hd}" stroke="${ink}" stroke-width="1" fill="none" opacity="0.28" clip-path="url(#cl${sid})"/>`; }
   // clothing linework was drawn for the old, wider shoulders: narrow it by the same ratio so it stays on the body
-  { const k = dims().Wb / Math.max(88, headRx * 1.38);
+  { const k = dims().Wb / Math.max(88, (C ? headRx0 : headRx) * 1.38);
     svg+=`<g clip-path="url(#cl${sid})"><g transform="translate(${cx} 0) scale(${k.toFixed(3)} 1) translate(${-cx} 0)">`+clothingMarkup(clothing.id, cx, cy, bodyRy, ink, eyeColor.hex, mulberry32((seed??0)*100003+index+5), background.bg, neckLift)+'</g></g>'; }
   if (/^scarf/.test(clothing.id)) {
-    const neckY = cy + bodyRy - 4, sy = neckY + 26, Wb = dims().Wb, nw = Math.max(12, headRx * 0.2);
+    const neckY = cy + bodyRy - 4, sy = neckY + 26, Wb = dims().Wb, nw = neckW();
     const wrap = picks.scarfStyle && picks.scarfStyle.id === 'long_wrap';
     const scarfAt = svg.length;
     svg += (wrap ? scarfWrapMarkup : scarfMarkup)(cx, neckY, sy, nw, Wb, ink, mulberry32((seed??0)*100003+index+59), clothing.id.endsWith('_classic'), picks.scarfColor && picks.scarfColor.hex, animate);
@@ -3209,7 +3261,7 @@ function characterName(index, seed) {
 }
 
 const api = { characterName, generatePiece, generateBatch, TRAITS, TIER_FALLBACK,
-  renderFromTraits, ENGINE_VERSION, engineVersion, characterPlan, pickTemperament, pickBodyPlan, pickFaceLayout, fixMoodClash, previewPicks, TEMPERAMENTS,
+  renderFromTraits, BODY_TYPES, HEAD_TYPES, ENGINE_VERSION, engineVersion, characterPlan, pickTemperament, pickBodyPlan, pickFaceLayout, fixMoodClash, previewPicks, TEMPERAMENTS,
   mulberry32, weightedPick, pickByRarity, shadeColor,
   smoothPath, roughPath, roughLine, roughEllipse, roughRect, hatchLines, formHatch,
   ONE_OF_ONE_EXCLUDED, CHAIN_THEMES, pickTag, pickBuild, fixMouth, fixHair,
