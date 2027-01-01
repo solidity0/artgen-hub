@@ -777,7 +777,7 @@ const V4_CUT_LABELS = { messy_big: 'big messy hair', quiff: 'quiff', side_shave:
   punk_spikes: 'punk spikes', long_swoop: 'long swoop', braids: 'braids', top_knot: 'top knot', puffs: 'two puffs' };
 const V4_TALL_CUTS = ['mohawk', 'punk_spikes', 'quiff', 'top_knot', 'messy_big', 'puffs'];
 const V4_CUT_SALT = 923;
-const V4_ALT_SALT = 5;   // chosen so the looks SEED picked land on the posted Odds (round 5 on 2, 4, 5, 6; today's hair on 9, 23, 24; braids on 15; top knot on 17) with no cut more than 3 times in 1 to 24
+const V4_ALT_SALT = 473655;   // chosen so the looks SEED picked land on the posted Odds (round 5's cuts on 2, 4, 5, 6, 9, 24; braids on 15; top knot on 17; today's hair on 1 and 23 to break the bun twin) with no cut more than 3 times in 1 to 24
 const V4_BOX_HEADS = /^(square|angular)$/;
 function pickCut(seed, index, hairId, headShapeId, boxType) {
   const pool = V4_CUTS[hairId]; if (!pool) return null;
@@ -831,6 +831,9 @@ function v4HairMarkup(cut, cx, cy, rx, ry, edge, ink, seedR, frontLimit, rim) {
   };
   const ring = (a0, a1, n, lenMin, lenVar, px) => { const out = []; for (let i = 0; i < n; i++) { const a = a0 + (a1 - a0) * (i + 0.5) / n + (r() - 0.5) * 0.05; out.push([r(), tuft(a, lenMin + r() * lenVar, px + r() * 3, s * 0.08 + (r() - 0.5) * 0.12)]); }
     return out.sort((x, y) => x[0] - y[0]).map((x) => x[1]).join(''); };
+  // a few loose strands sticking out of the crown, so the top of the hair has a broken, uneven edge
+  const wisps = (a0, a1, n, lift) => { let out = ''; for (let i = 0; i < n; i++) { const a = a0 + (a1 - a0) * (i + 0.3 + r() * 0.4) / n, base = P(a, 1.0, (lift || 0) - 4), d = 10 + r() * 12, bend = (r() - 0.5) * 0.5 + s * 0.2;
+    out += lock([base, P(a + bend * 0.02, 1.0, (lift || 0) + d * 0.5), P(a + bend * 0.06, 1.0, (lift || 0) + d)], 4.5 + r() * 2, 1); } return out; };
   const stubble = (a0, a1) => { let d = ''; for (let i = 0; i < 38; i++) { const a = a0 + (a1 - a0) * r(), k = 0.72 + r() * 0.24, [x, y] = P(a, k); if (y > frontLimit) continue; d += `M${f(x)},${f(y)}h1.1v1.1h-1.1z`; }
     return d ? `<path d="${d}" fill="${lightInk || rim ? '#e8e8e8' : ink}" opacity="0.45"/>` : ''; };
   const curls = (px, py, R, n) => { let d = ''; for (let i = 0; i < n; i++) { const a = r() * 6.28, q = R * Math.sqrt(r()) * 0.78, x = px + Math.cos(a) * q, y = py + Math.sin(a) * q, c = 2.2 + r() * 2, t = r() * 6.28;
@@ -886,10 +889,11 @@ function v4HairMarkup(cut, cx, cy, rx, ry, edge, ink, seedR, frontLimit, rim) {
   if (cut.id === 'quiff') {
     // a pompadour: locks rise from the hairline, roll up and over to one side, highest over the front
     const peak = s > 0 ? 0.66 : 0.34, H = Math.min(40, hw * 0.6), qp = (t) => 6 + H * Math.exp(-Math.pow((t - peak) / 0.3, 2)) + 10 * Math.sin(Math.PI * t);
-    let out = fillOnly(overPts(qp, s * 8)); const n = 10, L = [];
-    for (let i = 0; i < n; i++) { const t = (i + 0.5) / n, x0 = xl + (xr - xl) * t, a = T + (t - 0.5) * 2.1, h = qp(t), root = [x0, hairY + 4 + (i % 2) * 4], top = P(a, 1.0, h * 0.85), end = P(a + s * 0.3, 1.0, h * 0.45);
-      L.push([Math.abs(t - peak), lock([root, [(root[0] + top[0]) / 2 - s * 3, (root[1] + top[1]) / 2], top, end], 17 + r() * 5, 2)]); }
-    out += L.sort((x, y) => y[0] - x[0]).map((x) => x[1]).join('');
+    let out = fillOnly(overPts(qp, s * 8)); const n = 14, L = [];
+    for (let i = 0; i < n; i++) { const t = (i + 0.5) / n, x0 = xl + (xr - xl) * t, a = T + (t - 0.5) * 2.1, h = qp(t) * (0.9 + r() * 0.2), root = [x0, hairY + 3 + (i % 3) * 3 + r() * 2], top = P(a, 1.0, h * 0.85), end = P(a + s * (0.22 + r() * 0.16), 1.0, h * 0.45);
+      L.push([Math.abs(t - peak), lock([root, [(root[0] + top[0]) / 2 - s * 3, (root[1] + top[1]) / 2], top, end], 14 + r() * 5, 3)]); }
+    { let d = ''; for (let j = 0; j < 8; j++) { const t0 = 0.08 + 0.84 * (j + r() * 0.6) / 8, q = []; for (let i = 0; i <= 8; i++) { const v = i / 8, x0 = xl + (xr - xl) * t0, a = T + (t0 - 0.5) * 2.1 + s * 0.2 * v * v; q.push(pt(v < 0.15 ? [x0, hairY + 2] : P(a, 1.0, qp(t0) * (0.2 + 0.6 * v) - 4))); } d += 'M' + q.join(' L') + ' '; } out = out.replace('</path>', '') + strands(d.trim()); }
+    out += L.sort((x, y) => y[0] - x[0]).map((x) => x[1]).join('') + wisps(T + (peak - 0.5) * 2.1 - 0.3, T + (peak - 0.5) * 2.1 + 0.3, 3, qp(peak) * 0.8);
     return { back: ring(T - 1.35, T + 1.35, 10, 5, 5, 12), front: '', over: out };
   }
   if (cut.id === 'side_shave' || cut.id === 'long_swoop') {
@@ -898,11 +902,22 @@ function v4HairMarkup(cut, cx, cy, rx, ry, edge, ink, seedR, frontLimit, rim) {
     const long = cut.id === 'long_swoop', startA = T - s * 0.55, aL = Math.atan2(hairY - cy, sideX(hairY, s) - cx);
     const base = [P(startA, 0.95)]; for (let i = 0; i <= 12; i++) { const t = i / 12; base.push(P(startA + (aL - startA) * t, 1.03, 14 * Math.sin(Math.PI * t) + 4)); }
     base.push([sideX(cy - ry * 0.05, s) + s * 8, cy - ry * 0.05], [sideX(cy - ry * 0.05, s) - s * 5, cy - ry * 0.05], [sideX(hairY + 8, s) - s * 7, hairY + 8], [cx + s * hw * 0.2, hairY + 4]);   // the inner edge follows the side of the head, clear of the eye
-    let out = fillOnly(base); const n = 9, L = [];
-    for (let j = 0; j < n; j++) { const u = j / (n - 1), root = P(startA + s * 0.05 * j, 0.9), crown = P(T - s * 0.15 + s * u * 0.35, 1.02, 8 + 12 * (1 - u)), over = P(T + s * (0.55 + 0.25 * u), 1.02, 5 + 9 * (1 - u));
-      const tip = u < 0.45 ? [cx + s * hw * (0.15 + u * 1.5), hairY + 6 + r() * 4] : [sideX(Math.min(cy + ry * 0.6, hairY + (cy - hairY) * (u - 0.2) * 1.3), s) + s * (3 + u * 6), Math.min(cy + ry * 0.6, hairY + (cy - hairY) * (u - 0.2) * 1.3) + 10];
-      L.push([u, lock([root, crown, over, tip], 18 + r() * 5, 2)]); }
+    let out = fillOnly(base), L = [];
+    // over the crown: locks from the parting, over the top and down the long side (the outer edge)
+    for (let j = 0; j < 7; j++) { const u = 0.4 + 0.6 * j / 6, root = P(startA + s * 0.05 * j, 0.9), crown = P(T - s * 0.15 + s * u * 0.35, 1.02, 8 + 12 * (1 - u) + (r() - 0.5) * 5), over = P(T + s * (0.55 + 0.25 * u), 1.02, 5 + 9 * (1 - u) + (r() - 0.5) * 4);
+      const yT = Math.min(cy + ry * 0.6, hairY + (cy - hairY) * (u - 0.2) * 1.3), tip = [sideX(yT, s) + s * (3 + u * 6), yT + 6 + r() * 8];
+      L.push([u + 1, lock([root, crown, over, tip], 15 + r() * 5, 3)]); }
+    // across the forehead: locks fanning from the parting down over the brow to the long side, so the hair reads as a swept fringe
+    const pr = (t) => P(startA + s * 0.22 * t, 0.9 - 0.12 * t);
+    for (let j = 0; j < 10; j++) { const t = (j + 0.5) / 10, root = pr(t * 0.9), tip = [cx + s * hw * (-0.2 + 1.15 * t) + (r() - 0.5) * 4, hairY + 4 + 10 * t + r() * 6],
+      mid = [(root[0] + tip[0]) / 2, Math.min(root[1], tip[1]) - 10 + 6 * t];
+      L.push([t, lock([root, mid, tip], 15 + r() * 5, 3)]); }
     out += L.sort((x, y) => y[0] - x[0]).map((x) => x[1]).join('');
+    { let d = ''; for (let j = 0; j < 7; j++) { const fj = 0.15 + 0.8 * (j + r() * 0.5) / 7, q = []; for (let i = 0; i <= 12; i++) { const t = i / 12; q.push(pt(P(startA + (aL - startA) * t, 1.0, fj * (14 * Math.sin(Math.PI * t) + 6) - 2))); } d += 'M' + q.join(' L') + ' '; } out += strands(d.trim()); }   // strand lines over the whole cap, so no part of it is a flat fill
+    // the parting: a fine line where the swept hair meets the shaved side, and a few loose strands on the crown
+    const pa = [0, 1, 2, 3, 4].map((i) => P(startA + s * 0.05 * i, 0.93 + 0.03 * i));
+    { let d = ''; for (let j = 0; j < 7; j++) { const fj = 0.15 + 0.8 * (j + r() * 0.5) / 7, q = []; for (let i = 0; i <= 12; i++) { const t = i / 12; q.push(pt(P(startA + (aL - startA) * t, 1.0, fj * (14 * Math.sin(Math.PI * t) + 6) - 2))); } d += 'M' + q.join(' L') + ' '; } out += strands(d.trim()); }   // strand lines over the whole cap, so no part of it is a flat fill
+    out += `<path d="M${pa.map(pt).join(' L')}" fill="none" stroke="${line}" stroke-width="${edgeSw + 0.4}" stroke-linecap="round" opacity="0.9"/>` + wisps(T - s * 0.2, T + s * 0.5, 3, 8);
     return { back: long ? curtain(s, 5, 1.05) : ring(T + s * 0.3, T + s * 1.3, 6, 5, 5, 12), front: stubble(T - s * 1.55, T - s * 0.55), over: out };
   }
   if (cut.id === 'top_knot') {
