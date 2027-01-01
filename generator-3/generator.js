@@ -512,19 +512,40 @@ function v4HairMarkup(cut, cx, cy, rx, ry, edge, ink, seedR, frontLimit, rim) {
     for (let i = 0; i < 17; i++) { const a = T - 1.6 + 3.2 * i / 16 + (r() - 0.5) * 0.1, len = 30 + r() * 34 + (cut.k > 0.5 ? 12 : 0), tilt = (r() - 0.5) * 0.5 + s * 0.15, w = 0.12;
       back += shape([P(a - w, 1.02), P(a + tilt * 0.5, 1.0, len * 0.6), P(a + tilt, 1.0, len), P(a + w * 0.6, 1.08)]); }
     front = shape([[cx - rx * 1.2, cy - ry * 1.2], [cx + rx * 1.2, cy - ry * 1.2], [cx + rx * 1.2, frontLimit - 12], [cx + rx * 0.45, frontLimit - 2], [cx + rx * 0.1 * s, frontLimit - 14], [cx - rx * 0.4, frontLimit - 4], [cx - rx * 1.2, frontLimit - 16]]);
-  } else if (cut.id === 'top_knot') {
-    back = cap(1.2, 1.06);
-    const off = cut.k > 0.5 ? s * 0.42 : 0, R = 25 + r() * 7, [kx, ky] = P(T + off, 1.0, R * 0.55);
-    back += shape(Array.from({ length: 12 }, (_, i) => { const a = i / 12 * Math.PI * 2; return [kx + Math.cos(a) * R * (1 + (r() - 0.5) * 0.08), ky + Math.sin(a) * R * 0.9]; }));
-    back += `<path d="M${f(kx - R * 0.7)},${f(ky + R * 0.55)} Q${f(kx)},${f(ky + R * 0.85)} ${f(kx + R * 0.7)},${f(ky + R * 0.55)}" stroke="${lightInk ? '#e8e8e8' : '#ffffff'}" stroke-width="2.2" fill="none" opacity="0.8"/>`;
-    back += strands([`M${f(kx - R * 0.6)},${f(ky)} Q${f(kx)},${f(ky - R * 0.8)} ${f(kx + R * 0.55)},${f(ky + R * 0.05)}`]);
-  } else if (cut.id === 'quiff') {
-    const prof = (t) => 6 + 52 * Math.pow(Math.sin(Math.PI * Math.min(1, t * 1.6)), 1.4) * (t < 0.6 ? 1 : 1 - (t - 0.6));
-    const pts = arc(T - 1.15, T + 1.1, 1, 14, prof);
-    if (s < 0) pts.forEach((p) => { p[0] = 2 * cx - p[0]; });
-    back = shape(pts.concat(arc(T + 1.1 * s, T - 1.15 * s, 0.86, 10)));
-    back += strands([0.35, 0.55, 0.75].map((j) => { const q = arc(T - 1.0, T + 0.8, 1, 10, (t) => prof(0.07 + t * 0.78) * j); if (s < 0) q.forEach((p) => { p[0] = 2 * cx - p[0]; }); return `M${q.map((p) => f(p[0]) + ',' + f(p[1])).join(' L')}`; }));
-    front = shape([[cx - rx * 1.2, cy - ry * 1.2], [cx + rx * 1.2, cy - ry * 1.2], [cx + rx * 1.2, frontLimit - 20], [cx - s * rx * 0.2, frontLimit - 8], [cx - s * rx * 1.2, frontLimit - 26]]);
+  } else if (cut.id === 'top_knot' || cut.id === 'quiff') {
+    // hair that covers the top of the head, from a hairline on the forehead, drawn over the head (so it reads as hair
+    // on the head, not a shape behind it)
+    const hairY = Math.min(frontLimit - 8, cy - ry * 0.42);
+    const side = (sd) => { const x = edge && edge.side ? edge.side(hairY, sd) : null; return x == null ? cx + sd * rx * 0.9 : x; };
+    const xl = side(-1), xr = side(1), hw = (xr - xl) / 2, mx = (xl + xr) / 2;
+    const over = (prof) => {
+      const pts = [[xl - 2, hairY + 6]];
+      // the hairline: a soft curve across the forehead, a little lower at the temples
+      for (let i = 1; i < 6; i++) { const t = i / 6, x = xl + (xr - xl) * t; pts.push([x, hairY - 4 * Math.sin(Math.PI * t) + (cut.id === 'quiff' ? s * (t - 0.5) * 8 : 0)]); }
+      pts.push([xr + 2, hairY + 6]);
+      // up the right side just outside the head, over the top (prof adds height), down the left side
+      const a0 = Math.atan2(hairY - cy, xr - cx), a1 = Math.atan2(hairY - cy, xl - cx) + Math.PI * 2;
+      for (let i = 0; i <= 16; i++) { const t = i / 16, a = a0 - (a0 - (a1 - Math.PI * 2)) * t; pts.push(P(a, 1.05, prof(1 - t))); }
+      return shape(pts);
+    };
+    if (cut.id === 'quiff') {
+      // a pompadour: the hair rises from the front hairline, rolls up and back, highest over the front on one side
+      const peak = s > 0 ? 0.7 : 0.3, qp = (t) => 6 + 44 * Math.exp(-Math.pow((t - peak) / 0.22, 2)) + 10 * Math.sin(Math.PI * t);
+      front = '';
+      over.out = over(qp);
+      const L = [0.45, 0.7].map((j) => { const q = []; for (let i = 0; i <= 10; i++) { const t = 0.12 + i / 10 * 0.76, a = T + (t - 0.5) * 2.2;
+        q.push(P(a, 1.05, qp(t) * j)); } return `M${q.map((p) => f(p[0]) + ',' + f(p[1])).join(' L')}`; });
+      over.out += strands(L);
+      back = '';
+      return { back, front, over: over.out };
+    }
+    // top knot: a round bun on the crown, held by a tie, over a smooth cap of hair
+    const off = cut.k > 0.6 ? s * 0.3 : 0, R = 22 + r() * 6, [tx, ty] = P(T + off, 1.05, 6), kx = tx + Math.cos(T + off) * R * 0.9, ky = ty + Math.sin(T + off) * R * 0.9 - 2;
+    back = shape(Array.from({ length: 14 }, (_, i) => { const a = i / 14 * Math.PI * 2; return [kx + Math.cos(a) * R, ky + Math.sin(a) * R * 0.92]; }))
+      + strands([`M${f(kx - R * 0.55)},${f(ky + R * 0.1)} Q${f(kx - R * 0.1)},${f(ky - R * 0.75)} ${f(kx + R * 0.5)},${f(ky - R * 0.2)}`]);
+    const tieW = R * 0.95;
+    const tie = `<rect x="${f(tx - tieW / 2)}" y="${f(ty - 6)}" width="${f(tieW)}" height="8" rx="3" fill="${lightInk || rim ? '#e8e8e8' : '#ffffff'}" stroke="${line}" stroke-width="1.3" transform="rotate(${f((off) * 57.3)} ${f(tx)} ${f(ty)})"/>`;
+    return { back, front: '', over: over(() => 4) + tie };
   } else if (cut.id === 'puffs') {
     back = cap(1.25, 1.06);
     for (const side of [-1, 1]) { const [px, py] = P(T + side * 1.15, 1.0, 22), R = 31 + r() * 6, n = 13;
@@ -532,7 +553,7 @@ function v4HairMarkup(cut, cx, cy, rx, ry, edge, ink, seedR, frontLimit, rim) {
       const [tx, ty] = P(T + side * 1.15, 0.98, 0); back += `<circle cx="${f(tx)}" cy="${f(ty)}" r="4.5" fill="${lightInk ? '#e8e8e8' : '#ffffff'}" stroke="${ink}" stroke-width="1.1"/>`; }
     front = shape([[cx - rx * 1.2, cy - ry * 1.2], [cx + rx * 1.2, cy - ry * 1.2], [cx + rx * 1.2, frontLimit - 18], [cx, frontLimit - 10], [cx - rx * 1.2, frontLimit - 18]]);
   }
-  return { back, front };
+  return { back, front, over: '' };
 }
 // Preview modes for the silhouette test: 'line' draws the Odd in one ink with no colour, clothing or accessories,
 // 'silhouette' fills the whole figure solid black on white in a fixed frame, so pieces can be compared shape to shape.
@@ -2533,7 +2554,8 @@ function renderFromTraits(picks, index, seed, opts) {
   else if (!hairBehind) svg+=lagWrap(hairLive(drawHair(hair.id, cx, cy, headRx, headRy, ink, mulberry32((seed??0)*100003+index+7), headEdge, featureId==='pointy_ears')), hairGain);
   if(faceInk!==ink && stringBush && !cutMk) /* the only style that starts on the face; the rest leave from its edge */ svg+=`<g clip-path="url(#hw${sid})">`+lagWrap(hairLive(drawHair(hair.id, cx, cy, headRx, headRy, faceInk, mulberry32((seed??0)*100003+index+7), headEdge, featureId==='pointy_ears')), hairGain)+'</g>';
   svg+='</g>';
-  if (cutMk && cutMk.front) svg += `<g clip-path="url(#hw${sid})">` + lagWrap(cutMk.front, hairGain) + '</g>';   // v4: the cut's fringe or swoop on the head, above the brows
+  if (cutMk && cutMk.front) svg += `<g clip-path="url(#hw${sid})">` + lagWrap(cutMk.front, hairGain) + '</g>';
+  if (cutMk && cutMk.over) svg += lagWrap(cutMk.over, hairGain);   // v4: hair that sits on the head (quiff, top knot cap)   // v4: the cut's fringe or swoop on the head, above the brows
   const rngN=mulberry32((seed??0)*100003+index+9);
   const noseType=Math.floor(rngN()*3);
   const noseAt = svg.length;
