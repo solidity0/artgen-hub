@@ -815,7 +815,7 @@ function v4HairTrait(picks, seed, index) {
 // back: drawn behind the head (the head covers the roots); front: drawn on the head, clipped to it, kept above the brows;
 // over: drawn on the head, unclipped. Every cut is built the way today's hair is: tapered locks and tufts, each with fine
 // light strand lines, over a soft fill, so the hair keeps the hand-drawn texture and never reads as a flat cap or helmet.
-function v4HairMarkup(cut, cx, cy, rx, ry, edge, ink, seedR, frontLimit, rim, browSpan) {
+function v4HairMarkup(cut, cx, cy, rx, ry, edge, ink, seedR, frontLimit, rim, browSpan, clearX) {
   const r = seedR, s = cut.side, f = (v) => v.toFixed(1), lightInk = hexLuma(ink) > 140; let body = lightInk ? '#17171a' : ink;
   const line = rim ? '#e6e0d2' : ink;   // on an ink-black head the hair gets a light outline, so the cut still reads
   if (rim) body = '#3a3640';   // and a lifted charcoal, so it reads as hair and not part of the black head
@@ -886,7 +886,7 @@ function v4HairMarkup(cut, cx, cy, rx, ry, edge, ink, seedR, frontLimit, rim, br
   const curtain = (sd, nLocks, tipK) => { let out = ''; for (let j = 0; j < nLocks; j++) { const a0 = T + sd * (0.45 + j * 0.2), lane = j * 6, root = polar(a0, E(a0) - 9);
     let wide = 0; for (let k = 0; k <= 12; k++) { const a = T + sd * (0.9 + k / 12 * 1.3); wide = Math.max(wide, Math.abs(Math.cos(a)) * E(a)); }
     const sp = [root]; for (let k = 1; k <= 4; k++) { const a = a0 + (sd * 1.4 - (a0 - T)) * k / 4; sp.push(polar(a, E(a) + 3 + lane * 0.9 * k / 4)); }
-    const [sx, sy] = sp[sp.length - 1], fx = cx + sd * (wide + 6 + lane * 1.4), ty = cy + ry * (tipK + (r() - 0.5) * 0.2), ph = r() * 6.28;
+    const [sx, sy] = sp[sp.length - 1], fx = cx + sd * (Math.max(wide, clearX || 0) + 6 + lane * 1.4), ty = cy + ry * (tipK + (r() - 0.5) * 0.2), ph = r() * 6.28;
     for (let k = 1; k <= 5; k++) { const u = k / 5; sp.push([sx + (fx - sx) * (1 - Math.pow(1 - u, 2)) + Math.sin(ph + u * 6) * 2.5 * u + sd * 8 * u * u * u, sy + (ty - sy) * u]); }
     out += lock(sp, 13 + r() * 3, 3); } return out; };
   if (cut.id === 'mohawk') {
@@ -929,7 +929,7 @@ function v4HairMarkup(cut, cx, cy, rx, ry, edge, ink, seedR, frontLimit, rim, br
     let out = fillOnly(base), L = [];
     // over the crown: locks from the parting, over the top and down the long side (the outer edge)
     for (let j = 0; j < 7; j++) { const u = 0.4 + 0.6 * j / 6, root = P(startA + s * 0.05 * j, 0.9), crown = P(T - s * 0.15 + s * u * 0.35, 1.02, 8 + 12 * (1 - u) + (r() - 0.5) * 5), over = P(T + s * (0.55 + 0.25 * u), 1.02, 5 + 9 * (1 - u) + (r() - 0.5) * 4);
-      const yT = Math.min(cy + ry * 0.6, hairY + (cy - hairY) * (u - 0.2) * 1.3), tip = [sideX(yT, s) + s * (9 + u * 6), yT + 6 + r() * 8];   // the side locks fall just outside the head, clear of the brow's end
+      const yT = Math.min(cy + ry * 0.6, hairY + (cy - hairY) * (u - 0.2) * 1.3), tip = [s > 0 ? Math.max(sideX(yT, s) + 9 + u * 6, cx + (clearX || 0)) : Math.min(sideX(yT, s) - 9 - u * 6, cx - (clearX || 0)), yT + 6 + r() * 8];   // the side locks fall just outside the head, clear of the brow's end
       L.push([u + 1, lock([root, crown, over, tip], 15 + r() * 5, 3)]); }
     // across the forehead: locks fanning from the parting down over the brow to the long side, so the hair reads as a swept fringe
     const pr = (t) => ((q) => [q[0], Math.min(q[1], hairY - 4)])(P(startA + s * 0.22 * t, 0.9 - 0.12 * t));   // the parting stays above the hairline
@@ -960,7 +960,7 @@ function v4HairMarkup(cut, cx, cy, rx, ry, edge, ink, seedR, frontLimit, rim, br
     // a parted fringe and two plaits hanging from the sides of the head
     let back = ring(T - 1.35, T + 1.35, 12, 4, 5, 12);
     for (const side of [-1, 1]) {
-      const a = T + side * 1.3, [bx, by] = P(a, 0.93), seg = 8, len = 18; let x = bx + side * 7, y = by, d = '';   // thick plaits, hung clear of the head so ears don't hide them
+      const a = T + side * 1.3, [bx, by] = P(a, 0.93), seg = 8, len = 18; let x = side > 0 ? Math.max(bx + 7, cx + (clearX || 0) + 6) : Math.min(bx - 7, cx - (clearX || 0) - 6), y = by, d = '';   // thick plaits, hung clear of the head so ears don't hide them
       for (let i = 0; i < seg; i++) { const w = 15 - i * 0.6; back += `<path d="M${f(x - w)},${f(y)} Q${f(x)},${f(y + len * 0.95)} ${f(x + w)},${f(y)} Q${f(x)},${f(y - len * 0.35)} ${f(x - w)},${f(y)} Z" fill="${body}" stroke="${line}" stroke-width="${edgeSw + 0.4}"/>`;
         d += `M${f(x - w * 0.6)},${f(y + 2)} Q${f(x)},${f(y + len * 0.55)} ${f(x + w * 0.5)},${f(y + 3)} `; y += len * 0.78; x += side * (i < 2 ? 3.5 : 0.6); }
       back += strands(d.trim()) + `<rect x="${f(x - 6)}" y="${f(y - 2)}" width="12" height="5" rx="1.5" fill="${lightInk ? '#e8e8e8' : '#ffffff'}" stroke="${ink}" stroke-width="1.1"/>`
@@ -1721,7 +1721,7 @@ function headEdgeFn(P, cx, cy) {
 // the fuller redrawn one. The first random draw picks the cut and is then used as usual, so an original is exactly the
 // shape it always was
 const originalCut = (first) => (first * 997) % 1 >= 0.5;
-function hairMarkup(style,cx,cy,headRx,headRy,ink,rand,edge,ears,brow) {
+function hairMarkup(style,cx,cy,headRx,headRy,ink,rand,edge,ears,brow,v4o) {   // v4o (version 4 only): clearX, the half-width hair falling beside the face keeps clear of (eyewear, eyes)
   let out='';
   const first=rand(), original=originalCut(first); let used=false; const rng=()=>{ if(!used){ used=true; return first; } return rand(); };
   const sideX = (y, side, inset) => { const x = edge && edge.side(y, side); return (x == null ? cx + side * headRx : x) - side * inset; };
@@ -1790,6 +1790,9 @@ function hairMarkup(style,cx,cy,headRx,headRy,ink,rand,edge,ears,brow) {
         out+='<path d="M'+run(1,0,1.6).join(' L')+'" fill="none" stroke="'+(lightInk||brow.darkHead?brow.ink:ink)+'" stroke-width="'+(lightInk||brow.darkHead?1.1:1.4)+'" opacity="'+(lightInk||brow.darkHead?0.75:1)+'" stroke-linejoin="round"/>';
         for(let j=0;j<4;j++){ const k=0.16+j*0.2+(rng()-0.5)*0.06, u0=0.05+rng()*0.06, u1=0.9+rng()*0.5; out+='<path d="M'+run(k,u0,u1).join(' L')+'" fill="none" stroke="'+line+'" stroke-width="0.9" opacity="'+(lightInk?0.7:0.42)+'" stroke-linecap="round"/>'; }
       }
+      // v4: the curtains on the face end above the brows, so no strand crosses a brow, an eye or a lens (the long hair behind carries on down)
+      if(brow.stopY!=null){ let zz='M-200,-200 L600,-200'; for(let x=600;x>=-200;x-=7) zz+=' L'+x+','+(brow.stopY-((x/7)%2?9:0)).toFixed(1);   // a row of soft points, so the curtain ends in lock tips, not a straight cut
+        return `<clipPath id="${brow.clipId}"><path d="${zz} Z"/></clipPath><g clip-path="url(#${brow.clipId})">${out}</g>`; }
       return out;
     }
     for(const s of [-1,1]){
@@ -1797,6 +1800,7 @@ function hairMarkup(style,cx,cy,headRx,headRy,ink,rand,edge,ears,brow) {
       const cap=rim((u)=>1+Math.min(1,Math.max(0,u)/0.5)*7.5*Math.min(1,(1.62-u)/0.2),-0.04,1.62);
       out+=`<path data-still="1" d="M${cap.join(' L')} L${rim(-9,1.62,-0.04).join(' L')} Z" fill="${body}"/>`;
       let wide=0; for(let k=0;k<=12;k++){ const a=-Math.PI/2+s*(0.9+k/12*1.3); wide=Math.max(wide,Math.abs(Math.cos(a))*E(a)); }
+      if(v4o&&v4o.clearX) wide=Math.max(wide,v4o.clearX);   // v4: long hair falls outside goggles and eyes that reach past a narrow head
       for(let j=0;j<per+2;j++){                                       // j=0 starts at the parting and falls outermost; the last two are thin loose strands over the top
         const fly=j>=per, lane=fly?7.6+(j-per)*1.1:(per-1-j)*6/(per-1), a0=fly?lean+s*(0.12+rng()*0.5):lean+s*(-0.05+j*1.26/per+(rng()-0.5)*0.04), a1=s*1.42, sp=[];
         // close to the scalp where it starts, pushed outward as the locks beneath it join in
@@ -1813,6 +1817,7 @@ function hairMarkup(style,cx,cy,headRx,headRy,ink,rand,edge,ears,brow) {
     const per=3+Math.floor(rng()*2);
     const tw=lightInk?ink:'#ffffff', two=lightInk?0.7:0.45;
     let wide=headRx; if(edge) for(let k=0;k<=24;k++){ const ang=-Math.PI/2+k/24*Math.PI; wide=Math.max(wide,Math.abs(Math.cos(ang))*edge(ang)); }
+    if(v4o&&v4o.clearX) wide=Math.max(wide,v4o.clearX);
     const tipY=cy+headRy*(0.85+rng()*0.2);
     for(const s of [-1,1]) for(let j=0;j<per;j++){
       const off=0.55+(j/(per-1))*0.75+(rng()-0.5)*0.06;           // from the upper crown (j=0) round to the temple
@@ -2906,7 +2911,14 @@ function renderFromTraits(picks, index, seed, opts) {
     const bY = eyeY - Math.max(Math.max(eTop, eyeR + 8) + 5, eyeR * 1.45 * 0.95 + 5, accessory.id === 'glasses' ? eyeR + 4 + 7 : 0);
     const up = { wicked: 11, haunted: 9, menacing: 6, angry: 18, dead: 6, ecstatic: 8, goofy: 11 }[expression.id] || 4;
     return bY - up - 8 - (animate ? 6 : 0); })();
-  const cutMk = v4cut ? v4HairMarkup(v4cut, cx, cy, headRx, headRy, headEdgeFn(headPoly, cx, cy), ink, mulberry32((seed??0)*100003+index+925), hairStop, darkHead, [eyeL - 20, eyeR2_pos + 20]) : null;
+  // v4: how far from the centre hair falling beside the face keeps clear: past the eyes, and past goggle lenses
+  const v4LensR = C && accessory.id === 'glasses' ? Math.max(eyeRL, eyeRR) + 5 : 0;   // goggle lens radius, as accessoryMarkup draws it
+  const v4ClearX = C ? Math.max(cx - eyeL, eyeR2_pos - cx) + Math.max(eyeR * 1.15 + 9, v4LensR + 8) : 0;
+  // v4 goggles: hair never shows inside a lens (the goggles sit in front of it); a clip with a hole at each lens
+  const lensGuard = v4LensR ? `<clipPath id="lg${sid}"><path clip-rule="evenodd" d="M-200,-200 H600 V600 H-200 Z ${[eyeL, eyeR2_pos].map((x) => `M${(x - v4LensR).toFixed(1)},${eyeY.toFixed(1)} a${v4LensR.toFixed(1)},${v4LensR.toFixed(1)} 0 1 0 ${(2 * v4LensR).toFixed(1)},0 a${v4LensR.toFixed(1)},${v4LensR.toFixed(1)} 0 1 0 ${(-2 * v4LensR).toFixed(1)},0 Z`).join(' ')}"/></clipPath>` : '';
+  const lensWrap = (m) => lensGuard ? `<g clip-path="url(#lg${sid})">${m}</g>` : m;
+  if (lensGuard) svg += lensGuard;
+  const cutMk = v4cut ? v4HairMarkup(v4cut, cx, cy, headRx, headRy, headEdgeFn(headPoly, cx, cy), ink, mulberry32((seed??0)*100003+index+925), hairStop, darkHead, [eyeL - Math.max(20, v4LensR + 6), eyeR2_pos + Math.max(20, v4LensR + 6)], v4ClearX) : null;
   // gilded on a light scene: the bronze line colour made muddy brown hair, so the hair is black with gold strands
   const goldHair = auraId === 'gilded' && lightBg;
   const drawHair = (id, x, y, rx, ry, c, ...rest) => { if (!goldHair || id === 'bandana' || c !== ink) return hairMarkup(id, x, y, rx, ry, c, ...rest);
@@ -2915,10 +2927,10 @@ function renderFromTraits(picks, index, seed, opts) {
   const headGlow = `<path d="${headPath}" fill="none" stroke="${accent}" stroke-width="${(sw*3.2).toFixed(1)}" stroke-linejoin="round" opacity="0.75" transform="translate(-3.5 -2.5)"/>`;
   if (hair.id === 'long_wild') svg += headGlow;
   if (hairBehind) { const dl = (m) => animate ? liveHair(m, hair.id, cx, cy, headRx, headRy, ((seed??0)*5813+index*197+29)>>>0) : m;
-    let hb = cutMk ? cutMk.back : drawHair(hair.id, cx, cy, headRx, headRy, ink, mulberry32((seed??0)*100003+index+7), headEdgeFn(headPoly, cx, cy), featureId==='pointy_ears');
+    let hb = cutMk ? cutMk.back : drawHair(hair.id, cx, cy, headRx, headRy, ink, mulberry32((seed??0)*100003+index+7), headEdgeFn(headPoly, cx, cy), featureId==='pointy_ears', null, C ? { clearX: v4ClearX } : undefined);
     if (C && !cutMk && C.plan.hairOn && C.plan.hair && !/^horns/.test(hair.id)) { const [hv, hl] = C.plan.hair;   // v4 hair approach: volume and length per type, same style and colour
       hb = `<g transform="translate(${cx} ${headTop.toFixed(1)}) scale(${hv} ${hl}) translate(${-cx} ${(-headTop).toFixed(1)})">` + hb + '</g>'; }
-    svg += lagWrap(cutMk ? hb : dl(hb), hairGain); }
+    svg += lensWrap(lagWrap(cutMk ? hb : dl(hb), hairGain)); }
   if (featureId==='pointy_ears') {
     const er = mulberry32((seed??0)*100003+index+611), ey = eyeY + 4 + rj(er, 4);
     const flick = mulberry32(((seed??0)*7919+index*131+617)>>>0); // own stream: stills never change
@@ -2933,7 +2945,8 @@ function renderFromTraits(picks, index, seed, opts) {
       svg += `<path d="${inner}" stroke="${darkHead && !isDark ? '#e6e0d2' : ink}" stroke-width="${(sw*0.7).toFixed(1)}" fill="none" opacity="0.7"/>`;
       if (animate) svg = svg.slice(0, earAt) + lagWrap(liveFlick(svg.slice(earAt), ex, ey + 10, 9, flick), 0.9, ex, ey, headRy);
     }
-  } else if (C && C.plan.featureOn && C.plan.feature === 'round_ears' && !antennaUp && !/^(horns|tentacles)/.test(hair.id)) {
+  } else if (C && C.plan.featureOn && C.plan.feature === 'round_ears' && !antennaUp && !/^(horns|tentacles)/.test(hair.id)
+      && accessory.id !== 'glasses' && !(/^(long_wild|dreads)$/.test(hair.id) && !v4cut) && !(v4cut && v4cut.id === 'long_swoop')) {   // no ears under goggles, or where long hair covers the sides
     // v4 feature approach: round cartoon ears set at eye height, behind the head
     const ey = eyeY + 6;
     for (const side of [-1, 1]) { const ex = (headXAt(headPath, ey, cx, side) ?? (cx + side * headRx)) + side * 9;
@@ -3001,8 +3014,8 @@ function renderFromTraits(picks, index, seed, opts) {
     const box = (x0, x1) => `M${f1(x0)},${f1(bTop)} V${f1(bLow)} H${f1(x1)} V${f1(bTop)} Z`;   // drawn the other way round from the frame, so it cuts a hole
     guardDef = `<clipPath id="bg${sid}"><path clip-rule="evenodd" d="M-200,-200 H600 V600 H-200 Z ${box(eyeL - 23, eyeL + 23)} ${box(eyeR2_pos - 23, eyeR2_pos + 23)}${expression.id === 'angry' ? ' ' + box((eyeL + eyeR2_pos) / 2 - 12, (eyeL + eyeR2_pos) / 2 + 16) : ''}"/></clipPath>`;
     svg += guardDef; browGuard = ` clip-path="url(#bg${sid})"`; }
-  if (cutMk && cutMk.front) svg += `<g${browGuard}><g clip-path="url(#hw${sid})">` + lagWrap(cutMk.front, hairGain) + '</g></g>';
-  if (cutMk && cutMk.over) svg += `<g${browGuard}>` + lagWrap(cutMk.over, hairGain) + '</g>';   // v4: hair that sits on the head (quiff, top knot cap)   // v4: the cut's fringe or swoop on the head, above the brows
+  if (cutMk && cutMk.front) svg += lensWrap(`<g${browGuard}><g clip-path="url(#hw${sid})">` + lagWrap(cutMk.front, hairGain) + '</g></g>');
+  if (cutMk && cutMk.over) svg += lensWrap(`<g${browGuard}>` + lagWrap(cutMk.over, hairGain) + '</g>');   // v4: hair that sits on the head (quiff, top knot cap)   // v4: the cut's fringe or swoop on the head, above the brows
   const rngN=mulberry32((seed??0)*100003+index+9);
   const noseType=Math.floor(rngN()*3);
   const noseAt = svg.length;
@@ -3053,7 +3066,7 @@ function renderFromTraits(picks, index, seed, opts) {
   if (hair.id==='bandana' && !v4cut) svg = svg.slice(0, bandAt) + `<g clip-path="url(#hw${sid})">`+drawHair(hair.id, cx, cy, headRx, headRy, faceInk, mulberry32((seed??0)*100003+index+7), headEdge, false,
       { top: browY - (expression.id === 'wicked' ? 15 : expression.id === 'haunted' ? 11 : expression.id === 'goofy' ? 9 : expression.id === 'ecstatic' ? 7 : 5), reach: Math.max(cx - eyeL, eyeR2_pos - cx) + 12 })+'</g>' + svg.slice(bandAt);
   if (hair.id==='long_wild' && !cutMk) svg = svg.slice(0, bandAt) + drawHair(hair.id, cx, cy, headRx, headRy, ink, mulberry32((seed??0)*100003+index+7), headEdge, false,
-      { top: browY - (expression.id === 'wicked' ? 11 : expression.id === 'haunted' ? 9 : expression.id === 'goofy' ? 10 : expression.id === 'ecstatic' ? 8 : 6), reach: Math.max(cx - eyeL, eyeR2_pos - cx) + 14, ink: faceInk, darkHead: faceInk !== ink }) + svg.slice(bandAt);
+      { top: browY - (expression.id === 'wicked' ? 11 : expression.id === 'haunted' ? 9 : expression.id === 'goofy' ? 10 : expression.id === 'ecstatic' ? 8 : 6), reach: Math.max(cx - eyeL, eyeR2_pos - cx) + 14, ink: faceInk, darkHead: faceInk !== ink, ...(C ? { stopY: browY - 16 - (animate ? 5 : 0), clipId: 'lw' + sid } : {}) }) + svg.slice(bandAt);
   { const brows = expressionMod(expression.id, eyeL, eyeR2_pos, eyeY, browY + browDrop, faceInk, mulberry32((seed??0)*100003+index+8), eyeStyle.id, hair.id==='bandana' && !v4cut ? (headShape.id==='abstract' ? 2 : 1) : 0, C ? hNoise.face : 1);
     if (opts && opts.onGap && cutMk) opts.onGap({ brows, hair: cutMk.front + cutMk.over, guard: guardDef, guardId: 'bg' + sid, lx: eyeL, rx: eyeR2_pos, stop: hairStop });   // test hook: brow and hair marks, for the gap check
     const bl = animate && expression.id !== 'dead' ? liveBrows(brows, mulberry32((seed??0)*100003+index+4441), hair.id==='bandana' && !v4cut && /^(wicked|haunted)$/.test(expression.id) ? Math.min(mm0.brow, 1.5) : mm0.brow) : brows;
@@ -3082,6 +3095,10 @@ function renderFromTraits(picks, index, seed, opts) {
   { const mm = mouthMarkup(mouth.id, cx, cy, faceInk, mulberry32((seed??0)*100003+index+12)); if (moment === 'yawn') svg += '<g>' + momentAnim(null, '1', '0', mAt, 1.1, 'opacity'); svg += animate && expression.id !== 'dead' ? liveMouth(mm, mouth.id, cx, cy, ((seed??0)*6271+index*151+41)>>>0) : mm; if (moment === 'yawn') svg += '</g>' + `<g opacity="0">${momentAnim(null, '0', '1', mAt, 1.1, 'opacity')}` /* the O starts at the usual mouth line, clear of a nose ring (cy+33) */ + `<ellipse cx="${cx}" cy="${cy + 53}" rx="8.5" ry="11" fill="#1d1216" stroke="${faceInk}" stroke-width="2.4"/>` + `<path d="M${cx - 4.5} ${cy + 59.5} Q${cx} ${cy + 55} ${cx + 4.5} ${cy + 59.5}" fill="none" stroke="#c96a72" stroke-width="2" stroke-linecap="round" opacity="0.85"/></g>`; }
   if (C) { const my = cy + 46, f = (v) => (+v).toFixed(3);
     svg = svg.slice(0, mouthAt) + `<g transform="translate(${cx} ${f(my + mouthDy)}) rotate(${f(C.mood.rot)}) scale(${f(mouthW * C.mood.bx)} ${f(C.mood.by)}) translate(${-cx} ${-my})">` + svg.slice(mouthAt) + '</g>'; }
+  if (opts && opts.onLens && C && accessory.id === 'glasses') { const lr = Math.max(eyeRL, eyeRR) + 5;   // test hook: goggle lenses, the head and the hair, for the eyewear check
+    const back = cutMk ? cutMk.back : hairBehind ? drawHair(hair.id, cx, cy, headRx, headRy, ink, mulberry32((seed??0)*100003+index+7), headEdgeFn(headPoly, cx, cy), featureId==='pointy_ears', null, { clearX: v4ClearX }) : '';
+    const face = cutMk ? cutMk.front + cutMk.over : '';
+    opts.onLens({ headPath, back: lensWrap(back), face: lensWrap(face), guard: lensGuard, lens: [[eyeL, eyeY, lr], [eyeR2_pos, eyeY, lr]], cut: v4cut ? v4cut.id : hair.id }); }
   svg+=accessoryMarkup(accessory.id, cx, cy + (accessory.id === 'nose_ring' ? noseDy : 0), eyeL, eyeR2_pos, eyeY, C ? Math.max(eyeRL, eyeRR) : eyeR, /scar|tattoo/.test(accessory.id)?faceInk:ink, eyeColor.hex, mulberry32((seed??0)*100003+index+13), headRy, hair.id, isOneOfOne, background.bg, clothing.id, headPath, eyeStyle.id === 'hollow_socket' ? 24 : needsClearing ? eyeR * 1.45 : 0);
   // the head, its shadow and everything on it move as one: a static tilt (pose) about the neck, and the live head move
   { const to = poseTilt ? `<g transform="rotate(${poseTilt.toFixed(1)} ${cx} ${(cy + headRy).toFixed(1)})">` : '';
