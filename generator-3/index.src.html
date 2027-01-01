@@ -1240,6 +1240,7 @@ function generateOne(index,seed,opts) {
   if(currentEngine===4&&G.fixMoodClash) picks=G.fixMoodClash(picks,seed,index,locks); // v4 only: a mouth that fights its expression is swapped
   const traits={}, rarity={};
   G.TRAIT_KEYS.forEach(k=>{if(!picks[k]) return; traits[k]=picks[k].id; rarity[k]=picks[k].rarity;});
+  if(currentEngine===4&&G.v4HairTrait){const h=G.v4HairTrait(picks,seed,index);traits.hair=h.id;rarity.hair=h.rarity;} // v4: the hair trait is named after its cut
   return { index, picks, svg:null, isOneOfOne, seed, traits, rarity, tier:tierOverride||currentTier };
 }
 

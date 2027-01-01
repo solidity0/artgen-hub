@@ -435,32 +435,43 @@ function characterPlan(picks, index, seed, opts) {
 // Hair becomes what makes each Odd recognisable. Each hair trait keeps its family, and version 4 draws it as one of a few
 // bold cuts, rolled on its own stream (salt 923), so the hair trait in the metadata stays the same. Shapes are clean, filled
 // and inked in the Odds' own line, sitting on the real head outline: no scribble, no warts, no goblin faces.
+// [cut, weight]: every family can land on several cuts so no one cut takes over (braids are kept rare). Bald and bandana
+// Odds get cuts too; horns and tentacles keep their own look.
 const V4_CUTS = {
-  short_messy: ['messy_big', 'quiff', 'side_shave'],
-  spiky:       ['mohawk', 'punk_spikes'],
-  long_wild:   ['long_swoop', 'braids'],
-  dreads:      ['braids', 'top_knot'],
-  bush:        ['messy_big', 'puffs']
+  none:        [['mohawk', 3], ['quiff', 2], ['top_knot', 2], ['side_shave', 2], ['punk_spikes', 2]],
+  bandana:     [['messy_big', 2], ['puffs', 2], ['side_shave', 2], ['quiff', 2], ['mohawk', 1]],
+  short_messy: [['messy_big', 3], ['quiff', 3], ['side_shave', 3], ['mohawk', 1]],
+  spiky:       [['mohawk', 3], ['punk_spikes', 3], ['messy_big', 1]],
+  long_wild:   [['long_swoop', 4], ['side_shave', 2], ['puffs', 2], ['braids', 1]],
+  dreads:      [['top_knot', 3], ['long_swoop', 2], ['puffs', 2], ['braids', 1]],
+  bush:        [['messy_big', 3], ['puffs', 3], ['top_knot', 1]]
 };
 const V4_CUT_LABELS = { messy_big: 'big messy hair', quiff: 'quiff', side_shave: 'shaved side', mohawk: 'mohawk, shaved sides',
   punk_spikes: 'punk spikes', long_swoop: 'long swoop', braids: 'braids', top_knot: 'top knot', puffs: 'two puffs' };
 const V4_TALL_CUTS = ['mohawk', 'punk_spikes', 'quiff', 'top_knot', 'messy_big', 'puffs'];
 function pickCut(seed, index, hairId) {
   const pool = V4_CUTS[hairId]; if (!pool) return null;
-  const r = v4r(seed, index, 923); return { id: pool[Math.floor(r() * pool.length)], side: r() < 0.5 ? -1 : 1, k: r() };
+  const r = v4r(seed, index, 923), id = weightedPick(r, pool.map(([c, w]) => ({ id: c, weight: w }))).id;
+  return { id, side: r() < 0.5 ? -1 : 1, k: r() };
+}
+// version 4 metadata: the hair trait is named after the cut (bald and bandana Odds now have hair)
+function v4HairTrait(picks, seed, index) {
+  const c = pickCut(seed, index, picks.hair && picks.hair.id); if (!c) return picks.hair;
+  return { id: c.id, weight: 0, rarity: picks.hair.rarity, cutOf: picks.hair.id };
 }
 // back: drawn behind the head (the head covers the roots); front: drawn on the head, clipped to it, kept above the brows
-function v4HairMarkup(cut, cx, cy, rx, ry, edge, ink, seedR, frontLimit) {
+function v4HairMarkup(cut, cx, cy, rx, ry, edge, ink, seedR, frontLimit, rim) {
   const r = seedR, s = cut.side, f = (v) => v.toFixed(1), lightInk = hexLuma(ink) > 140, body = lightInk ? '#17171a' : ink;
+  const line = rim ? '#e6e0d2' : ink;   // on an ink-black head the hair gets a light outline, so the cut still reads
   const E = (a) => (edge && edge(a)) || Math.hypot(Math.cos(a) * rx, Math.sin(a) * ry);
   const P = (a, k, add) => { const e = E(a) * k + (add || 0); return [cx + Math.cos(a) * e, cy + Math.sin(a) * e]; };
-  const T = -Math.PI / 2, sw = lightInk ? 1.6 : 1.4;
-  const shape = (pts, closed) => `<path d="${smoothPath(pts, closed !== false)}" fill="${body}" stroke="${ink}" stroke-width="${sw}" stroke-linejoin="round"/>`;
-  const poly = (pts) => `<path d="M${pts.map((p) => f(p[0]) + ',' + f(p[1])).join(' L')} Z" fill="${body}" stroke="${ink}" stroke-width="${sw}" stroke-linejoin="round"/>`;
+  const T = -Math.PI / 2, sw = rim ? 2.2 : lightInk ? 1.6 : 1.4;
+  const shape = (pts, closed) => `<path d="${smoothPath(pts, closed !== false)}" fill="${body}" stroke="${line}" stroke-width="${sw}" stroke-linejoin="round"/>`;
+  const poly = (pts) => `<path d="M${pts.map((p) => f(p[0]) + ',' + f(p[1])).join(' L')} Z" fill="${body}" stroke="${line}" stroke-width="${sw}" stroke-linejoin="round"/>`;
   const strands = (lines) => lines.length ? `<path d="${lines.join(' ')}" stroke="${lightInk ? ink : '#ffffff'}" stroke-width="0.9" fill="none" opacity="${lightInk ? 0.55 : 0.35}" stroke-linecap="round"/>` : '';
   const arc = (a0, a1, k, n, add) => { const out = []; for (let i = 0; i <= n; i++) out.push(P(a0 + (a1 - a0) * i / n, k, add ? add(i / n) : 0)); return out; };
   const stubble = (a0, a1) => { let d = ''; for (let i = 0; i < 38; i++) { const a = a0 + (a1 - a0) * r(), k = 0.72 + r() * 0.24, [x, y] = P(a, k); if (y > frontLimit) continue; d += `M${f(x)},${f(y)}h1.1v1.1h-1.1z`; }
-    return d ? `<path d="${d}" fill="${lightInk ? '#e8e8e8' : ink}" opacity="0.45"/>` : ''; };
+    return d ? `<path d="${d}" fill="${lightInk || rim ? '#e8e8e8' : ink}" opacity="0.45"/>` : ''; };
   let back = '', front = '';
   const cap = (spread, k) => shape(arc(T - spread, T + spread, k || 1.1, 10).concat(arc(T + spread, T - spread, 0.86, 10)));
   if (cut.id === 'mohawk') {
@@ -489,9 +500,9 @@ function v4HairMarkup(cut, cx, cy, rx, ry, edge, ink, seedR, frontLimit) {
   } else if (cut.id === 'braids') {
     back = cap(1.3, 1.08);
     for (const side of [-1, 1]) {
-      const a = T + side * 1.3, [bx, by] = P(a, 1.0), seg = 8, len = 16; let x = bx + side * 12, y = by;
-      for (let i = 0; i < seg; i++) { const w = 12.5 - i * 0.6; back += `<path d="M${f(x - w)},${f(y)} Q${f(x)},${f(y + len * 0.95)} ${f(x + w)},${f(y)} Q${f(x)},${f(y - len * 0.35)} ${f(x - w)},${f(y)} Z" fill="${body}" stroke="${ink}" stroke-width="${sw}"/>`;
-        y += len * 0.78; x += side * (i < 2 ? 4 : 0.8); }
+      const a = T + side * 1.32, [bx, by] = P(a, 0.93), seg = 8, len = 16; let x = bx + side * 3, y = by;   // rooted just inside the outline, so they hang from the head
+      for (let i = 0; i < seg; i++) { const w = 12.5 - i * 0.6; back += `<path d="M${f(x - w)},${f(y)} Q${f(x)},${f(y + len * 0.95)} ${f(x + w)},${f(y)} Q${f(x)},${f(y - len * 0.35)} ${f(x - w)},${f(y)} Z" fill="${body}" stroke="${line}" stroke-width="${sw}"/>`;
+        y += len * 0.78; x += side * (i < 2 ? 3.5 : 0.6); }
       back += `<rect x="${f(x - 6)}" y="${f(y - 2)}" width="12" height="5" rx="1.5" fill="${lightInk ? '#e8e8e8' : '#ffffff'}" stroke="${ink}" stroke-width="1.1"/>`
         + poly([[x - 6, y + 3], [x + 6, y + 3], [x + 9 * side, y + 18], [x - 3, y + 15]]);
     }
@@ -2428,14 +2439,14 @@ function renderFromTraits(picks, index, seed, opts) {
   // hair drags behind the head by turning about the middle of it, so it only ever slips along the scalp and never lifts off;
   // an ear turns about its own root
   const lagWrap = (m, gain, x, y, len) => { if (!hm || !gain) return m; const l = hm.lag(gain, x ?? cx, y ?? cy, len || headRy * 1.7, 4.5); return l.open + m + l.close; };
-  const hairGain = /^(horns|bandana)/.test(hair.id) ? 0 : 0.9; // horns are rigid (part of the skull); soft hair trails the head
+  const hairGain = /^(horns|bandana)/.test(hair.id) && !v4cut ? 0 : 0.9; // horns are rigid (part of the skull); soft hair trails the head
   const darkHead = headFill.id==='ink_black' || auraId==='cosmic';
   const headSkin = darkHead ? (lightBg ? '#1a1a1a' : '#0c0c0c') : (lightBg?(toneSkin||'#FBF7EF'):'#151515');
   // v3 polish odd features that sit BEHIND the head (ears, antennae): the head's own fill covers their roots
   // dreads and every style that leaves from the edge of the head: the head itself trims the roots, none poke into the face
   const stringBush = hair.id === 'bush' && originalCut(mulberry32((seed??0)*100003+index+7)());   // the original bush starts on the forehead, so it is drawn on the face
-  const hairBehind = /^(dreads|short_messy|long_wild|spiky|tentacles|bush|horns|horns_red)$/.test(hair.id) && (!stringBush || !!v4cut);
-  const cutMk = v4cut ? v4HairMarkup(v4cut, cx, cy, headRx, headRy, headEdgeFn(headPoly, cx, cy), ink, mulberry32((seed??0)*100003+index+925), eyeY - eyeR - 14) : null;
+  const hairBehind = (/^(dreads|short_messy|long_wild|spiky|tentacles|bush|horns|horns_red)$/.test(hair.id) && !stringBush) || !!v4cut;
+  const cutMk = v4cut ? v4HairMarkup(v4cut, cx, cy, headRx, headRy, headEdgeFn(headPoly, cx, cy), ink, mulberry32((seed??0)*100003+index+925), eyeY - eyeR - 14, darkHead) : null;
   // gilded on a light scene: the bronze line colour made muddy brown hair, so the hair is black with gold strands
   const goldHair = auraId === 'gilded' && lightBg;
   const drawHair = (id, x, y, rx, ry, c, ...rest) => { if (!goldHair || id === 'bandana' || c !== ink) return hairMarkup(id, x, y, rx, ry, c, ...rest);
@@ -2518,7 +2529,7 @@ function renderFromTraits(picks, index, seed, opts) {
   const hairLive = (m) => animate ? liveHair(m, hair.id, cx, cy, headRx, headRy, ((seed??0)*5813+index*197+29)>>>0) : m;
   const headEdge = headEdgeFn(headPoly, cx, cy);
   const bandAt = svg.length;   // a headband is slotted in here once the brows are placed, so it can sit clear of them
-  if (hair.id==='bandana') {}
+  if (hair.id==='bandana' && !v4cut) {}
   else if (!hairBehind) svg+=lagWrap(hairLive(drawHair(hair.id, cx, cy, headRx, headRy, ink, mulberry32((seed??0)*100003+index+7), headEdge, featureId==='pointy_ears')), hairGain);
   if(faceInk!==ink && stringBush && !cutMk) /* the only style that starts on the face; the rest leave from its edge */ svg+=`<g clip-path="url(#hw${sid})">`+lagWrap(hairLive(drawHair(hair.id, cx, cy, headRx, headRy, faceInk, mulberry32((seed??0)*100003+index+7), headEdge, featureId==='pointy_ears')), hairGain)+'</g>';
   svg+='</g>';
@@ -2570,12 +2581,12 @@ function renderFromTraits(picks, index, seed, opts) {
      needsClearing ? eyeR * 1.45 * 0.95 + 5 : 0, accessory.id === 'glasses' ? eyeR + 4 + 7 : 0);
   // sleepy pieces rest with the lid part way down when animated: the brow comes down with it, or it hangs far above
   const browDrop = animate && mm0.blink === 'heavy' && accessory.id !== 'glasses' ? Math.max(0, (eyeY - 15) - browY) : 0;
-  if (hair.id==='bandana') svg = svg.slice(0, bandAt) + `<g clip-path="url(#hw${sid})">`+drawHair(hair.id, cx, cy, headRx, headRy, faceInk, mulberry32((seed??0)*100003+index+7), headEdge, false,
+  if (hair.id==='bandana' && !v4cut) svg = svg.slice(0, bandAt) + `<g clip-path="url(#hw${sid})">`+drawHair(hair.id, cx, cy, headRx, headRy, faceInk, mulberry32((seed??0)*100003+index+7), headEdge, false,
       { top: browY - (expression.id === 'wicked' ? 15 : expression.id === 'haunted' ? 11 : expression.id === 'goofy' ? 9 : expression.id === 'ecstatic' ? 7 : 5), reach: Math.max(cx - eyeL, eyeR2_pos - cx) + 12 })+'</g>' + svg.slice(bandAt);
   if (hair.id==='long_wild' && !cutMk) svg = svg.slice(0, bandAt) + drawHair(hair.id, cx, cy, headRx, headRy, ink, mulberry32((seed??0)*100003+index+7), headEdge, false,
       { top: browY - (expression.id === 'wicked' ? 11 : expression.id === 'haunted' ? 9 : expression.id === 'goofy' ? 10 : expression.id === 'ecstatic' ? 8 : 6), reach: Math.max(cx - eyeL, eyeR2_pos - cx) + 14, ink: faceInk, darkHead: faceInk !== ink }) + svg.slice(bandAt);
-  { const brows = expressionMod(expression.id, eyeL, eyeR2_pos, eyeY, browY + browDrop, faceInk, mulberry32((seed??0)*100003+index+8), eyeStyle.id, hair.id==='bandana' ? (headShape.id==='abstract' ? 2 : 1) : 0, C ? hNoise.face : 1);
-    const bl = animate && expression.id !== 'dead' ? liveBrows(brows, mulberry32((seed??0)*100003+index+4441), hair.id==='bandana' && /^(wicked|haunted)$/.test(expression.id) ? Math.min(mm0.brow, 1.5) : mm0.brow) : brows;
+  { const brows = expressionMod(expression.id, eyeL, eyeR2_pos, eyeY, browY + browDrop, faceInk, mulberry32((seed??0)*100003+index+8), eyeStyle.id, hair.id==='bandana' && !v4cut ? (headShape.id==='abstract' ? 2 : 1) : 0, C ? hNoise.face : 1);
+    const bl = animate && expression.id !== 'dead' ? liveBrows(brows, mulberry32((seed??0)*100003+index+4441), hair.id==='bandana' && !v4cut && /^(wicked|haunted)$/.test(expression.id) ? Math.min(mm0.brow, 1.5) : mm0.brow) : brows;
     svg += moment === 'gasp' ? '<g>' + momentAnim('translate', '0 0', '0 -7', mAt, 0.7) + bl + '</g>' : bl; }
   const glanceOn = animate && mm0.glance && expression.id !== 'dead';
   // wink / yawn moments close the lid the same way as the blink (a wipe from the top, never a squash)
@@ -2885,7 +2896,7 @@ function generatePiece(index, seed, tier, opts) {
   const traits = {}, rarity = {};
   TRAIT_KEYS.forEach(k => { traits[k] = picks[k].id; rarity[k] = picks[k].rarity; });
   const out = { index, svg, tier: t, traits, rarity };
-  if (v4) out.engine = 4;   // the hidden temperament is kept out of traits unless you choose to show it
+  if (v4) { out.engine = 4; const h = v4HairTrait(picks, seed, index); traits.hair = h.id; rarity.hair = h.rarity; }   // v4: hair named after its cut   // the hidden temperament is kept out of traits unless you choose to show it
   return out;
 }
 
@@ -3102,7 +3113,7 @@ function characterName(index, seed) {
 }
 
 const api = { characterName, generatePiece, generateBatch, TRAITS, TIER_FALLBACK,
-  renderFromTraits, BODY_TYPES, HEAD_TYPES, ARCHETYPES, V4_STYLES, V4_CUTS, V4_CUT_LABELS, pickCut, ENGINE_VERSION, engineVersion, characterPlan, pickTemperament, pickBodyPlan, pickFaceLayout, fixMoodClash, previewPicks, TEMPERAMENTS,
+  renderFromTraits, BODY_TYPES, HEAD_TYPES, ARCHETYPES, V4_STYLES, V4_CUTS, V4_CUT_LABELS, pickCut, v4HairTrait, ENGINE_VERSION, engineVersion, characterPlan, pickTemperament, pickBodyPlan, pickFaceLayout, fixMoodClash, previewPicks, TEMPERAMENTS,
   mulberry32, weightedPick, pickByRarity, shadeColor,
   smoothPath, roughPath, roughLine, roughEllipse, roughRect, hatchLines, formHatch,
   ONE_OF_ONE_EXCLUDED, CHAIN_THEMES, pickTag, pickBuild, fixMouth, fixHair,
