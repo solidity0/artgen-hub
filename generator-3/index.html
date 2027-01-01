@@ -572,13 +572,11 @@ const ARCHETYPES = {
 };
 // Body shapes below the neck (v4): the shoulders and torso, so Odds differ in body as well as head and hair
 const TORSOS = {
-  standard: { w: 3, label: 'standard shoulders' },
-  sloped:   { w: 3, label: 'narrow sloped shoulders', wide: 0.88, sl: 26, rMax: 44 },
-  stocky:   { w: 3, label: 'broad square shoulders',  wide: 1.12, r: 38 },
-  barrel:   { w: 3, label: 'round barrel body',       wide: 1.12, barrel: true },
-  slim:     { w: 3, label: 'small slim body',         wide: 0.87, rK: 0.75 }
+  standard: { w: 2,   label: 'standard shoulders' },
+  stocky:   { w: 1.5, label: 'broad square shoulders', wide: 1.12, r: 38 },
+  barrel:   { w: 1.5, label: 'round barrel body',      wide: 1.12, barrel: true }
 };
-const TORSO_FOR = { pudding: 'barrel', brick: 'stocky', sprout: 'slim', lanky: 'sloped', slouch: 'sloped', bulb: 'slim', pear: 'barrel' };
+const TORSO_FOR = { pudding: 'barrel', brick: 'stocky', sprout: 'standard', lanky: 'standard', slouch: 'stocky', bulb: 'standard', pear: 'barrel' };
 const V4_STYLES = ['arch_cuts', 'arch_ears', 'arch', 'arch_hair', 'arch_feature', 'stack'];
 function archetypePlan(seed, index, picks) {
   const boxy = /^(square|angular)$/.test(picks.headShape && picks.headShape.id), horned = /^horns/.test(picks.hair && picks.hair.id);
@@ -746,7 +744,7 @@ function characterPlan(picks, index, seed, opts) {
   plan.style = style;
   plan.hairOn = style === 'arch_hair'; plan.featureOn = style === 'arch_feature';
   if (style === 'arch_ears' || style === 'arch_cuts') { plan.featureOn = plan.ears; plan.feature = 'round_ears'; }
-  plan.cut = style === 'arch_cuts' ? pickCut(seed, pi, picks.hair && picks.hair.id, picks.headShape && picks.headShape.id) : null;   // the default: a signature haircut per Odd   // the default: types, with round ears on some Odds and no tuft
+  plan.cut = style === 'arch_cuts' ? pickCut(seed, pi, picks.hair && picks.hair.id, picks.headShape && picks.headShape.id, plan.archetype === 'brick') : null;   // the default: a signature haircut per Odd   // the default: types, with round ears on some Odds and no tuft
   const side = v4r(seed, pi, 911)() < 0.5 ? -1 : 1;
   const mood = moodFace(picks.expression && picks.expression.id, T.moodK, side);
   return { temper, T, plan, face, mood };
@@ -758,136 +756,174 @@ function characterPlan(picks, index, seed, opts) {
 // and inked in the Odds' own line, sitting on the real head outline: no scribble, no warts, no goblin faces.
 // [cut, weight]: every family can land on several cuts so no one cut takes over (braids are kept rare). Bald and bandana
 // Odds get cuts too; horns and tentacles keep their own look.
-const V4_CUTS = {
-  none:        [['mohawk', 1], ['quiff', 2], ['top_knot', 2], ['side_shave', 1.5], ['punk_spikes', 1], ['messy_big', 1.5]],
-  bandana:     [['messy_big', 2], ['puffs', 2], ['side_shave', 1.5], ['quiff', 2]],
-  short_messy: [['messy_big', 3], ['quiff', 3], ['side_shave', 3], ['mohawk', 0.5]],
-  spiky:       [['mohawk', 3], ['punk_spikes', 3], ['messy_big', 1]],
-  long_wild:   [['long_swoop', 4], ['side_shave', 1.5], ['puffs', 2], ['messy_big', 1], ['braids', 1]],
-  dreads:      [['top_knot', 3], ['long_swoop', 2], ['puffs', 2], ['braids', 1]],
-  bush:        [['messy_big', 3], ['puffs', 3], ['top_knot', 1]]
+const V4_CUTS = {   // 'keep' draws today's hair: where it is already distinctive it stays, and only some are restyled
+  none:        [['keep', 1], ['quiff', 1.2], ['top_knot', 1.2], ['side_shave', 1.5], ['punk_spikes', 1.2], ['messy_big', 1.5], ['mohawk', 0.6]],
+  bandana:     [['keep', 2], ['messy_big', 1.5], ['quiff', 1], ['side_shave', 1.2], ['top_knot', 0.8]],
+  short_messy: [['keep', 2.5], ['messy_big', 1.5], ['quiff', 1.2], ['side_shave', 1.5], ['punk_spikes', 0.8], ['mohawk', 0.4]],
+  spiky:       [['keep', 2], ['mohawk', 1.5], ['punk_spikes', 2]],
+  long_wild:   [['keep', 3], ['long_swoop', 2], ['side_shave', 1], ['braids', 0.7], ['top_knot', 0.8]],
+  dreads:      [['keep', 3], ['top_knot', 1], ['long_swoop', 1], ['braids', 0.6], ['puffs', 1]],
+  bush:        [['keep', 3], ['puffs', 2], ['top_knot', 0.7], ['messy_big', 0.7]]
 };
 const V4_CUT_LABELS = { messy_big: 'big messy hair', quiff: 'quiff', side_shave: 'shaved side', mohawk: 'mohawk, shaved sides',
   punk_spikes: 'punk spikes', long_swoop: 'long swoop', braids: 'braids', top_knot: 'top knot', puffs: 'two puffs' };
 const V4_TALL_CUTS = ['mohawk', 'punk_spikes', 'quiff', 'top_knot', 'messy_big', 'puffs'];
-function pickCut(seed, index, hairId, headShapeId) {
-  const pool = V4_CUTS[hairId]; if (!pool) return null;
-  const r = v4r(seed, index, 923); let id = weightedPick(r, pool.map(([c, w]) => ({ id: c, weight: w }))).id;
-  if (id === 'long_swoop' && /^(square|angular)$/.test(headShapeId || '')) id = 'puffs';   // a long swoop on a box head read as a helmet
+const V4_CUT_SALT = 1171;   // the roll for which cut (or today's hair) each Odd gets
+const V4_BOX_HEADS = /^(square|angular|wide|abstract)$/;
+function pickCut(seed, index, hairId, headShapeId, boxType) {
+  let pool = V4_CUTS[hairId]; if (!pool) return null;
+  // on box heads, two puffs read as ears and a long swoop as a helmet, so those cuts are left out there
+  if (boxType || V4_BOX_HEADS.test(headShapeId || '')) pool = pool.filter(([c]) => c !== 'puffs' && c !== 'long_swoop');
+  const r = v4r(seed, index, V4_CUT_SALT), id = weightedPick(r, pool.map(([c, w]) => ({ id: c, weight: w }))).id;
+  if (id === 'keep') return null;
   return { id, side: r() < 0.5 ? -1 : 1, k: r() };
 }
 // version 4 metadata: the hair trait is named after the cut (bald and bandana Odds now have hair)
 function v4HairTrait(picks, seed, index) {
-  const c = pickCut(seed, index, picks.hair && picks.hair.id, picks.headShape && picks.headShape.id); if (!c) return picks.hair;
+  const c = characterPlan(picks, index, seed, {}).plan.cut; if (!c) return picks.hair;   // the same cut the renderer draws
   return { id: c.id, weight: 0, rarity: picks.hair.rarity, cutOf: picks.hair.id };
 }
-// back: drawn behind the head (the head covers the roots); front: drawn on the head, clipped to it, kept above the brows
+// back: drawn behind the head (the head covers the roots); front: drawn on the head, clipped to it, kept above the brows;
+// over: drawn on the head, unclipped. Every cut is built the way today's hair is: tapered locks and tufts, each with fine
+// light strand lines, over a soft fill, so the hair keeps the hand-drawn texture and never reads as a flat cap or helmet.
 function v4HairMarkup(cut, cx, cy, rx, ry, edge, ink, seedR, frontLimit, rim) {
   const r = seedR, s = cut.side, f = (v) => v.toFixed(1), lightInk = hexLuma(ink) > 140; let body = lightInk ? '#17171a' : ink;
   const line = rim ? '#e6e0d2' : ink;   // on an ink-black head the hair gets a light outline, so the cut still reads
   if (rim) body = '#3a3640';   // and a lifted charcoal, so it reads as hair and not part of the black head
   const E = (a) => (edge && edge(a)) || Math.hypot(Math.cos(a) * rx, Math.sin(a) * ry);
   const P = (a, k, add) => { const e = E(a) * k + (add || 0); return [cx + Math.cos(a) * e, cy + Math.sin(a) * e]; };
-  const T = -Math.PI / 2, sw = rim ? 2.2 : lightInk ? 1.6 : 1.4;
-  const shape = (pts, closed) => `<path d="${smoothPath(pts, closed !== false)}" fill="${body}" stroke="${line}" stroke-width="${sw}" stroke-linejoin="round"/>`;
-  const poly = (pts) => `<path d="M${pts.map((p) => f(p[0]) + ',' + f(p[1])).join(' L')} Z" fill="${body}" stroke="${line}" stroke-width="${sw}" stroke-linejoin="round"/>`;
-  const strands = (lines) => lines.length ? `<path d="${lines.join(' ')}" stroke="${lightInk ? ink : '#ffffff'}" stroke-width="0.9" fill="none" opacity="${lightInk ? 0.55 : 0.35}" stroke-linecap="round"/>` : '';
-  const arc = (a0, a1, k, n, add) => { const out = []; for (let i = 0; i <= n; i++) out.push(P(a0 + (a1 - a0) * i / n, k, add ? add(i / n) : 0)); return out; };
+  const polar = (a, d) => [cx + Math.cos(a) * d, cy + Math.sin(a) * d], pt = (p) => f(p[0]) + ',' + f(p[1]);
+  const T = -Math.PI / 2, sw = rim ? 2.2 : lightInk ? 1.6 : 1.4, edgeSw = rim ? 1.3 : lightInk ? 1.1 : 0.8;
+  const sCol = lightInk ? ink : rim ? '#e6e0d2' : '#ffffff', sOp = lightInk ? 0.6 : rim ? 0.5 : 0.42;
+  const strands = (d) => d ? `<path d="${d}" stroke="${sCol}" stroke-width="0.85" fill="none" opacity="${sOp}" stroke-linecap="round"/>` : '';
+  const fillOnly = (pts) => `<path d="${smoothPath(pts, true)}" fill="${body}"/>`;
+  const shape = (pts) => `<path d="${smoothPath(pts, true)}" fill="${body}" stroke="${line}" stroke-width="${sw}" stroke-linejoin="round"/>`;
+  // a tapered lock along a spine (narrow root, full middle, fine tip) with strand lines running down it
+  const lock = (spine, w, nl) => {
+    const Q = []; for (let k = 0; k < spine.length - 1; k++) { const p0 = spine[Math.max(0, k - 1)], p1 = spine[k], p2 = spine[k + 1], p3 = spine[Math.min(spine.length - 1, k + 2)];
+      for (let q = 0; q < 4; q++) { const t = q / 4, c = (n) => 0.5 * (2 * p1[n] + (p2[n] - p0[n]) * t + (2 * p0[n] - 5 * p1[n] + 4 * p2[n] - p3[n]) * t * t + (3 * p1[n] - p0[n] - 3 * p2[n] + p3[n]) * t * t * t); Q.push([c(0), c(1)]); } }
+    Q.push(spine[spine.length - 1]);
+    const n = Q.length - 1, at = (k, off) => { const a = Q[Math.max(0, k - 1)], b = Q[Math.min(n, k + 1)], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, t = k / n,
+      h = w / 2 * (t < 0.12 ? 0.5 + t * 4.2 : t < 0.55 ? 1 : Math.pow(1 - (t - 0.55) / 0.45, 0.8)); return [Q[k][0] - (b[1] - a[1]) / L * h * off, Q[k][1] + (b[0] - a[0]) / L * h * off]; };
+    const L = [], R = []; for (let k = 0; k <= n; k++) { L.push(pt(at(k, 1))); R.push(pt(at(k, -1))); }
+    let d = ''; for (let j = 0; j < nl; j++) { const off = -0.6 + 1.2 * (j + 0.5) / nl + (r() - 0.5) * 0.15, k0 = Math.round(n * (0.06 + r() * 0.1)), k1 = Math.round(n * (0.72 + r() * 0.2)), q = [];
+      for (let k = k0; k <= k1; k++) q.push(pt(at(k, off))); d += 'M' + q.join(' L') + ' '; }
+    return `<path d="M${L.join(' L')} L${R.reverse().join(' L')} Z" fill="${body}" stroke="${line}" stroke-width="${edgeSw}" stroke-linejoin="round"/>` + strands(d.trim());
+  };
+  // a tuft growing out of the head outline at angle a (like today's short hair), with one strand mark
+  const tuft = (a, len, px, bend, rootIn) => {
+    const R0 = E(a), hw = px / R0, l = polar(a - hw, E(a - hw) - (rootIn || 7)), q = polar(a + hw, E(a + hw) - (rootIn || 7)), t = polar(a + bend, R0 + len),
+      k1 = polar(a - hw * 0.75, R0 + len * 0.85), k2 = polar(a + hw * 0.7, R0 + len * 0.7), m0 = polar(a, R0 + 2), mk = polar(a + bend * 0.3, R0 + len * 0.5), m1 = polar(a + bend * 0.7, R0 + len * 0.72);
+    return `<path d="M${pt(l)} Q${pt(k1)} ${pt(t)} Q${pt(k2)} ${pt(q)} Z" fill="${body}" stroke="${line}" stroke-width="${edgeSw + 0.2}" stroke-linejoin="round"/>` + strands(`M${pt(m0)} Q${pt(mk)} ${pt(m1)}`);
+  };
+  const ring = (a0, a1, n, lenMin, lenVar, px) => { const out = []; for (let i = 0; i < n; i++) { const a = a0 + (a1 - a0) * (i + 0.5) / n + (r() - 0.5) * 0.05; out.push([r(), tuft(a, lenMin + r() * lenVar, px + r() * 3, s * 0.08 + (r() - 0.5) * 0.12)]); }
+    return out.sort((x, y) => x[0] - y[0]).map((x) => x[1]).join(''); };
   const stubble = (a0, a1) => { let d = ''; for (let i = 0; i < 38; i++) { const a = a0 + (a1 - a0) * r(), k = 0.72 + r() * 0.24, [x, y] = P(a, k); if (y > frontLimit) continue; d += `M${f(x)},${f(y)}h1.1v1.1h-1.1z`; }
     return d ? `<path d="${d}" fill="${lightInk || rim ? '#e8e8e8' : ink}" opacity="0.45"/>` : ''; };
-  let back = '', front = '';
-  const cap = (spread, k) => shape(arc(T - spread, T + spread, k || 1.1, 10).concat(arc(T + spread, T - spread, 0.86, 10)));
-  // hair drawn over the head from a hairline on the forehead (reads as hair on the head, not a shape behind it)
+  const curls = (px, py, R, n) => { let d = ''; for (let i = 0; i < n; i++) { const a = r() * 6.28, q = R * Math.sqrt(r()) * 0.78, x = px + Math.cos(a) * q, y = py + Math.sin(a) * q, c = 2.2 + r() * 2, t = r() * 6.28;
+    d += `M${f(x + Math.cos(t) * c)},${f(y + Math.sin(t) * c)} A${f(c)},${f(c)} 0 1 1 ${f(x + Math.cos(t + 2) * c)},${f(y + Math.sin(t + 2) * c)} `; } return strands(d.trim()); };
+  // hair that starts from a hairline on the forehead (reads as growing on the head, not a shape behind it)
   const hairY = Math.min(frontLimit - 8, cy - ry * 0.42);
   const sideX = (y, sd) => { const x = edge && edge.side ? edge.side(y, sd) : null; return x == null ? cx + sd * rx * 0.9 : x; };
   const xl = sideX(hairY, -1), xr = sideX(hairY, 1), hw = (xr - xl) / 2;
-  const over = (prof, tilt) => {
+  const overPts = (prof, tilt) => {
     const pts = [[xl - 2, hairY + 6]];
-    // the hairline is a row of soft points (locks of fringe), so it reads as hair and not as the edge of a cap
-    const nL = 7; for (let i = 1; i < nL * 2; i++) { const t = i / (nL * 2), x = xl + (xr - xl) * t, tipDown = i % 2 ? 7 + 3 * Math.sin(i * 1.7) : -3;
-      pts.push([x, hairY - 4 * Math.sin(Math.PI * t) + (tilt || 0) * (t - 0.5) + tipDown]); }
+    for (let i = 1; i < 14; i++) { const t = i / 14, x = xl + (xr - xl) * t; pts.push([x, hairY - 4 * Math.sin(Math.PI * t) + (tilt || 0) * (t - 0.5) + (i % 2 ? 5 : -2)]); }
     pts.push([xr + 2, hairY + 6]);
     const a0 = Math.atan2(hairY - cy, xr - cx), a1 = Math.atan2(hairY - cy, xl - cx) + Math.PI * 2;
-    for (let i = 0; i <= 16; i++) { const t = i / 16, a = a0 - (a0 - (a1 - Math.PI * 2)) * t; pts.push(P(a, 1.05, prof(1 - t))); }
-    return shape(pts);
+    for (let i = 0; i <= 16; i++) { const t = i / 16, a = a0 - (a0 - (a1 - Math.PI * 2)) * t; pts.push(P(a, 1.02, prof(1 - t) * 0.9)); }
+    return pts;
   };
-  // an undercut: hair over the top and down one side, the other side shaved; long: the long side falls past the chin
-  const sideCap = (long) => {
-    const startA = T - s * 0.5, st = P(startA, 0.97), xLong = sideX(hairY, s), pts = [st];
-    for (let i = 1; i <= 10; i++) { const t = i / 10; pts.push([st[0] + (xLong - s * 4 - st[0]) * t, st[1] + (hairY + 2 - st[1]) * Math.pow(t, 0.7) - 6 * Math.sin(Math.PI * t) + (i % 2 ? 8 : -2)]); }   // pointed locks along the swept fringe
-    const yEnd = cy - ry * 0.02, w = 13, n = 6;
-    for (let i = 1; i <= n; i++) { const y = hairY + (yEnd - hairY) * i / n; pts.push([sideX(Math.min(y, cy + ry * 0.7), s) - s * 4, y]); }
-    pts.push([sideX(Math.min(yEnd, cy + ry * 0.7), s) + s * (w * 0.5), yEnd + (long ? 14 : 8)]);
-    for (let i = n; i >= 1; i--) { const y = hairY + (yEnd - hairY) * i / n; pts.push([sideX(Math.min(y, cy + ry * 0.7), s) + s * w * (0.6 + 0.4 * i / n), y]); }
-    const aL = Math.atan2(hairY - 6 - cy, sideX(hairY, s) + s * w - cx);
-    for (let i = 0; i <= 14; i++) { const t = i / 14; pts.push(P(aL + (startA - aL) * t, 1.05, 10 + 12 * Math.sin(Math.PI * t) + 8 * (1 - t))); }
-    const L = [0.35, 0.65].map((j) => { const q = []; for (let i = 0; i <= 8; i++) { const t = i / 8; q.push(P(aL + (startA - aL) * t, 1.05, (10 + 12 * Math.sin(Math.PI * t) + 8 * (1 - t)) * j)); } return `M${q.map((p) => f(p[0]) + ',' + f(p[1])).join(' L')}`; });
-    let curtain = '';
-    if (long) {   // the long side: a curtain of hair behind the head that falls past the chin
-      const c = [], yTop = hairY - 10, yBot = cy + ry * 1.05, m = 8;
-      for (let i = 0; i <= m; i++) { const y = yTop + (yBot - yTop) * i / m; c.push([sideX(Math.min(Math.max(y, cy - ry * 0.8), cy + ry * 0.75), s) - s * 6, y]); }
-      c.push([sideX(cy + ry * 0.75, s) + s * 12, yBot + 18]);
-      for (let i = m; i >= 0; i--) { const y = yTop + (yBot - yTop) * i / m; c.push([sideX(Math.min(Math.max(y, cy - ry * 0.8), cy + ry * 0.75), s) + s * (16 + 14 * Math.sin(Math.PI * (0.2 + 0.8 * i / m))), y]); }
-      curtain = shape(c) + strands([2, 3].map((j) => { const q = []; for (let i = 1; i < m; i++) { const y = yTop + (yBot - yTop) * i / m; q.push([sideX(Math.min(Math.max(y, cy - ry * 0.8), cy + ry * 0.75), s) + s * j * 5, y]); } return `M${q.map((p) => f(p[0]) + ',' + f(p[1])).join(' L')}`; }));
-    }
-    return { cap: shape(pts) + strands(L), curtain };
+  // a fringe on the forehead (clipped to the head): locks falling from the crown to soft points above the brows
+  const fringe = (parted) => {
+    const y0 = frontLimit - 24; let out = `<rect x="${f(cx - rx * 1.3)}" y="${f(cy - ry * 1.4)}" width="${f(rx * 2.6)}" height="${f(y0 - (cy - ry * 1.4))}" fill="${body}"/>`;
+    const n = 9; for (let i = 0; i < n; i++) { const t = (i + 0.5) / n, x = cx - rx * 1.05 + rx * 2.1 * t, side = parted ? (t < 0.5 ? -1 : 1) : s, sway = side * (6 + 10 * (parted ? Math.abs(t - 0.5) * 2 : r()));
+      const tipY = frontLimit - 6 - r() * 9 - (parted ? 8 * (1 - Math.abs(t - 0.5) * 2) : 0);
+      out += lock([[x - sway * 0.8, y0 - 26], [x - sway * 0.3, y0 - 6], [x + sway * 0.4, (y0 + tipY) / 2], [x + sway, tipY]], 17 + r() * 5, 2); }
+    return out;
   };
+  // a curtain of long locks on side sd, behind the head, falling past the chin
+  const curtain = (sd, nLocks, tipK) => { let out = ''; for (let j = 0; j < nLocks; j++) { const a0 = T + sd * (0.45 + j * 0.2), lane = j * 6, root = polar(a0, E(a0) - 9);
+    let wide = 0; for (let k = 0; k <= 12; k++) { const a = T + sd * (0.9 + k / 12 * 1.3); wide = Math.max(wide, Math.abs(Math.cos(a)) * E(a)); }
+    const sp = [root]; for (let k = 1; k <= 4; k++) { const a = a0 + (sd * 1.4 - (a0 - T)) * k / 4; sp.push(polar(a, E(a) + 3 + lane * 0.9 * k / 4)); }
+    const [sx, sy] = sp[sp.length - 1], fx = cx + sd * (wide + 6 + lane * 1.4), ty = cy + ry * (tipK + (r() - 0.5) * 0.2), ph = r() * 6.28;
+    for (let k = 1; k <= 5; k++) { const u = k / 5; sp.push([sx + (fx - sx) * (1 - Math.pow(1 - u, 2)) + Math.sin(ph + u * 6) * 2.5 * u + sd * 8 * u * u * u, sy + (ty - sy) * u]); }
+    out += lock(sp, 13 + r() * 3, 3); } return out; };
   if (cut.id === 'mohawk') {
-    const n = 7, pts = [P(T - 0.42, 0.9)];
-    for (let i = 0; i < n; i++) { const a = T - 0.34 + 0.68 * (i + 0.5) / n, h = 34 + 26 * Math.sin(Math.PI * (i + 0.5) / n) + r() * 8;
-      pts.push(P(a - 0.03, 1.02, 4), P(a + 0.02 * s, 1.0, h), P(a + 0.045, 1.02, 4)); }
-    pts.push(P(T + 0.42, 0.9), P(T, 0.8));
-    back = poly(pts);
-    front = stubble(T - 1.25, T - 0.5) + stubble(T + 0.5, T + 1.25);
-  } else if (cut.id === 'punk_spikes') {
-    for (let i = 0; i < 6; i++) { const a = T - 1.0 + 2.0 * (i + 0.5) / 6 + (r() - 0.5) * 0.08, len = 48 + r() * 30, w = 0.13;
-      back += poly([P(a - w, 0.88), P(a + 0.05 * s, 1.0, len), P(a + w, 0.88)]); }
-    back = cap(1.15, 1.06) + back;
-    front = stubble(T - 1.5, T - 1.15) + stubble(T + 1.15, T + 1.5);
-  } else if (cut.id === 'side_shave' || cut.id === 'long_swoop') {
-    const sc = sideCap(cut.id === 'long_swoop'); return { back: sc.curtain, front: stubble(T - s * 1.55, T - s * 0.55), over: sc.cap };
-  } else if (cut.id === 'braids') {
-    back = cap(1.3, 1.08);
-    for (const side of [-1, 1]) {
-      const a = T + side * 1.32, [bx, by] = P(a, 0.93), seg = 8, len = 16; let x = bx + side * 3, y = by;   // rooted just inside the outline, so they hang from the head
-      for (let i = 0; i < seg; i++) { const w = 12.5 - i * 0.6; back += `<path d="M${f(x - w)},${f(y)} Q${f(x)},${f(y + len * 0.95)} ${f(x + w)},${f(y)} Q${f(x)},${f(y - len * 0.35)} ${f(x - w)},${f(y)} Z" fill="${body}" stroke="${line}" stroke-width="${sw}"/>`;
-        y += len * 0.78; x += side * (i < 2 ? 3.5 : 0.6); }
-      back += `<rect x="${f(x - 6)}" y="${f(y - 2)}" width="12" height="5" rx="1.5" fill="${lightInk ? '#e8e8e8' : '#ffffff'}" stroke="${ink}" stroke-width="1.1"/>`
-        + poly([[x - 6, y + 3], [x + 6, y + 3], [x + 9 * side, y + 18], [x - 3, y + 15]]);
-    }
-    front = shape([[cx - rx * 1.2, cy - ry * 1.2], [cx + rx * 1.2, cy - ry * 1.2], [cx + rx * 1.2, frontLimit - 14], [cx + 4, frontLimit - 6], [cx - 4, frontLimit - 6], [cx - rx * 1.2, frontLimit - 14]]);
-  } else if (cut.id === 'messy_big') {
-    back = cap(1.45, 1.16);
-    for (let i = 0; i < 17; i++) { const a = T - 1.6 + 3.2 * i / 16 + (r() - 0.5) * 0.1, len = 30 + r() * 34 + (cut.k > 0.5 ? 12 : 0), tilt = (r() - 0.5) * 0.5 + s * 0.15, w = 0.12;
-      back += shape([P(a - w, 1.02), P(a + tilt * 0.5, 1.0, len * 0.6), P(a + tilt, 1.0, len), P(a + w * 0.6, 1.08)]); }
-    front = shape([[cx - rx * 1.2, cy - ry * 1.2], [cx + rx * 1.2, cy - ry * 1.2], [cx + rx * 1.2, frontLimit - 12], [cx + rx * 0.45, frontLimit - 2], [cx + rx * 0.1 * s, frontLimit - 14], [cx - rx * 0.4, frontLimit - 4], [cx - rx * 1.2, frontLimit - 16]]);
-  } else if (cut.id === 'top_knot' || cut.id === 'quiff') {
-    if (cut.id === 'quiff') {
-      // a pompadour: the hair rises from the front hairline, rolls up and back, highest over the front on one side
-      const peak = s > 0 ? 0.66 : 0.34, H = Math.min(42, hw * 0.62), qp = (t) => 6 + H * Math.exp(-Math.pow((t - peak) / 0.3, 2)) + 10 * Math.sin(Math.PI * t);   // the height follows the head's width, so a narrow head gets no stalk
-      front = '';
-      over.out = over(qp, s * 8);
-      const L = [0.45, 0.7].map((j) => { const q = []; for (let i = 0; i <= 10; i++) { const t = 0.12 + i / 10 * 0.76, a = T + (t - 0.5) * 2.2;
-        q.push(P(a, 1.05, qp(t) * j)); } return `M${q.map((p) => f(p[0]) + ',' + f(p[1])).join(' L')}`; });
-      over.out += strands(L);
-      back = '';
-      return { back, front, over: over.out };
-    }
-    // top knot: a round bun on the crown, held by a tie, over a smooth cap of hair
-    const off = cut.k > 0.6 ? s * 0.3 : 0, R = 22 + r() * 6, [tx, ty] = P(T + off, 1.05, 6), kx = tx + Math.cos(T + off) * R * 0.9, ky = ty + Math.sin(T + off) * R * 0.9 - 2;
-    back = shape(Array.from({ length: 14 }, (_, i) => { const a = i / 14 * Math.PI * 2; return [kx + Math.cos(a) * R, ky + Math.sin(a) * R * 0.92]; }))
-      + strands([`M${f(kx - R * 0.55)},${f(ky + R * 0.1)} Q${f(kx - R * 0.1)},${f(ky - R * 0.75)} ${f(kx + R * 0.5)},${f(ky - R * 0.2)}`]);
-    const tieW = R * 0.95;
-    const tie = `<rect x="${f(tx - tieW / 2)}" y="${f(ty - 6)}" width="${f(tieW)}" height="8" rx="3" fill="${lightInk || rim ? '#e8e8e8' : '#ffffff'}" stroke="${line}" stroke-width="1.3" transform="rotate(${f((off) * 57.3)} ${f(tx)} ${f(ty)})"/>`;
-    return { back, front: '', over: over(() => 4) + tie };
-  } else if (cut.id === 'puffs') {
-    back = cap(1.25, 1.06);
-    for (const side of [-1, 1]) { const [px, py] = P(T + side * 1.15, 1.0, 22), R = 31 + r() * 6, n = 13;
-      back += shape(Array.from({ length: n }, (_, i) => { const a = i / n * Math.PI * 2, bump = i % 2 ? 1 : 0.86; return [px + Math.cos(a) * R * bump, py + Math.sin(a) * R * bump]; }));
-      const [tx, ty] = P(T + side * 1.15, 0.98, 0); back += `<circle cx="${f(tx)}" cy="${f(ty)}" r="4.5" fill="${lightInk ? '#e8e8e8' : '#ffffff'}" stroke="${ink}" stroke-width="1.1"/>`; }
-    front = shape([[cx - rx * 1.2, cy - ry * 1.2], [cx + rx * 1.2, cy - ry * 1.2], [cx + rx * 1.2, frontLimit - 18], [cx, frontLimit - 10], [cx - rx * 1.2, frontLimit - 18]]);
+    // a tall crest of tufts down the middle of the crown, the sides shaved to stubble
+    const n = 9, tf = []; for (let i = 0; i < n; i++) { const u = (i + 0.5) / n, a = T - 0.36 + 0.72 * u; tf.push([Math.abs(u - 0.5), tuft(a, 28 + 30 * Math.sin(Math.PI * u) + r() * 10, 11 + r() * 3, s * 0.05 + (r() - 0.5) * 0.06, 6)]); }
+    const back = tf.sort((x, y) => y[0] - x[0]).map((x) => x[1]).join('');
+    let strip = `<path d="M${f(cx - hw * 0.3)},${f(cy - ry * 1.3)} L${f(cx + hw * 0.3)},${f(cy - ry * 1.3)} L${f(cx + hw * 0.24)},${f(hairY + 2)} L${f(cx - hw * 0.24)},${f(hairY + 2)} Z" fill="${body}"/>`, d = '';
+    for (let i = 0; i < 5; i++) { const x = cx - hw * 0.22 + hw * 0.44 * i / 4; d += `M${f(x)},${f(hairY)} Q${f(x + s * 2)},${f((hairY + cy - ry) / 2)} ${f(x + s * 3)},${f(cy - ry * 1.2)} `; }
+    return { back, front: stubble(T - 1.25, T - 0.45) + stubble(T + 0.45, T + 1.25) + strip + strands(d.trim()), over: '' };
   }
-  return { back, front, over: '' };
+  if (cut.id === 'punk_spikes') {
+    // a short messy base with a few long, sharp spikes standing out of it
+    const sp = []; for (let i = 0; i < 7; i++) { const a = T - 1.0 + 2.0 * (i + 0.5) / 7 + (r() - 0.5) * 0.08; sp.push(tuft(a, 46 + r() * 28, 9 + r() * 2.5, s * 0.06 + (r() - 0.5) * 0.08, 8)); }   // narrow, so they read as sharp spikes
+    return { back: sp.join('') + ring(T - 1.2, T + 1.2, 13, 9, 7, 11), front: stubble(T - 1.5, T - 1.15) + stubble(T + 1.15, T + 1.5), over: '' };
+  }
+  if (cut.id === 'messy_big') {
+    // a big wild mop: long tufts all round the crown, brushed every which way, and a thick fringe
+    const tf = []; for (let i = 0; i < 19; i++) { const a = T - 1.5 + 3.0 * (i + 0.5) / 19 + (r() - 0.5) * 0.06, up = Math.max(0, -Math.sin(a)), wild = r() < 0.3;
+      tf.push([r(), tuft(a, 20 + up * 18 + r() * 14 + (cut.k > 0.5 ? 8 : 0) + (wild ? 9 : 0), 13 + r() * 5, (wild ? -s : s) * (0.1 + r() * 0.16), 7)]); }
+    return { back: tf.sort((x, y) => x[0] - y[0]).map((x) => x[1]).join(''), front: fringe(false), over: '' };
+  }
+  if (cut.id === 'quiff') {
+    // a pompadour: locks rise from the hairline, roll up and over to one side, highest over the front
+    const peak = s > 0 ? 0.66 : 0.34, H = Math.min(40, hw * 0.6), qp = (t) => 6 + H * Math.exp(-Math.pow((t - peak) / 0.3, 2)) + 10 * Math.sin(Math.PI * t);
+    let out = fillOnly(overPts(qp, s * 8)); const n = 10, L = [];
+    for (let i = 0; i < n; i++) { const t = (i + 0.5) / n, x0 = xl + (xr - xl) * t, a = T + (t - 0.5) * 2.1, h = qp(t), root = [x0, hairY + 4 + (i % 2) * 4], top = P(a, 1.0, h * 0.85), end = P(a + s * 0.3, 1.0, h * 0.45);
+      L.push([Math.abs(t - peak), lock([root, [(root[0] + top[0]) / 2 - s * 3, (root[1] + top[1]) / 2], top, end], 17 + r() * 5, 2)]); }
+    out += L.sort((x, y) => y[0] - x[0]).map((x) => x[1]).join('');
+    return { back: ring(T - 1.35, T + 1.35, 10, 5, 5, 12), front: '', over: out };
+  }
+  if (cut.id === 'side_shave' || cut.id === 'long_swoop') {
+    // an undercut: locks swept from the parting over the top and down one side, the other side shaved; the long swoop adds
+    // a curtain of long locks on that side, past the chin
+    const long = cut.id === 'long_swoop', startA = T - s * 0.55, aL = Math.atan2(hairY - cy, sideX(hairY, s) - cx);
+    const base = [P(startA, 0.95)]; for (let i = 0; i <= 12; i++) { const t = i / 12; base.push(P(startA + (aL - startA) * t, 1.03, 14 * Math.sin(Math.PI * t) + 4)); }
+    base.push([sideX(cy - ry * 0.05, s) + s * 8, cy - ry * 0.05], [sideX(cy - ry * 0.05, s) - s * 5, cy - ry * 0.05], [sideX(hairY + 8, s) - s * 7, hairY + 8], [cx + s * hw * 0.2, hairY + 4]);   // the inner edge follows the side of the head, clear of the eye
+    let out = fillOnly(base); const n = 9, L = [];
+    for (let j = 0; j < n; j++) { const u = j / (n - 1), root = P(startA + s * 0.05 * j, 0.9), crown = P(T - s * 0.15 + s * u * 0.35, 1.02, 8 + 12 * (1 - u)), over = P(T + s * (0.55 + 0.25 * u), 1.02, 5 + 9 * (1 - u));
+      const tip = u < 0.45 ? [cx + s * hw * (0.15 + u * 1.5), hairY + 6 + r() * 4] : [sideX(Math.min(cy + ry * 0.6, hairY + (cy - hairY) * (u - 0.2) * 1.3), s) + s * (3 + u * 6), Math.min(cy + ry * 0.6, hairY + (cy - hairY) * (u - 0.2) * 1.3) + 10];
+      L.push([u, lock([root, crown, over, tip], 18 + r() * 5, 2)]); }
+    out += L.sort((x, y) => y[0] - x[0]).map((x) => x[1]).join('');
+    return { back: long ? curtain(s, 5, 1.05) : ring(T + s * 0.3, T + s * 1.3, 6, 5, 5, 12), front: stubble(T - s * 1.55, T - s * 0.55), over: out };
+  }
+  if (cut.id === 'top_knot') {
+    // a round bun on the crown, held by a tie, the hair pulled up to it in locks
+    const off = cut.k > 0.6 ? s * 0.3 : 0, R = 21 + r() * 6, [tx, ty] = P(T + off, 1.02, 4), kx = tx + Math.cos(T + off) * R * 0.9, ky = ty + Math.sin(T + off) * R * 0.9 - 2;
+    let bun = shape(Array.from({ length: 14 }, (_, i) => { const a = i / 14 * Math.PI * 2; return [kx + Math.cos(a) * R, ky + Math.sin(a) * R * 0.92]; })), d = '';
+    for (let i = 0; i < 4; i++) { const q = R * (0.3 + i * 0.16), a = r() * 6.28; d += `M${f(kx + Math.cos(a) * q)},${f(ky + Math.sin(a) * q * 0.9)} A${f(q)},${f(q * 0.9)} 0 0 1 ${f(kx + Math.cos(a + 2.4) * q)},${f(ky + Math.sin(a + 2.4) * q * 0.9)} `; }
+    bun += strands(d.trim());
+    let out = fillOnly(overPts(() => 3)); const n = 9;
+    for (let i = 0; i < n; i++) { const t = (i + 0.5) / n, x0 = xl + (xr - xl) * t, a = T + (t - 0.5) * 2.2, mid = P(a, 1.0, 2); out += lock([[x0, hairY + 5 + (i % 2) * 3], mid, [tx + (t - 0.5) * R * 0.6, ty + 3]], 17 + r() * 4, 2); }
+    const tieW = R * 0.95;
+    out += `<rect x="${f(tx - tieW / 2)}" y="${f(ty - 6)}" width="${f(tieW)}" height="8" rx="3" fill="${lightInk || rim ? '#e8e8e8' : '#ffffff'}" stroke="${line}" stroke-width="1.3" transform="rotate(${f(off * 57.3)} ${f(tx)} ${f(ty)})"/>`;
+    return { back: bun, front: '', over: out };
+  }
+  if (cut.id === 'braids') {
+    // a parted fringe and two plaits hanging from the sides of the head
+    let back = ring(T - 1.35, T + 1.35, 12, 4, 5, 12);
+    for (const side of [-1, 1]) {
+      const a = T + side * 1.3, [bx, by] = P(a, 0.93), seg = 8, len = 18; let x = bx + side * 7, y = by, d = '';   // thick plaits, hung clear of the head so ears don't hide them
+      for (let i = 0; i < seg; i++) { const w = 15 - i * 0.6; back += `<path d="M${f(x - w)},${f(y)} Q${f(x)},${f(y + len * 0.95)} ${f(x + w)},${f(y)} Q${f(x)},${f(y - len * 0.35)} ${f(x - w)},${f(y)} Z" fill="${body}" stroke="${line}" stroke-width="${edgeSw + 0.4}"/>`;
+        d += `M${f(x - w * 0.6)},${f(y + 2)} Q${f(x)},${f(y + len * 0.55)} ${f(x + w * 0.5)},${f(y + 3)} `; y += len * 0.78; x += side * (i < 2 ? 3.5 : 0.6); }
+      back += strands(d.trim()) + `<rect x="${f(x - 6)}" y="${f(y - 2)}" width="12" height="5" rx="1.5" fill="${lightInk ? '#e8e8e8' : '#ffffff'}" stroke="${ink}" stroke-width="1.1"/>`
+        + lock([[x, y + 2], [x + side * 3, y + 10], [x + side * 7, y + 18]], 12, 1);
+    }
+    return { back, front: fringe(true), over: '' };
+  }
+  if (cut.id === 'puffs') {
+    // two big curly puffs high on the head, tied off, with a parted fringe
+    let back = ring(T - 1.3, T + 1.3, 11, 4, 5, 12);
+    for (const side of [-1, 1]) { const [px, py] = P(T + side * 1.1, 1.0, 20), R = 29 + r() * 6, n = 13;
+      let d = `M${f(px + R)},${f(py)}`; for (let i = 1; i <= n; i++) { const a = i / n * Math.PI * 2, b = (i - 0.5) / n * Math.PI * 2; d += ` Q${f(px + Math.cos(b) * R * 1.12)},${f(py + Math.sin(b) * R * 1.12)} ${f(px + Math.cos(a) * R)},${f(py + Math.sin(a) * R)}`; }
+      back += `<path d="${d} Z" fill="${body}" stroke="${line}" stroke-width="${sw}" stroke-linejoin="round"/>` + curls(px, py, R, 16);
+      const [tx, ty] = P(T + side * 1.1, 0.98, 0); back += `<circle cx="${f(tx)}" cy="${f(ty)}" r="4.5" fill="${lightInk ? '#e8e8e8' : '#ffffff'}" stroke="${ink}" stroke-width="1.1"/>`; }
+    return { back, front: fringe(true), over: '' };
+  }
+  return { back: '', front: '', over: '' };
 }
 // Preview modes for the silhouette test: 'line' draws the Odd in one ink with no colour, clothing or accessories,
 // 'silhouette' fills the whole figure solid black on white in a fixed frame, so pieces can be compared shape to shape.
