@@ -777,8 +777,8 @@ const V4_CUT_LABELS = { messy_big: 'big messy hair', quiff: 'quiff', side_shave:
   punk_spikes: 'punk spikes', long_swoop: 'long swoop', braids: 'braids', top_knot: 'top knot', puffs: 'two puffs' };
 const V4_TALL_CUTS = ['mohawk', 'punk_spikes', 'quiff', 'top_knot', 'messy_big', 'puffs'];
 const V4_CUT_SALT = 923;
-const V4_ALT_SALT = 540955;   // chosen so the looks SEED picked land on the posted Odds (2, 9, 15, 17, 23, 24) with no cut more than 3 times in 1 to 24
-const V4_BOX_HEADS = /^(square|angular|wide|abstract)$/;
+const V4_ALT_SALT = 5;   // chosen so the looks SEED picked land on the posted Odds (round 5 on 2, 4, 5, 6; today's hair on 9, 23, 24; braids on 15; top knot on 17) with no cut more than 3 times in 1 to 24
+const V4_BOX_HEADS = /^(square|angular)$/;
 function pickCut(seed, index, hairId, headShapeId, boxType) {
   const pool = V4_CUTS[hairId]; if (!pool) return null;
   // on box heads, two puffs read as ears and a long swoop as a helmet, so those cuts are rolled again there
@@ -876,10 +876,12 @@ function v4HairMarkup(cut, cx, cy, rx, ry, edge, ink, seedR, frontLimit, rim) {
     return { back: sp.join('') + ring(T - 1.2, T + 1.2, 13, 9, 7, 11), front: stubble(T - 1.5, T - 1.15) + stubble(T + 1.15, T + 1.5), over: '' };
   }
   if (cut.id === 'messy_big') {
-    // a big wild mop: long tufts all round the crown, brushed every which way, and a thick fringe
-    const tf = []; for (let i = 0; i < 19; i++) { const a = T - 1.5 + 3.0 * (i + 0.5) / 19 + (r() - 0.5) * 0.06, up = Math.max(0, -Math.sin(a)), wild = r() < 0.3;
-      tf.push([r(), tuft(a, 20 + up * 18 + r() * 14 + (cut.k > 0.5 ? 8 : 0) + (wild ? 9 : 0), 13 + r() * 5, (wild ? -s : s) * (0.1 + r() * 0.16), 7)]); }
-    return { back: tf.sort((x, y) => x[0] - y[0]).map((x) => x[1]).join(''), front: fringe(false), over: '' };
+    // a big wild mop (as in round 5): long thin flyaway locks shooting out all round the crown at odd angles, over a
+    // short messy base, with a jagged fringe
+    const fly = []; for (let i = 0; i < 17; i++) { const a = T - 1.6 + 3.2 * i / 16 + (r() - 0.5) * 0.1, len = 30 + r() * 34 + (cut.k > 0.5 ? 12 : 0), tilt = (r() - 0.5) * 0.5 + s * 0.15;
+      const root = P(a, 0.9), mid = P(a + tilt * 0.35, 1.0, len * 0.45), end = P(a + tilt, 1.0, len), kink = P(a + tilt * 0.75, 1.0, len * 0.78);
+      fly.push([r(), lock([root, mid, [kink[0] + (r() - 0.5) * 6, kink[1] + (r() - 0.5) * 6], end], 8 + r() * 4, 1)]); }
+    return { back: ring(T - 1.5, T + 1.5, 15, 8, 8, 12) + fly.sort((x, y) => x[0] - y[0]).map((x) => x[1]).join(''), front: fringe(false), over: '' };
   }
   if (cut.id === 'quiff') {
     // a pompadour: locks rise from the hairline, roll up and over to one side, highest over the front
