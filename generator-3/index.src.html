@@ -48,6 +48,9 @@ main { padding:24px; max-width:1280px; margin:0 auto; }
 @media (hover:hover) { .btn-acid:hover { background:var(--acid-hover); } }
 .btn-ghost { background:transparent; color:var(--mid); border:1px solid var(--border); }
 .btn-ghost:hover { color:var(--white); border-color:var(--white); }
+.lab-row { display:flex; align-items:center; justify-content:center; flex-wrap:wrap; gap:8px; margin:14px 0 0; }
+.lab-row .chip { font-size:11px; letter-spacing:.08em; text-transform:uppercase; font-weight:700; padding:8px 14px; }
+.lab-out { font-size:11px; color:var(--dim); max-width:560px; }
 .status-row { display:flex; align-items:center; justify-content:space-between; margin:18px 0 10px; flex-wrap:wrap; gap:8px; }
 .status-label { font-family:'Space Mono',monospace; font-size:11px; color:var(--mid); }
 .grid { position:relative; overflow-anchor:none; }
@@ -265,6 +268,12 @@ main { padding:24px; max-width:1280px; margin:0 auto; }
     <button class="btn btn-ghost" id="reset-btn">Reset traits</button>
     <button class="btn btn-acid" id="download-batch-btn">Download batch (.zip)</button>
     <button class="btn btn-ghost" id="csv-btn">Export trait sheet</button>
+  </div>
+  <div class="lab-row" id="lab-row" title="Version 4 test tools. Version 3 stays the live look until it is chosen.">
+    <button class="chip" id="engine-toggle" title="Version 4 draws each Odd with its own proportions, face layout, mood and steadier wobble. The traits stay the same.">engine: v3</button>
+    <button class="chip" id="view-toggle" title="Line only and silhouette views drop colour, clothing and accessories so shapes can be compared. Downloads always use the full view.">view: full</button>
+    <button class="chip" id="twin-btn" title="Counts pieces whose silhouette overlaps another piece's by more than 92%.">twin check</button>
+    <span class="lab-out" id="twin-out"></span>
   </div>
   <div class="status-row"><span class="status-label" id="status-label"></span>
     <div class="view-size" id="view-size" role="group" aria-label="Gallery size"><button class="chip" data-size="s">small</button><button class="chip" data-size="m">medium</button><button class="chip" data-size="l">large</button></div></div>
@@ -1078,6 +1087,9 @@ const gChainThemes = G.CHAIN_THEMES;
 const locks = {};
 Object.keys(GTRAITS).forEach(k => locks[k] = []);
 let currentPieces = [], currentTier = 'any', currentChain = 'ethereum', currentAnimate = false;
+// v4 lab: version 3 is the default look; the preview views are for comparing shapes only
+let currentEngine = 3, currentPreview = 'full';
+function engineOpts(extra) { const o = Object.assign({}, extra || {}); if (currentEngine === 4) o.v = 4; if (currentPreview !== 'full' && !o.animate) o.preview = currentPreview; return o; }
 
 function getDisplayName() { return document.getElementById('collection-name-input').value.trim() || 'Untitled Collection'; }
 // Every piece gets its own name, unique within the collection (seeded by the batch seed).
@@ -1225,8 +1237,10 @@ function generateOne(index,seed,opts) {
   picks.moment=G.pickMoment(seed,index,picks.expression.id,locks.moment);
   picks=G.vibeMotion(picks,locks);
   picks.pose=G.pickPose(seed,index,locks.pose);
+  if(currentEngine===4&&G.fixMoodClash) picks=G.fixMoodClash(picks,seed,index,locks); // v4 only: a mouth that fights its expression is swapped
   const traits={}, rarity={};
   G.TRAIT_KEYS.forEach(k=>{if(!picks[k]) return; traits[k]=picks[k].id; rarity[k]=picks[k].rarity;});
+  if(currentEngine===4&&G.v4HairTrait){const h=G.v4HairTrait(picks,seed,index);traits.hair=h.id;rarity.hair=h.rarity;} // v4: the hair trait is named after its cut
   return { index, picks, svg:null, isOneOfOne, seed, traits, rarity, tier:tierOverride||currentTier };
 }
 
@@ -1243,7 +1257,7 @@ const _svgCacheOrder = [];
 const SVG_CACHE_LIMIT = 400;
 function ensureSVG(p) {
   if(!p.svg){
-    p.svg = G.renderFromTraits(p.picks, p.index, p.seed, { isOneOfOne: p.isOneOfOne });
+    p.svg = G.renderFromTraits(p.picks, p.index, p.seed, engineOpts({ isOneOfOne: p.isOneOfOne }));
     _svgCacheOrder.push(p);
     if(_svgCacheOrder.length > SVG_CACHE_LIMIT){
       const evict = _svgCacheOrder.shift();
@@ -1260,7 +1274,7 @@ function ensureSVG(p) {
 // since it's only needed transiently) when the toggle is on.
 function getDisplaySVG(p) {
   if(!currentAnimate) return ensureSVG(p);
-  return G.renderFromTraits(p.picks, p.index, p.seed, { isOneOfOne: p.isOneOfOne, animate: true });
+  return G.renderFromTraits(p.picks, p.index, p.seed, engineOpts({ isOneOfOne: p.isOneOfOne, animate: true }));
 }
 
 const CATEGORY_META=[
@@ -1782,7 +1796,39 @@ document.getElementById('generate-btn').addEventListener('click',render);
 document.getElementById('reroll-btn').addEventListener('click',()=>{document.getElementById('seed-input').value=formatWithCommas(Math.floor(Math.random()*100000));render();});
 document.getElementById('reset-btn').addEventListener('click',()=>{Object.keys(locks).forEach(k=>locks[k]=[]);currentTier='any';document.querySelectorAll('#tier-controls .chip').forEach(c=>c.classList.remove('active'));document.querySelector('#tier-controls .chip[data-tier="any"]').classList.add('active');document.querySelectorAll('#controls .chip-row').forEach(row=>{row.querySelectorAll('.chip').forEach(c=>c.classList.remove('active'));const d=row.querySelector('.chip[data-id=""]');if(d)d.classList.add('active');});render();});
 document.getElementById('csv-btn').addEventListener('click',exportCSV);
-document.getElementById('download-batch-btn').addEventListener('click',downloadBatchZip);
+document.getElementById('download-batch-btn').addEventListener('click',()=>{ if(currentPreview!=='full'){ setPreview('full'); showToast('Back to the full view for the download'); } downloadBatchZip(); });
+// ---- v4 lab: engine version, preview view and the twin check ----
+function setPreview(v){ currentPreview=v; const b=document.getElementById('view-toggle'); b.textContent='view: '+(v==='full'?'full':v==='line'?'line only':'silhouette'); b.classList.toggle('active',v!=='full'); render(); }
+document.getElementById('engine-toggle').addEventListener('click',()=>{
+  currentEngine=currentEngine===4?3:4;
+  const b=document.getElementById('engine-toggle'); b.textContent='engine: v'+currentEngine; b.classList.toggle('active',currentEngine===4);
+  document.getElementById('twin-out').textContent='';
+  render();
+});
+document.getElementById('view-toggle').addEventListener('click',()=>setPreview(currentPreview==='full'?'line':currentPreview==='line'?'silhouette':'full'));
+document.getElementById('twin-btn').addEventListener('click',async()=>{
+  const out=document.getElementById('twin-out'), list=currentPieces.slice(0,200);
+  if(!list.length){ out.textContent='Generate a batch first.'; return; }
+  out.textContent='Checking '+list.length+' silhouettes…';
+  const S=64, cv=document.createElement('canvas'); cv.width=cv.height=S; const cx=cv.getContext('2d',{willReadFrequently:true});
+  const masks=[];
+  for(const p of list){
+    const svg=G.renderFromTraits(p.picks,p.index,p.seed,Object.assign(engineOpts({isOneOfOne:p.isOneOfOne}),{preview:'silhouette'}));
+    const img=new Image(); img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);
+    try{ await img.decode(); }catch(e){ continue; }
+    cx.fillStyle='#fff'; cx.fillRect(0,0,S,S); cx.drawImage(img,0,0,S,S);
+    const d=cx.getImageData(0,0,S,S).data, m=new Uint8Array(S*S); let a=0;
+    for(let i=0;i<S*S;i++){ if(d[i*4]<128){ m[i]=1; a++; } }
+    masks.push({p,m,a});
+  }
+  let twins=0; const pairs=[];
+  for(let i=0;i<masks.length;i++){ let best=0,bj=-1;
+    for(let j=0;j<masks.length;j++){ if(i===j) continue; let n=0; const A=masks[i].m,B=masks[j].m; for(let k=0;k<A.length;k++) n+=A[k]&B[k];
+      const iou=n/(masks[i].a+masks[j].a-n); if(iou>best){best=iou;bj=j;} }
+    if(best>0.92){ twins++; if(bj>i) pairs.push([masks[i].p.index,masks[bj].p.index,best]); } }
+  pairs.sort((x,y)=>y[2]-x[2]);
+  out.textContent=twins+' of '+masks.length+' have a silhouette twin over 92% (engine v'+currentEngine+')'+(pairs.length?'. Closest: '+pairs.slice(0,5).map(q=>'#'+q[0]+' and #'+q[1]).join(', '):'')+'.';
+});
 document.getElementById('lb-close-btn').addEventListener('click',closeLightbox);
 document.getElementById('lightbox').addEventListener('click',e=>{if(e.target.id==='lightbox')closeLightbox();});
 attachComma(document.getElementById('seed-input'));
