@@ -254,15 +254,15 @@ const HEAD_TYPES = {
 // proportions so it reads as a new character, not a stretched one. hair: [volume, length] for the hair approach,
 // feature: the extra silhouette mark for the feature approach.
 const ARCHETYPES = {
-  sprout:  { w: 10, label: 'sprout: small egg head on a long neck',      head: 0.82, sx: 0.92, sy: 1.08, jaw: 0.3, crown: -0.08, neck: 20, neckW: 0.8, wide: 0.9, hair: [0.85, 1.3], feature: 'tuft' },
-  brick:   { w: 10, label: 'brick: square head, broad shoulders',        sx: 1.16, sy: 0.9, box: 0.6, jaw: -0.14, neck: -8, neckW: 1.4, wide: 1.28, hair: [1.25, 0.8], feature: 'round_ears' },
-  pudding: { w: 10, label: 'pudding: round and chubby',                  sx: 1.2, sy: 0.94, cheek: 0.24, jaw: -0.2, neck: -14, neckW: 1.7, wide: 1.24, round: true, hair: [1.3, 0.78], feature: 'round_ears' },
-  bulb:    { w: 10, label: 'bulb: big round head on a slim body',        head: 1.24, crown: -0.14, jaw: 0.2, neck: 8, neckW: 0.72, wide: 0.74, hair: [1.32, 0.95], feature: 'tuft' },
-  slouch:  { w: 10, label: 'slouch: head sunk into hunched shoulders',   head: 0.92, sx: 1.06, neck: -20, neckW: 1.3, wide: 1.2, tilt: 6, hair: [1.0, 1.3], feature: 'round_ears' },
-  pear:    { w: 10, label: 'pear: narrow crown, heavy jaw',              sy: 1.06, crown: 0.3, jaw: -0.26, neck: -2, wide: 1.06, hair: [0.82, 1.15], feature: 'tuft' },
-  lanky:   { w: 10, label: 'lanky: long face, long neck, narrow build',  sx: 0.82, sy: 1.16, jaw: 0.12, neck: 20, neckW: 0.88, wide: 0.84, tilt: 3, hair: [0.9, 1.4], feature: 'tuft' }
+  sprout:  { w: 10, label: 'sprout: small egg head on a long neck',      head: 0.72, sx: 0.9, sy: 1.1, jaw: 0.36, crown: -0.1, neck: 30, neckW: 0.78, wide: 0.92, hair: [0.85, 1.3], feature: 'tuft', ears: 0.3 },
+  brick:   { w: 10, label: 'brick: square head, broad shoulders',        sx: 1.16, sy: 0.9, box: 0.45, jaw: -0.14, neck: -8, neckW: 1.4, wide: 1.28, hair: [1.25, 0.8], feature: 'round_ears', ears: 0.65 },
+  pudding: { w: 10, label: 'pudding: round and chubby',                  sx: 1.2, sy: 0.94, cheek: 0.24, jaw: -0.2, neck: -14, neckW: 1.7, wide: 1.24, round: true, hair: [1.3, 0.78], feature: 'round_ears', ears: 0.65 },
+  bulb:    { w: 10, label: 'bulb: big round head on a slim body',        head: 1.36, sx: 1.04, crown: -0.18, jaw: 0.24, neck: 10, neckW: 0.62, wide: 0.66, hair: [1.32, 0.95], feature: 'tuft', ears: 0.3 },
+  slouch:  { w: 10, label: 'slouch: head sunk into hunched shoulders',   head: 0.92, sx: 1.06, neck: -20, neckW: 1.3, wide: 1.2, tilt: 6, hair: [1.0, 1.3], feature: 'round_ears', ears: 0.6 },
+  pear:    { w: 10, label: 'pear: narrow crown, heavy jaw',              sy: 1.06, crown: 0.3, jaw: -0.26, neck: -2, wide: 1.06, hair: [0.82, 1.15], feature: 'tuft', ears: 0.25 },
+  lanky:   { w: 10, label: 'lanky: long face, long neck, narrow build',  sx: 0.82, sy: 1.16, jaw: 0.12, neck: 20, neckW: 0.88, wide: 0.84, tilt: 3, hair: [0.9, 1.4], feature: 'tuft', ears: 0.25 }
 };
-const V4_STYLES = ['arch', 'arch_hair', 'arch_feature', 'stack'];
+const V4_STYLES = ['arch_ears', 'arch', 'arch_hair', 'arch_feature', 'stack'];
 function archetypePlan(seed, index, picks) {
   const r = v4r(seed, index, 917), id = weightedPick(r, Object.keys(ARCHETYPES).map((k) => ({ id: k, weight: ARCHETYPES[k].w }))).id, A = ARCHETYPES[id];
   const side = r() < 0.5 ? -1 : 1, hd = A.head || 1;
@@ -272,7 +272,8 @@ function archetypePlan(seed, index, picks) {
     asym: v4pm(r, 0.025), bend: 0, pinch: 0, box: A.box || 0,
     tilt: side * ((A.tilt || 0) + 1 + r() * 2), neck: Math.round((A.neck || 0) + v4pm(r, 3)), neckW: A.neckW || 1,
     wide: (A.wide || 1) * (1 + v4pm(r, 0.03)), slope: 0, round: !!A.round,
-    bodyType: id, headType: 'natural', archetype: id, hair: A.hair, feature: A.feature
+    bodyType: id, headType: 'natural', archetype: id, hair: A.hair, feature: A.feature,
+    ears: v4r(seed, index, 921)() < (A.ears || 0)   // round ears on some Odds only, more often on the broad types
   };
 }
 // Body plan: this Odd's own proportions inside its head shape family, and its posture.
@@ -416,13 +417,14 @@ function characterPlan(picks, index, seed, opts) {
   const pi = opts && opts.planIndex != null ? opts.planIndex : index;
   const temper = (opts && opts.temperament) || pickTemperament(seed, pi, picks.mood && picks.mood.id);
   const T = TEMPERAMENTS[temper] || TEMPERAMENTS.easy_going;
-  const style = V4_STYLES.includes(opts && opts.v4style) ? opts.v4style : 'arch';
+  const style = V4_STYLES.includes(opts && opts.v4style) ? opts.v4style : 'arch_ears';
   const plan = pickBodyPlan(seed, pi, picks, temper, style), face = pickFaceLayout(seed, pi, plan, temper);
   if (style !== 'stack') {   // designed types: the face moves less, so it stays in tune with the head
     const t = 0.55; face.eyeDy = -12 + (face.eyeDy + 12) * t; face.space = 0.38 + (face.space - 0.38) * t; face.eye = 1 + (face.eye - 1) * t;
     face.mouthDy *= t; face.mouthW = 1 + (face.mouthW - 1) * t; }
   plan.style = style;
   plan.hairOn = style === 'arch_hair'; plan.featureOn = style === 'arch_feature';
+  if (style === 'arch_ears') { plan.featureOn = plan.ears; plan.feature = 'round_ears'; }   // the default: types, with round ears on some Odds and no tuft
   const side = v4r(seed, pi, 911)() < 0.5 ? -1 : 1;
   const mood = moodFace(picks.expression && picks.expression.id, T.moodK, side);
   return { temper, T, plan, face, mood };
@@ -2195,7 +2197,7 @@ function renderFromTraits(picks, index, seed, opts) {
   let VB = Math.min(440, 366 + Math.max(0, headRy0 - 90) * 1.6 + Math.max(0, headRx0 - 72) * 1.2 + (tallHair ? 34 : 0));
   // frame from the real head and shoulders: always show the hair above the head and a good stretch of body below
   // the shoulders (big heads used to push the shoulders to the bottom edge, leaving almost no body)
-  const topNeed = cy - headRy - (hair.id === 'tentacles' ? 150 : antennaUp ? 100 : tallHair ? 66 : 30) /* tentacles reach ~140 above the head, antenna tips ~72 plus their wobble */, shoulderY = cy + bodyRy + 22, botNeed = shoulderY + 130;
+  const topNeed = cy - headRy - (hair.id === 'tentacles' ? 150 : antennaUp ? 100 : tallHair ? 66 : 30) /* tentacles reach ~140 above the head, antenna tips ~72 plus their wobble */, shoulderY = cy + bodyRy + 22, botNeed = shoulderY + (C ? 70 : 130);   // v4: a shorter stretch of body below the shoulders, so a big head is not zoomed back down
   VB = Math.min(H, Math.max(VB, botNeed - topNeed, (C ? (headRy0 + 10) * 2 : bodyRy * 2) / 0.45));   // head never fills more than ~45% of the frame
   let VB_Y = Math.max(0, (cy - 30) - VB / 2);
   if (VB_Y + VB < botNeed) VB_Y = botNeed - VB;            // slide down so the body shows...
@@ -2364,7 +2366,7 @@ function renderFromTraits(picks, index, seed, opts) {
       svg += `<path d="${inner}" stroke="${darkHead && !isDark ? '#e6e0d2' : ink}" stroke-width="${(sw*0.7).toFixed(1)}" fill="none" opacity="0.7"/>`;
       if (animate) svg = svg.slice(0, earAt) + lagWrap(liveFlick(svg.slice(earAt), ex, ey + 10, 9, flick), 0.9, ex, ey, headRy);
     }
-  } else if (C && C.plan.featureOn && C.plan.feature === 'round_ears' && !/^(horns|tentacles)/.test(hair.id)) {
+  } else if (C && C.plan.featureOn && C.plan.feature === 'round_ears' && !antennaUp && !/^(horns|tentacles)/.test(hair.id)) {
     // v4 feature approach: round cartoon ears set at eye height, behind the head
     const ey = eyeY + 6;
     for (const side of [-1, 1]) { const ex = (headXAt(headPath, ey, cx, side) ?? (cx + side * headRx)) + side * 9;
