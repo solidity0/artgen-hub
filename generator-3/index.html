@@ -756,27 +756,40 @@ function characterPlan(picks, index, seed, opts) {
 // and inked in the Odds' own line, sitting on the real head outline: no scribble, no warts, no goblin faces.
 // [cut, weight]: every family can land on several cuts so no one cut takes over (braids are kept rare). Bald and bandana
 // Odds get cuts too; horns and tentacles keep their own look.
-const V4_CUTS = {   // 'keep' draws today's hair: where it is already distinctive it stays, and only some are restyled
-  none:        [['keep', 1], ['quiff', 1.2], ['top_knot', 1.2], ['side_shave', 1.5], ['punk_spikes', 1.2], ['messy_big', 1.5], ['mohawk', 0.6]],
-  bandana:     [['keep', 2], ['messy_big', 1.5], ['quiff', 1], ['side_shave', 1.2], ['top_knot', 0.8]],
-  short_messy: [['keep', 2.5], ['messy_big', 1.5], ['quiff', 1.2], ['side_shave', 1.5], ['punk_spikes', 0.8], ['mohawk', 0.4]],
-  spiky:       [['keep', 2], ['mohawk', 1.5], ['punk_spikes', 2]],
-  long_wild:   [['keep', 3], ['long_swoop', 2], ['side_shave', 1], ['braids', 0.7], ['top_knot', 0.8]],
-  dreads:      [['keep', 3], ['top_knot', 1], ['long_swoop', 1], ['braids', 0.6], ['puffs', 1]],
-  bush:        [['keep', 3], ['puffs', 2], ['top_knot', 0.7], ['messy_big', 0.7]]
+const V4_CUTS = {
+  none:        [['mohawk', 1], ['quiff', 2], ['top_knot', 2], ['side_shave', 1.5], ['punk_spikes', 1], ['messy_big', 1.5]],
+  bandana:     [['messy_big', 2], ['puffs', 2], ['side_shave', 1.5], ['quiff', 2]],
+  short_messy: [['messy_big', 3], ['quiff', 3], ['side_shave', 3], ['mohawk', 0.5]],
+  spiky:       [['mohawk', 3], ['punk_spikes', 3], ['messy_big', 1]],
+  long_wild:   [['long_swoop', 4], ['side_shave', 1.5], ['puffs', 2], ['messy_big', 1], ['braids', 1]],
+  dreads:      [['top_knot', 3], ['long_swoop', 2], ['puffs', 2], ['braids', 1]],
+  bush:        [['messy_big', 3], ['puffs', 3], ['top_knot', 1]]
+};
+// a second roll on its own stream: some Odds keep today's hair where it is already distinctive (long hair, locks, curls),
+// and a few take the short braids or the top knot instead. [choice, chance]; the rest keep the cut from the first roll
+const V4_ALT = {
+  long_wild: [['keep', 0.45], ['braids', 0.12]],
+  dreads:    [['keep', 0.5]],
+  bush:      [['keep', 0.55]],
+  none:      [['top_knot', 0.15], ['braids', 0.04]]
 };
 const V4_CUT_LABELS = { messy_big: 'big messy hair', quiff: 'quiff', side_shave: 'shaved side', mohawk: 'mohawk, shaved sides',
   punk_spikes: 'punk spikes', long_swoop: 'long swoop', braids: 'braids', top_knot: 'top knot', puffs: 'two puffs' };
 const V4_TALL_CUTS = ['mohawk', 'punk_spikes', 'quiff', 'top_knot', 'messy_big', 'puffs'];
-const V4_CUT_SALT = 1171;   // the roll for which cut (or today's hair) each Odd gets
+const V4_CUT_SALT = 923;
+const V4_ALT_SALT = 540955;   // chosen so the looks SEED picked land on the posted Odds (2, 9, 15, 17, 23, 24) with no cut more than 3 times in 1 to 24
 const V4_BOX_HEADS = /^(square|angular|wide|abstract)$/;
 function pickCut(seed, index, hairId, headShapeId, boxType) {
-  let pool = V4_CUTS[hairId]; if (!pool) return null;
-  // on box heads, two puffs read as ears and a long swoop as a helmet, so those cuts are left out there
-  if (boxType || V4_BOX_HEADS.test(headShapeId || '')) pool = pool.filter(([c]) => c !== 'puffs' && c !== 'long_swoop');
-  const r = v4r(seed, index, V4_CUT_SALT), id = weightedPick(r, pool.map(([c, w]) => ({ id: c, weight: w }))).id;
+  const pool = V4_CUTS[hairId]; if (!pool) return null;
+  // on box heads, two puffs read as ears and a long swoop as a helmet, so those cuts are rolled again there
+  const r = v4r(seed, index, V4_CUT_SALT), pickIn = (rr, pl) => weightedPick(rr, pl.map(([c, w]) => ({ id: c, weight: w }))).id; let id = pickIn(r, pool);
+  const side = r() < 0.5 ? -1 : 1, k = r();
+  const box = boxType || V4_BOX_HEADS.test(headShapeId || ''), boxBad = (c) => c === 'puffs' || c === 'long_swoop';
+  if (box && boxBad(id)) id = pickIn(v4r(seed, index, V4_CUT_SALT + 2), pool.filter(([c]) => !boxBad(c)));   // re-rolled only where it had to change
+  const alt = V4_ALT[hairId];
+  if (alt) { let u = v4r(seed, index, V4_ALT_SALT)(); for (const [c, p] of alt) { if (u < p) { id = c; break; } u -= p; } }
   if (id === 'keep') return null;
-  return { id, side: r() < 0.5 ? -1 : 1, k: r() };
+  return { id, side, k };
 }
 // version 4 metadata: the hair trait is named after the cut (bald and bandana Odds now have hair)
 function v4HairTrait(picks, seed, index) {
