@@ -205,6 +205,7 @@ function engineVersion(opts) { return opts && +opts.v >= 4 ? 4 : 3; }
 const v4r = (seed, index, salt) => mulberry32((seed ?? 0) * 100003 + index + salt);
 const v4lerp = (a, b, t) => a + (b - a) * t;
 const v4pm = (r, amt) => (r() * 2 - 1) * amt;   // symmetric roll in [-amt, amt]
+const v4away = (r, lo, hi) => (r() < 0.5 ? -1 : 1) * (lo + r() * (hi - lo));   // never near zero, so every Odd visibly moves
 
 // Temperament (hidden): one roll that nudges the body plan, face layout, how strongly the mood shows, blink speed and
 // how big the head moves are. It leans on the visible mood trait, so a shy mover also tends to be built shy.
@@ -232,19 +233,19 @@ function pickBodyPlan(seed, index, picks, temperId) {
   const k = INK_RANGE[picks.inkStyle && picks.inkStyle.id] || 1, heavyHair = HEAVY_HAIR.includes(picks.hair && picks.hair.id);
   const shape = picks.headShape && picks.headShape.id;
   // width and height move apart (a wide Odd is usually a shorter one), so the outline itself changes, not just its size
-  const wv = v4pm(r, 0.14 * k), hv = v4pm(r, 0.08 * k) - wv * 0.45;
+  const wv = v4away(r, 0.12 * k, 0.26 * k), hv = v4pm(r, 0.1 * k) - wv * 0.5;
   const plan = {
-    sx: Math.max(0.84, Math.min(1.18, (1 + wv) * T.sx)),
-    sy: Math.max(0.86, Math.min(1.14, (1 + hv) * T.sy * (heavyHair ? 0.97 : 1))),   // heavy hair weighs the head down
-    fore: v4pm(r, 0.8),                                  // -1 low brow ... +1 tall forehead
-    jaw: Math.max(-0.18, Math.min(0.32, v4pm(r, 0.17 * k) + T.jaw + (heavyHair ? 0.04 : 0))),   // + narrows the jaw, - squares it
-    cheek: Math.max(-0.08, Math.min(0.16, v4pm(r, 0.07 * k) + T.cheek)),
-    asym: v4pm(r, 0.045 * k),                            // one side a touch fuller than the other
-    crown: v4pm(r, 0.08 * k),                            // + a taller, narrower crown
-    tilt: (v4pm(r, 2.2) + T.tilt * (r() < 0.5 ? -1 : 1)),  // head cock, in degrees (front pose only)
-    neck: Math.round(v4pm(r, 6) + T.neck),               // px longer or shorter neck
+    sx: Math.max(0.72, Math.min(1.3, (1 + wv) * T.sx)),
+    sy: Math.max(0.82, Math.min(1.2, (1 + hv) * T.sy * (heavyHair ? 0.97 : 1))),   // heavy hair weighs the head down
+    fore: v4away(r, 0.4, 1),                                  // -1 low brow ... +1 tall forehead
+    jaw: Math.max(-0.26, Math.min(0.42, v4away(r, 0.12 * k, 0.3 * k) + T.jaw + (heavyHair ? 0.04 : 0))),   // + narrows the jaw, - squares it
+    cheek: Math.max(-0.1, Math.min(0.2, v4pm(r, 0.1 * k) + T.cheek)),
+    asym: v4pm(r, 0.06 * k),                            // one side a touch fuller than the other
+    crown: v4pm(r, 0.14 * k),                            // + a taller, narrower crown
+    tilt: v4away(r, 3, 6.5) + T.tilt * (r() < 0.5 ? -1 : 1) * 0.5,  // head cock, in degrees (front pose only)
+    neck: Math.round(v4away(r, 6, 15) + T.neck),               // px longer or shorter neck
     slope: T.slope >= 8 && r() < 0.6 ? Math.round(12 + r() * 8) : (r(), 0),   // drooping shoulders on shy and grumpy builds only (a slight slope read as a notch)
-    wide: T.wide * (1 + v4pm(r, 0.05))                   // shoulder width
+    wide: T.wide * (1 + v4away(r, 0.07, 0.16))                   // shoulder width
   };
   if (shape === 'abstract') { plan.jaw *= 0.5; plan.cheek *= 0.5; }
   return plan;
@@ -255,11 +256,11 @@ function pickFaceLayout(seed, index, plan, temperId) {
   const r = v4r(seed, index, 905), T = TEMPERAMENTS[temperId] || TEMPERAMENTS.easy_going;
   const mis = r() < 0.1 ? (1.1 + r() * 0.12) : 1;        // a rare small left/right eye mismatch
   return {
-    eyeDy: -12 + plan.fore * 9 + v4pm(r, 8) + T.eyeDy,  // v3: always cy - 12
-    space: Math.max(0.28, Math.min(0.48, 0.38 + v4pm(r, 0.085) + T.space - plan.jaw * 0.05)),   // v3: always 0.38
-    eye: Math.max(0.78, Math.min(1.28, (1 + v4pm(r, 0.18)) * T.eye)),
+    eyeDy: -12 + plan.fore * 10 + v4pm(r, 8) + T.eyeDy,  // v3: always cy - 12
+    space: Math.max(0.27, Math.min(0.5, 0.38 + v4away(r, 0.04, 0.1) + T.space - plan.jaw * 0.05)),   // v3: always 0.38
+    eye: Math.max(0.76, Math.min(1.32, (1 + v4away(r, 0.08, 0.22)) * T.eye)),
     mis, misSide: r() < 0.5 ? -1 : 1,
-    mouthDy: v4pm(r, 9) + T.mouthDy + plan.fore * 3 - plan.jaw * 8,   // v3: always cy + 46
+    mouthDy: v4away(r, 4, 11) + T.mouthDy + plan.fore * 3 - plan.jaw * 8,   // v3: always cy + 46
     mouthW: Math.max(0.74, Math.min(1.3, (1 + v4pm(r, 0.15)) * T.mouthW * (1 - plan.jaw * 0.6)))
   };
 }
@@ -2042,6 +2043,7 @@ function renderFromTraits(picks, index, seed, opts) {
   if(headShape.id==='cone')      { headRx=66; headRy=86; }
   headRy+=10;  // heads read squashed (the rough outline flattens them): a bit taller across the board
   // v4 body plan: this Odd's own width and height inside its head shape, then jaw, cheeks, crown and a little asymmetry
+  const headRx0 = headRx, headRy0 = headRy;   // v4 frames the Odd from its family size, so a taller head reads taller instead of zooming the picture out
   if (C) { headRx *= C.plan.sx; headRy *= C.plan.sy; }
   const hWarp = C ? headWarp(cx, cy, headRx, headRy, C.plan) : null;
   const hNoise = C ? headNoise(seed, index, inkStyle.id, cx, cy, headRx, headRy, cy + C.face.eyeDy) : null;
@@ -2108,11 +2110,11 @@ function renderFromTraits(picks, index, seed, opts) {
   const hairTall = ['tentacles','long_wild','dreads','bush','horns','horns_red','spiky'].includes(hair.id);
   const tallHair = hairTall || antennaUp || headShape.id==='cone';
   // tighter than before so the head is bigger in frame and less of the long body shows below it
-  let VB = Math.min(440, 366 + Math.max(0, headRy - 90) * 1.6 + Math.max(0, headRx - 72) * 1.2 + (tallHair ? 34 : 0));
+  let VB = Math.min(440, 366 + Math.max(0, headRy0 - 90) * 1.6 + Math.max(0, headRx0 - 72) * 1.2 + (tallHair ? 34 : 0));
   // frame from the real head and shoulders: always show the hair above the head and a good stretch of body below
   // the shoulders (big heads used to push the shoulders to the bottom edge, leaving almost no body)
   const topNeed = cy - headRy - (hair.id === 'tentacles' ? 150 : antennaUp ? 100 : tallHair ? 66 : 30) /* tentacles reach ~140 above the head, antenna tips ~72 plus their wobble */, shoulderY = cy + bodyRy + 22, botNeed = shoulderY + 130;
-  VB = Math.min(H, Math.max(VB, botNeed - topNeed, (bodyRy * 2) / 0.45));   // head never fills more than ~45% of the frame
+  VB = Math.min(H, Math.max(VB, botNeed - topNeed, (C ? (headRy0 + 10) * 2 : bodyRy * 2) / 0.45));   // head never fills more than ~45% of the frame
   let VB_Y = Math.max(0, (cy - 30) - VB / 2);
   if (VB_Y + VB < botNeed) VB_Y = botNeed - VB;            // slide down so the body shows...
   if (VB_Y > topNeed) VB_Y = Math.max(0, topNeed);         // ...but never cut the hair off
