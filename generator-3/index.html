@@ -563,25 +563,37 @@ const HEAD_TYPES = {
 // feature: the extra silhouette mark for the feature approach.
 const ARCHETYPES = {
   sprout:  { w: 10, label: 'sprout: small egg head on a long neck',      head: 0.72, sx: 0.9, sy: 1.1, jaw: 0.36, crown: -0.1, neck: 30, neckW: 0.78, wide: 0.92, hair: [0.85, 1.3], feature: 'tuft', ears: 0.3 },
-  brick:   { w: 10, label: 'brick: square head, broad shoulders',        sx: 1.16, sy: 0.9, box: 0.45, jaw: -0.14, neck: -8, neckW: 1.4, wide: 1.28, hair: [1.25, 0.8], feature: 'round_ears', ears: 0.65 },
+  brick:   { w: 10, label: 'brick: square head, broad shoulders',        sx: 1.16, sy: 0.9, box: 0.45, jaw: -0.14, neck: -8, neckW: 1.4, wide: 1.18, hair: [1.25, 0.8], feature: 'round_ears', ears: 0.65 },
   pudding: { w: 10, label: 'pudding: round and chubby',                  sx: 1.2, sy: 0.94, cheek: 0.24, jaw: -0.2, neck: -14, neckW: 1.7, wide: 1.24, round: true, hair: [1.3, 0.78], feature: 'round_ears', ears: 0.65 },
   bulb:    { w: 10, label: 'bulb: big round head on a slim body',        head: 1.36, sx: 1.04, crown: -0.18, jaw: 0.24, neck: 10, neckW: 0.62, wide: 0.66, hair: [1.32, 0.95], feature: 'tuft', ears: 0.3 },
   slouch:  { w: 10, label: 'slouch: head sunk into hunched shoulders',   head: 0.92, sx: 1.06, neck: -20, neckW: 1.3, wide: 1.2, tilt: 6, hair: [1.0, 1.3], feature: 'round_ears', ears: 0.6 },
   pear:    { w: 10, label: 'pear: narrow crown, heavy jaw',              sy: 1.06, crown: 0.3, jaw: -0.26, neck: -2, wide: 1.06, hair: [0.82, 1.15], feature: 'tuft', ears: 0.25 },
   lanky:   { w: 10, label: 'lanky: long face, long neck, narrow build',  sx: 0.82, sy: 1.16, jaw: 0.12, neck: 20, neckW: 0.88, wide: 0.84, tilt: 3, hair: [0.9, 1.4], feature: 'tuft', ears: 0.25 }
 };
+// Body shapes below the neck (v4): the shoulders and torso, so Odds differ in body as well as head and hair
+const TORSOS = {
+  standard: { w: 3, label: 'standard shoulders' },
+  sloped:   { w: 3, label: 'narrow sloped shoulders', wide: 0.88, sl: 26, rMax: 44 },
+  stocky:   { w: 3, label: 'broad square shoulders',  wide: 1.12, r: 38 },
+  barrel:   { w: 3, label: 'round barrel body',       wide: 1.12, barrel: true },
+  slim:     { w: 3, label: 'small slim body',         wide: 0.87, rK: 0.75 }
+};
+const TORSO_FOR = { pudding: 'barrel', brick: 'stocky', sprout: 'slim', lanky: 'sloped', slouch: 'sloped', bulb: 'slim', pear: 'barrel' };
 const V4_STYLES = ['arch_cuts', 'arch_ears', 'arch', 'arch_hair', 'arch_feature', 'stack'];
 function archetypePlan(seed, index, picks) {
+  const boxy = /^(square|angular)$/.test(picks.headShape && picks.headShape.id), horned = /^horns/.test(picks.hair && picks.hair.id);
   const r = v4r(seed, index, 917), id = weightedPick(r, Object.keys(ARCHETYPES).map((k) => ({ id: k, weight: ARCHETYPES[k].w }))).id, A = ARCHETYPES[id];
   const side = r() < 0.5 ? -1 : 1, hd = A.head || 1;
   return {
     sx: (A.sx || 1) * hd * (1 + v4pm(r, 0.03)), sy: (A.sy || 1) * hd * (1 + v4pm(r, 0.03)),
     fore: v4pm(r, 0.4), jaw: (A.jaw || 0) + v4pm(r, 0.04), cheek: (A.cheek || 0) + v4pm(r, 0.03), crown: (A.crown || 0) + v4pm(r, 0.03),
-    asym: v4pm(r, 0.025), bend: 0, pinch: 0, box: A.box || 0,
+    asym: v4pm(r, 0.025) * (horned || boxy ? 0 : 1), bend: 0, pinch: 0, box: A.box || 0,
     tilt: side * ((A.tilt || 0) + 1 + r() * 2), neck: Math.round((A.neck || 0) + v4pm(r, 3)), neckW: A.neckW || 1,
     wide: (A.wide || 1) * (1 + v4pm(r, 0.03)), slope: 0, round: !!A.round,
+    boxy,
     bodyType: id, headType: 'natural', archetype: id, hair: A.hair, feature: A.feature,
-    ears: v4r(seed, index, 921)() < (A.ears || 0)   // round ears on some Odds only, more often on the broad types
+    ears: v4r(seed, index, 921)() < (A.ears || 0),   // round ears on some Odds only, more often on the broad types
+    torso: (tr => tr() < 0.5 ? TORSO_FOR[id] : weightedPick(tr, Object.keys(TORSOS).map((k) => ({ id: k, weight: TORSOS[k].w }))).id)(v4r(seed, index, 927))   // leans on the type, half the time a surprise
   };
 }
 // Body plan: this Odd's own proportions inside its head shape family, and its posture.
@@ -711,8 +723,8 @@ function roughPathV4(pts, rng, jit, warp, hn, sub) {
   pts.forEach((p, i) => { all.push([p, true]); const q = pts[(i + 1) % pts.length];
     for (let s = 1; s <= (sub || 0); s++) { const t = s / (sub + 1); all.push([[p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t], false]); } });
   const n = all.length;
-  const jp = all.map(([p, drawn], i) => { const a = drawn ? rj(rng, jit) : 0, b = drawn ? rj(rng, jit) : 0, [x, y] = warp ? warp(p) : p, o = hn ? hn(i / n, x, y) : [0, 0], k = hn ? hn.detail : 1;
-    return [x + a * k + o[0], y + b * k + o[1]]; });
+  const jp = all.map(([p, drawn], i) => { const a = drawn ? rj(rng, jit) : 0, b = drawn ? rj(rng, jit) : 0, [x, y] = warp ? warp(p) : p, o = hn ? hn(i / n, x, y) : [0, 0], k = hn ? hn.detail : 1, q = drawn ? 1 : 0.35;   // the extra edge points stay nearly straight, so a box keeps flat sides
+    return [x + a * k + o[0] * q, y + b * k + o[1] * q]; });
   return smoothPath(jp, true);
 }
 function roughEllipseV4(cx, cy, rx, ry, rng, segs, jit, warp, hn) {
@@ -730,10 +742,11 @@ function characterPlan(picks, index, seed, opts) {
   if (style !== 'stack') {   // designed types: the face moves less, so it stays in tune with the head
     const t = 0.55; face.eyeDy = -12 + (face.eyeDy + 12) * t; face.space = 0.38 + (face.space - 0.38) * t; face.eye = 1 + (face.eye - 1) * t;
     face.mouthDy *= t; face.mouthW = 1 + (face.mouthW - 1) * t; }
+  if (plan.boxy) { plan.jaw *= 0.35; plan.cheek *= 0.5; plan.crown *= 0.5; }   // a taper on a box head read as melting
   plan.style = style;
   plan.hairOn = style === 'arch_hair'; plan.featureOn = style === 'arch_feature';
   if (style === 'arch_ears' || style === 'arch_cuts') { plan.featureOn = plan.ears; plan.feature = 'round_ears'; }
-  plan.cut = style === 'arch_cuts' ? pickCut(seed, pi, picks.hair && picks.hair.id) : null;   // the default: a signature haircut per Odd   // the default: types, with round ears on some Odds and no tuft
+  plan.cut = style === 'arch_cuts' ? pickCut(seed, pi, picks.hair && picks.hair.id, picks.headShape && picks.headShape.id) : null;   // the default: a signature haircut per Odd   // the default: types, with round ears on some Odds and no tuft
   const side = v4r(seed, pi, 911)() < 0.5 ? -1 : 1;
   const mood = moodFace(picks.expression && picks.expression.id, T.moodK, side);
   return { temper, T, plan, face, mood };
@@ -746,31 +759,33 @@ function characterPlan(picks, index, seed, opts) {
 // [cut, weight]: every family can land on several cuts so no one cut takes over (braids are kept rare). Bald and bandana
 // Odds get cuts too; horns and tentacles keep their own look.
 const V4_CUTS = {
-  none:        [['mohawk', 3], ['quiff', 2], ['top_knot', 2], ['side_shave', 2], ['punk_spikes', 2]],
-  bandana:     [['messy_big', 2], ['puffs', 2], ['side_shave', 2], ['quiff', 2], ['mohawk', 1]],
-  short_messy: [['messy_big', 3], ['quiff', 3], ['side_shave', 3], ['mohawk', 1]],
+  none:        [['mohawk', 1], ['quiff', 2], ['top_knot', 2], ['side_shave', 1.5], ['punk_spikes', 1], ['messy_big', 1.5]],
+  bandana:     [['messy_big', 2], ['puffs', 2], ['side_shave', 1.5], ['quiff', 2]],
+  short_messy: [['messy_big', 3], ['quiff', 3], ['side_shave', 3], ['mohawk', 0.5]],
   spiky:       [['mohawk', 3], ['punk_spikes', 3], ['messy_big', 1]],
-  long_wild:   [['long_swoop', 4], ['side_shave', 2], ['puffs', 2], ['braids', 1]],
+  long_wild:   [['long_swoop', 4], ['side_shave', 1.5], ['puffs', 2], ['messy_big', 1], ['braids', 1]],
   dreads:      [['top_knot', 3], ['long_swoop', 2], ['puffs', 2], ['braids', 1]],
   bush:        [['messy_big', 3], ['puffs', 3], ['top_knot', 1]]
 };
 const V4_CUT_LABELS = { messy_big: 'big messy hair', quiff: 'quiff', side_shave: 'shaved side', mohawk: 'mohawk, shaved sides',
   punk_spikes: 'punk spikes', long_swoop: 'long swoop', braids: 'braids', top_knot: 'top knot', puffs: 'two puffs' };
 const V4_TALL_CUTS = ['mohawk', 'punk_spikes', 'quiff', 'top_knot', 'messy_big', 'puffs'];
-function pickCut(seed, index, hairId) {
+function pickCut(seed, index, hairId, headShapeId) {
   const pool = V4_CUTS[hairId]; if (!pool) return null;
-  const r = v4r(seed, index, 923), id = weightedPick(r, pool.map(([c, w]) => ({ id: c, weight: w }))).id;
+  const r = v4r(seed, index, 923); let id = weightedPick(r, pool.map(([c, w]) => ({ id: c, weight: w }))).id;
+  if (id === 'long_swoop' && /^(square|angular)$/.test(headShapeId || '')) id = 'puffs';   // a long swoop on a box head read as a helmet
   return { id, side: r() < 0.5 ? -1 : 1, k: r() };
 }
 // version 4 metadata: the hair trait is named after the cut (bald and bandana Odds now have hair)
 function v4HairTrait(picks, seed, index) {
-  const c = pickCut(seed, index, picks.hair && picks.hair.id); if (!c) return picks.hair;
+  const c = pickCut(seed, index, picks.hair && picks.hair.id, picks.headShape && picks.headShape.id); if (!c) return picks.hair;
   return { id: c.id, weight: 0, rarity: picks.hair.rarity, cutOf: picks.hair.id };
 }
 // back: drawn behind the head (the head covers the roots); front: drawn on the head, clipped to it, kept above the brows
 function v4HairMarkup(cut, cx, cy, rx, ry, edge, ink, seedR, frontLimit, rim) {
-  const r = seedR, s = cut.side, f = (v) => v.toFixed(1), lightInk = hexLuma(ink) > 140, body = lightInk ? '#17171a' : ink;
+  const r = seedR, s = cut.side, f = (v) => v.toFixed(1), lightInk = hexLuma(ink) > 140; let body = lightInk ? '#17171a' : ink;
   const line = rim ? '#e6e0d2' : ink;   // on an ink-black head the hair gets a light outline, so the cut still reads
+  if (rim) body = '#3a3640';   // and a lifted charcoal, so it reads as hair and not part of the black head
   const E = (a) => (edge && edge(a)) || Math.hypot(Math.cos(a) * rx, Math.sin(a) * ry);
   const P = (a, k, add) => { const e = E(a) * k + (add || 0); return [cx + Math.cos(a) * e, cy + Math.sin(a) * e]; };
   const T = -Math.PI / 2, sw = rim ? 2.2 : lightInk ? 1.6 : 1.4;
@@ -782,6 +797,41 @@ function v4HairMarkup(cut, cx, cy, rx, ry, edge, ink, seedR, frontLimit, rim) {
     return d ? `<path d="${d}" fill="${lightInk || rim ? '#e8e8e8' : ink}" opacity="0.45"/>` : ''; };
   let back = '', front = '';
   const cap = (spread, k) => shape(arc(T - spread, T + spread, k || 1.1, 10).concat(arc(T + spread, T - spread, 0.86, 10)));
+  // hair drawn over the head from a hairline on the forehead (reads as hair on the head, not a shape behind it)
+  const hairY = Math.min(frontLimit - 8, cy - ry * 0.42);
+  const sideX = (y, sd) => { const x = edge && edge.side ? edge.side(y, sd) : null; return x == null ? cx + sd * rx * 0.9 : x; };
+  const xl = sideX(hairY, -1), xr = sideX(hairY, 1), hw = (xr - xl) / 2;
+  const over = (prof, tilt) => {
+    const pts = [[xl - 2, hairY + 6]];
+    // the hairline is a row of soft points (locks of fringe), so it reads as hair and not as the edge of a cap
+    const nL = 7; for (let i = 1; i < nL * 2; i++) { const t = i / (nL * 2), x = xl + (xr - xl) * t, tipDown = i % 2 ? 7 + 3 * Math.sin(i * 1.7) : -3;
+      pts.push([x, hairY - 4 * Math.sin(Math.PI * t) + (tilt || 0) * (t - 0.5) + tipDown]); }
+    pts.push([xr + 2, hairY + 6]);
+    const a0 = Math.atan2(hairY - cy, xr - cx), a1 = Math.atan2(hairY - cy, xl - cx) + Math.PI * 2;
+    for (let i = 0; i <= 16; i++) { const t = i / 16, a = a0 - (a0 - (a1 - Math.PI * 2)) * t; pts.push(P(a, 1.05, prof(1 - t))); }
+    return shape(pts);
+  };
+  // an undercut: hair over the top and down one side, the other side shaved; long: the long side falls past the chin
+  const sideCap = (long) => {
+    const startA = T - s * 0.5, st = P(startA, 0.97), xLong = sideX(hairY, s), pts = [st];
+    for (let i = 1; i <= 10; i++) { const t = i / 10; pts.push([st[0] + (xLong - s * 4 - st[0]) * t, st[1] + (hairY + 2 - st[1]) * Math.pow(t, 0.7) - 6 * Math.sin(Math.PI * t) + (i % 2 ? 8 : -2)]); }   // pointed locks along the swept fringe
+    const yEnd = cy - ry * 0.02, w = 13, n = 6;
+    for (let i = 1; i <= n; i++) { const y = hairY + (yEnd - hairY) * i / n; pts.push([sideX(Math.min(y, cy + ry * 0.7), s) - s * 4, y]); }
+    pts.push([sideX(Math.min(yEnd, cy + ry * 0.7), s) + s * (w * 0.5), yEnd + (long ? 14 : 8)]);
+    for (let i = n; i >= 1; i--) { const y = hairY + (yEnd - hairY) * i / n; pts.push([sideX(Math.min(y, cy + ry * 0.7), s) + s * w * (0.6 + 0.4 * i / n), y]); }
+    const aL = Math.atan2(hairY - 6 - cy, sideX(hairY, s) + s * w - cx);
+    for (let i = 0; i <= 14; i++) { const t = i / 14; pts.push(P(aL + (startA - aL) * t, 1.05, 10 + 12 * Math.sin(Math.PI * t) + 8 * (1 - t))); }
+    const L = [0.35, 0.65].map((j) => { const q = []; for (let i = 0; i <= 8; i++) { const t = i / 8; q.push(P(aL + (startA - aL) * t, 1.05, (10 + 12 * Math.sin(Math.PI * t) + 8 * (1 - t)) * j)); } return `M${q.map((p) => f(p[0]) + ',' + f(p[1])).join(' L')}`; });
+    let curtain = '';
+    if (long) {   // the long side: a curtain of hair behind the head that falls past the chin
+      const c = [], yTop = hairY - 10, yBot = cy + ry * 1.05, m = 8;
+      for (let i = 0; i <= m; i++) { const y = yTop + (yBot - yTop) * i / m; c.push([sideX(Math.min(Math.max(y, cy - ry * 0.8), cy + ry * 0.75), s) - s * 6, y]); }
+      c.push([sideX(cy + ry * 0.75, s) + s * 12, yBot + 18]);
+      for (let i = m; i >= 0; i--) { const y = yTop + (yBot - yTop) * i / m; c.push([sideX(Math.min(Math.max(y, cy - ry * 0.8), cy + ry * 0.75), s) + s * (16 + 14 * Math.sin(Math.PI * (0.2 + 0.8 * i / m))), y]); }
+      curtain = shape(c) + strands([2, 3].map((j) => { const q = []; for (let i = 1; i < m; i++) { const y = yTop + (yBot - yTop) * i / m; q.push([sideX(Math.min(Math.max(y, cy - ry * 0.8), cy + ry * 0.75), s) + s * j * 5, y]); } return `M${q.map((p) => f(p[0]) + ',' + f(p[1])).join(' L')}`; }));
+    }
+    return { cap: shape(pts) + strands(L), curtain };
+  };
   if (cut.id === 'mohawk') {
     const n = 7, pts = [P(T - 0.42, 0.9)];
     for (let i = 0; i < n; i++) { const a = T - 0.34 + 0.68 * (i + 0.5) / n, h = 34 + 26 * Math.sin(Math.PI * (i + 0.5) / n) + r() * 8;
@@ -795,16 +845,7 @@ function v4HairMarkup(cut, cx, cy, rx, ry, edge, ink, seedR, frontLimit, rim) {
     back = cap(1.15, 1.06) + back;
     front = stubble(T - 1.5, T - 1.15) + stubble(T + 1.15, T + 1.5);
   } else if (cut.id === 'side_shave' || cut.id === 'long_swoop') {
-    const long = cut.id === 'long_swoop', a0 = T - s * 0.75, a1 = T + s * (long ? 2.55 : 1.75);
-    const outer = arc(a0, a1, 1, 14, (t) => (long ? 10 : 12) + 26 * Math.sin(Math.PI * Math.min(1, t * 1.3)) * (1 - t * 0.5));
-    const tip = P(a1 + s * 0.12, 1.0, long ? 46 : 14);
-    back = shape(outer.concat([tip]).concat(arc(a1, a0, 0.86, 10)));
-    const L = []; for (let j = 0; j < 3; j++) { const q = arc(a0 + s * 0.25, a1 - s * 0.25, 1, 8, (t) => (4 + j * 5) * (0.4 + Math.sin(Math.PI * t))); L.push(`M${q.map((p) => f(p[0]) + ',' + f(p[1])).join(' L')}`); }
-    back += strands(L);
-    // the swoop falls over the forehead toward the long side
-    const y0 = Math.min(frontLimit, cy - ry * 0.35), hl = cx - s * rx * 0.2, hr = cx + s * rx * 1.2;
-    front = shape([[cx - s * rx * 0.55, cy - ry * 1.2], [hr, cy - ry * 1.2], [hr, y0 - 4], [cx + s * rx * 0.35, y0 - 10], [hl, y0 - 22], [cx - s * rx * 0.5, cy - ry * 0.7]]);
-    front += stubble(T - s * 1.6, T - s * 0.85);
+    const sc = sideCap(cut.id === 'long_swoop'); return { back: sc.curtain, front: stubble(T - s * 1.55, T - s * 0.55), over: sc.cap };
   } else if (cut.id === 'braids') {
     back = cap(1.3, 1.08);
     for (const side of [-1, 1]) {
@@ -821,26 +862,11 @@ function v4HairMarkup(cut, cx, cy, rx, ry, edge, ink, seedR, frontLimit, rim) {
       back += shape([P(a - w, 1.02), P(a + tilt * 0.5, 1.0, len * 0.6), P(a + tilt, 1.0, len), P(a + w * 0.6, 1.08)]); }
     front = shape([[cx - rx * 1.2, cy - ry * 1.2], [cx + rx * 1.2, cy - ry * 1.2], [cx + rx * 1.2, frontLimit - 12], [cx + rx * 0.45, frontLimit - 2], [cx + rx * 0.1 * s, frontLimit - 14], [cx - rx * 0.4, frontLimit - 4], [cx - rx * 1.2, frontLimit - 16]]);
   } else if (cut.id === 'top_knot' || cut.id === 'quiff') {
-    // hair that covers the top of the head, from a hairline on the forehead, drawn over the head (so it reads as hair
-    // on the head, not a shape behind it)
-    const hairY = Math.min(frontLimit - 8, cy - ry * 0.42);
-    const side = (sd) => { const x = edge && edge.side ? edge.side(hairY, sd) : null; return x == null ? cx + sd * rx * 0.9 : x; };
-    const xl = side(-1), xr = side(1), hw = (xr - xl) / 2, mx = (xl + xr) / 2;
-    const over = (prof) => {
-      const pts = [[xl - 2, hairY + 6]];
-      // the hairline: a soft curve across the forehead, a little lower at the temples
-      for (let i = 1; i < 6; i++) { const t = i / 6, x = xl + (xr - xl) * t; pts.push([x, hairY - 4 * Math.sin(Math.PI * t) + (cut.id === 'quiff' ? s * (t - 0.5) * 8 : 0)]); }
-      pts.push([xr + 2, hairY + 6]);
-      // up the right side just outside the head, over the top (prof adds height), down the left side
-      const a0 = Math.atan2(hairY - cy, xr - cx), a1 = Math.atan2(hairY - cy, xl - cx) + Math.PI * 2;
-      for (let i = 0; i <= 16; i++) { const t = i / 16, a = a0 - (a0 - (a1 - Math.PI * 2)) * t; pts.push(P(a, 1.05, prof(1 - t))); }
-      return shape(pts);
-    };
     if (cut.id === 'quiff') {
       // a pompadour: the hair rises from the front hairline, rolls up and back, highest over the front on one side
-      const peak = s > 0 ? 0.7 : 0.3, qp = (t) => 6 + 44 * Math.exp(-Math.pow((t - peak) / 0.22, 2)) + 10 * Math.sin(Math.PI * t);
+      const peak = s > 0 ? 0.66 : 0.34, H = Math.min(42, hw * 0.62), qp = (t) => 6 + H * Math.exp(-Math.pow((t - peak) / 0.3, 2)) + 10 * Math.sin(Math.PI * t);   // the height follows the head's width, so a narrow head gets no stalk
       front = '';
-      over.out = over(qp);
+      over.out = over(qp, s * 8);
       const L = [0.45, 0.7].map((j) => { const q = []; for (let i = 0; i <= 10; i++) { const t = 0.12 + i / 10 * 0.76, a = T + (t - 0.5) * 2.2;
         q.push(P(a, 1.05, qp(t) * j)); } return `M${q.map((p) => f(p[0]) + ',' + f(p[1])).join(' L')}`; });
       over.out += strands(L);
@@ -2562,7 +2588,7 @@ function renderFromTraits(picks, index, seed, opts) {
   headRy+=10;  // heads read squashed (the rough outline flattens them): a bit taller across the board
   // v4 body plan: this Odd's own width and height inside its head shape, then jaw, cheeks, crown and a little asymmetry
   const headRx0 = headRx, headRy0 = headRy;   // v4 frames the Odd from its family size, so a taller head reads taller instead of zooming the picture out
-  if (C) { headRx *= C.plan.sx; headRy *= C.plan.sy; }
+  if (C) { headRx = Math.min(88, headRx * C.plan.sx); headRy = Math.max(72, Math.min(120, headRy * C.plan.sy)); }   // v4: no head grows wider than the frame can carry
   const hWarp = C ? headWarp(cx, cy, headRx, headRy, C.plan) : null;
   const hNoise = C ? headNoise(seed, index, inkStyle.id, cx, cy, headRx, headRy, cy + C.face.eyeDy) : null;
   const rPath = (pts) => C ? roughPathV4(pts, rng, jit, hWarp, hNoise, pts.length === 4 ? 2 : 1) : roughPath(pts, rng, jit);
@@ -2715,18 +2741,21 @@ function renderFromTraits(picks, index, seed, opts) {
   let shoulderAt = () => null;   // height of the drawn shoulder line at x
   // v4: shoulder width from the temperament and a slope from the body plan (posture)
   const dims = () => { const d = buildDims(picks.build ? picks.build.id : 'soft', C ? headRx0 : headRx); if (!C) return d;   // v4: shoulders from the family size, so head and body can differ
-    const Wb = d.Wb * C.plan.wide; return { Wb, r: C.plan.round ? Wb * 0.9 : Math.min(d.r, Wb * 0.92), sl: Math.max(d.sl || 0, C.plan.slope) }; };
+    const To = TORSOS[C.plan.torso] || TORSOS.standard, Wb = d.Wb * Math.max(0.74, Math.min(1.26, C.plan.wide * (To.wide || 1)));   // never so wide the shoulders leave the frame
+    let r = C.plan.round || To.barrel ? Wb * 0.9 : Math.min(d.r, Wb * 0.92); if (To.r) r = To.r; if (To.rK) r = Wb * To.rK; if (To.rMax) r = Math.min(r, To.rMax);
+    return { Wb, r, sl: To.r ? 0 : Math.max(d.sl || 0, C.plan.slope, To.sl || 0), barrel: !!To.barrel }; };
   // v4: neck thickness from the body type, measured from the head family's size (a tiny head still gets a real neck)
   const neckW = () => C ? Math.max(9, headRx0 * 0.2 * C.plan.neckW) : Math.max(12, headRx * 0.2);
   // v3.1 body: solid neck + rounded shoulders matching the head (same base fill, wash shading,
   // accent rim and soft shadow), sized to the head; clothing linework is drawn on top of it
   { const skin = lightBg ? (toneSkin || '#FBF7EF') : '#151515', shade = lightBg ? (toneShade || '#2b241d') : '#000';
-    const neckY = cy + bodyRy - 4, sy = neckY + 26, { Wb, r, sl = 0 } = dims(), bot = H + 40; // shoulders per 'build' trait
+    const neckY = cy + bodyRy - 4, sy = neckY + 26, { Wb, r, sl = 0, barrel } = dims(), bot = H + 40; // shoulders per 'build' trait
     const nw = neckW();
     const f = (v) => v.toFixed(1), ti = Wb * 0.32;
     neckLift = neckLiftFor(Math.max(16, nw + 3), neckY);  // sloped builds: flat only across the collar, then down to the shoulder
     // the drawn shoulder line itself, so fill, rim, shadow and clothing all end exactly where the ink does
-    const bust = roughPath(!sl ? [[cx-Wb,bot],[cx-Wb,sy+r],[cx-Wb+r*0.3,sy+r*0.3],[cx-Wb+r,sy],[cx+Wb-r,sy],[cx+Wb-r*0.3,sy+r*0.3],[cx+Wb,sy+r],[cx+Wb,bot]] : [[cx-Wb,bot],[cx-Wb,sy+sl+r],[cx-Wb+r*0.3,sy+sl+r*0.25],[cx-Wb+r,sy+sl*0.75],[cx-ti,sy],[cx+ti,sy],[cx+Wb-r,sy+sl*0.75],[cx+Wb-r*0.3,sy+sl+r*0.25],[cx+Wb,sy+sl+r],[cx+Wb,bot]],mulberry32((seed??0)*100003+index+55),jit*0.6);
+    const bust = roughPath(barrel ? [[cx-Wb*0.92,bot],[cx-Wb*1.04,sy+r*0.9],[cx-Wb*0.9,sy+r*0.35],[cx-Wb*0.55,sy+2],[cx+Wb*0.55,sy+2],[cx+Wb*0.9,sy+r*0.35],[cx+Wb*1.04,sy+r*0.9],[cx+Wb*0.92,bot]]   // v4 barrel body
+      : !sl ? [[cx-Wb,bot],[cx-Wb,sy+r],[cx-Wb+r*0.3,sy+r*0.3],[cx-Wb+r,sy],[cx+Wb-r,sy],[cx+Wb-r*0.3,sy+r*0.3],[cx+Wb,sy+r],[cx+Wb,bot]] : [[cx-Wb,bot],[cx-Wb,sy+sl+r],[cx-Wb+r*0.3,sy+sl+r*0.25],[cx-Wb+r,sy+sl*0.75],[cx-ti,sy],[cx+ti,sy],[cx+Wb-r,sy+sl*0.75],[cx+Wb-r*0.3,sy+sl+r*0.25],[cx+Wb,sy+sl+r],[cx+Wb,bot]],mulberry32((seed??0)*100003+index+55),jit*0.6);
     { const bp = flattenPath(bust); shoulderAt = (x) => { const y = headTopAt(bp, x); return isFinite(y) ? y : null; }; }
     const neck = `M${(cx-nw).toFixed(1)},${(neckY-8-neckLift).toFixed(1)} L${(cx+nw).toFixed(1)},${(neckY-8-neckLift).toFixed(1)} L${(cx+nw+3).toFixed(1)},${(sy+6).toFixed(1)} L${(cx-nw-3).toFixed(1)},${(sy+6).toFixed(1)} Z`;
     const sc = lightBg ? (toneShade || '#3b2f22') : accent, dx = lightBg ? 7 : 0, dy = lightBg ? 9 : 0;
@@ -3443,7 +3472,7 @@ function characterName(index, seed) {
 }
 
 const api = { characterName, generatePiece, generateBatch, TRAITS, TIER_FALLBACK,
-  renderFromTraits, BODY_TYPES, HEAD_TYPES, ARCHETYPES, V4_STYLES, V4_CUTS, V4_CUT_LABELS, pickCut, v4HairTrait, ENGINE_VERSION, engineVersion, characterPlan, pickTemperament, pickBodyPlan, pickFaceLayout, fixMoodClash, previewPicks, TEMPERAMENTS,
+  renderFromTraits, BODY_TYPES, HEAD_TYPES, ARCHETYPES, TORSOS, V4_STYLES, V4_CUTS, V4_CUT_LABELS, pickCut, v4HairTrait, ENGINE_VERSION, engineVersion, characterPlan, pickTemperament, pickBodyPlan, pickFaceLayout, fixMoodClash, previewPicks, TEMPERAMENTS,
   mulberry32, weightedPick, pickByRarity, shadeColor,
   smoothPath, roughPath, roughLine, roughEllipse, roughRect, hatchLines, formHatch,
   ONE_OF_ONE_EXCLUDED, CHAIN_THEMES, pickTag, pickBuild, fixMouth, fixHair,
