@@ -250,8 +250,34 @@ const HEAD_TYPES = {
   wide_flat: { w: 11, label: 'wide and flat',               sx: 1.24, sy: 0.8, box: 0.35 },
   long_thin: { w: 11, label: 'long and thin',               sx: 0.78, sy: 1.2 }
 };
+// Designed character types (the default version 4 look): each is one coherent head and body, drawn with moderate
+// proportions so it reads as a new character, not a stretched one. hair: [volume, length] for the hair approach,
+// feature: the extra silhouette mark for the feature approach.
+const ARCHETYPES = {
+  sprout:  { w: 10, label: 'sprout: small egg head on a long neck',      head: 0.82, sx: 0.92, sy: 1.08, jaw: 0.3, crown: -0.08, neck: 20, neckW: 0.8, wide: 0.9, hair: [0.85, 1.3], feature: 'tuft' },
+  brick:   { w: 10, label: 'brick: square head, broad shoulders',        sx: 1.16, sy: 0.9, box: 0.6, jaw: -0.14, neck: -8, neckW: 1.4, wide: 1.28, hair: [1.25, 0.8], feature: 'round_ears' },
+  pudding: { w: 10, label: 'pudding: round and chubby',                  sx: 1.2, sy: 0.94, cheek: 0.24, jaw: -0.2, neck: -14, neckW: 1.7, wide: 1.24, round: true, hair: [1.3, 0.78], feature: 'round_ears' },
+  bulb:    { w: 10, label: 'bulb: big round head on a slim body',        head: 1.24, crown: -0.14, jaw: 0.2, neck: 8, neckW: 0.72, wide: 0.74, hair: [1.32, 0.95], feature: 'tuft' },
+  slouch:  { w: 10, label: 'slouch: head sunk into hunched shoulders',   head: 0.92, sx: 1.06, neck: -20, neckW: 1.3, wide: 1.2, tilt: 6, hair: [1.0, 1.3], feature: 'round_ears' },
+  pear:    { w: 10, label: 'pear: narrow crown, heavy jaw',              sy: 1.06, crown: 0.3, jaw: -0.26, neck: -2, wide: 1.06, hair: [0.82, 1.15], feature: 'tuft' },
+  lanky:   { w: 10, label: 'lanky: long face, long neck, narrow build',  sx: 0.82, sy: 1.16, jaw: 0.12, neck: 20, neckW: 0.88, wide: 0.84, tilt: 3, hair: [0.9, 1.4], feature: 'tuft' }
+};
+const V4_STYLES = ['arch', 'arch_hair', 'arch_feature', 'stack'];
+function archetypePlan(seed, index, picks) {
+  const r = v4r(seed, index, 917), id = weightedPick(r, Object.keys(ARCHETYPES).map((k) => ({ id: k, weight: ARCHETYPES[k].w }))).id, A = ARCHETYPES[id];
+  const side = r() < 0.5 ? -1 : 1, hd = A.head || 1;
+  return {
+    sx: (A.sx || 1) * hd * (1 + v4pm(r, 0.03)), sy: (A.sy || 1) * hd * (1 + v4pm(r, 0.03)),
+    fore: v4pm(r, 0.4), jaw: (A.jaw || 0) + v4pm(r, 0.04), cheek: (A.cheek || 0) + v4pm(r, 0.03), crown: (A.crown || 0) + v4pm(r, 0.03),
+    asym: v4pm(r, 0.025), bend: 0, pinch: 0, box: A.box || 0,
+    tilt: side * ((A.tilt || 0) + 1 + r() * 2), neck: Math.round((A.neck || 0) + v4pm(r, 3)), neckW: A.neckW || 1,
+    wide: (A.wide || 1) * (1 + v4pm(r, 0.03)), slope: 0, round: !!A.round,
+    bodyType: id, headType: 'natural', archetype: id, hair: A.hair, feature: A.feature
+  };
+}
 // Body plan: this Odd's own proportions inside its head shape family, and its posture.
-function pickBodyPlan(seed, index, picks, temperId) {
+function pickBodyPlan(seed, index, picks, temperId, style) {
+  if (style && style !== 'stack') return archetypePlan(seed, index, picks);
   const r = v4r(seed, index, 903), T = TEMPERAMENTS[temperId] || TEMPERAMENTS.easy_going;
   const k = INK_RANGE[picks.inkStyle && picks.inkStyle.id] || 1, heavyHair = HEAVY_HAIR.includes(picks.hair && picks.hair.id);
   const shape = picks.headShape && picks.headShape.id;
@@ -390,7 +416,13 @@ function characterPlan(picks, index, seed, opts) {
   const pi = opts && opts.planIndex != null ? opts.planIndex : index;
   const temper = (opts && opts.temperament) || pickTemperament(seed, pi, picks.mood && picks.mood.id);
   const T = TEMPERAMENTS[temper] || TEMPERAMENTS.easy_going;
-  const plan = pickBodyPlan(seed, pi, picks, temper), face = pickFaceLayout(seed, pi, plan, temper);
+  const style = V4_STYLES.includes(opts && opts.v4style) ? opts.v4style : 'arch';
+  const plan = pickBodyPlan(seed, pi, picks, temper, style), face = pickFaceLayout(seed, pi, plan, temper);
+  if (style !== 'stack') {   // designed types: the face moves less, so it stays in tune with the head
+    const t = 0.55; face.eyeDy = -12 + (face.eyeDy + 12) * t; face.space = 0.38 + (face.space - 0.38) * t; face.eye = 1 + (face.eye - 1) * t;
+    face.mouthDy *= t; face.mouthW = 1 + (face.mouthW - 1) * t; }
+  plan.style = style;
+  plan.hairOn = style === 'arch_hair'; plan.featureOn = style === 'arch_feature';
   const side = v4r(seed, pi, 911)() < 0.5 ? -1 : 1;
   const mood = moodFace(picks.expression && picks.expression.id, T.moodK, side);
   return { temper, T, plan, face, mood };
@@ -2314,7 +2346,10 @@ function renderFromTraits(picks, index, seed, opts) {
   const headGlow = `<path d="${headPath}" fill="none" stroke="${accent}" stroke-width="${(sw*3.2).toFixed(1)}" stroke-linejoin="round" opacity="0.75" transform="translate(-3.5 -2.5)"/>`;
   if (hair.id === 'long_wild') svg += headGlow;
   if (hairBehind) { const dl = (m) => animate ? liveHair(m, hair.id, cx, cy, headRx, headRy, ((seed??0)*5813+index*197+29)>>>0) : m;
-    svg += lagWrap(dl(drawHair(hair.id, cx, cy, headRx, headRy, ink, mulberry32((seed??0)*100003+index+7), headEdgeFn(headPoly, cx, cy), featureId==='pointy_ears')), hairGain); }
+    let hb = drawHair(hair.id, cx, cy, headRx, headRy, ink, mulberry32((seed??0)*100003+index+7), headEdgeFn(headPoly, cx, cy), featureId==='pointy_ears');
+    if (C && C.plan.hairOn && C.plan.hair && !/^horns/.test(hair.id)) { const [hv, hl] = C.plan.hair;   // v4 hair approach: volume and length per type, same style and colour
+      hb = `<g transform="translate(${cx} ${headTop.toFixed(1)}) scale(${hv} ${hl}) translate(${-cx} ${(-headTop).toFixed(1)})">` + hb + '</g>'; }
+    svg += lagWrap(dl(hb), hairGain); }
   if (featureId==='pointy_ears') {
     const er = mulberry32((seed??0)*100003+index+611), ey = eyeY + 4 + rj(er, 4);
     const flick = mulberry32(((seed??0)*7919+index*131+617)>>>0); // own stream: stills never change
@@ -2329,6 +2364,14 @@ function renderFromTraits(picks, index, seed, opts) {
       svg += `<path d="${inner}" stroke="${darkHead && !isDark ? '#e6e0d2' : ink}" stroke-width="${(sw*0.7).toFixed(1)}" fill="none" opacity="0.7"/>`;
       if (animate) svg = svg.slice(0, earAt) + lagWrap(liveFlick(svg.slice(earAt), ex, ey + 10, 9, flick), 0.9, ex, ey, headRy);
     }
+  } else if (C && C.plan.featureOn && C.plan.feature === 'round_ears' && !/^(horns|tentacles)/.test(hair.id)) {
+    // v4 feature approach: round cartoon ears set at eye height, behind the head
+    const ey = eyeY + 6;
+    for (const side of [-1, 1]) { const ex = (headXAt(headPath, ey, cx, side) ?? (cx + side * headRx)) + side * 9;
+      const d = roughEllipse(ex, ey, 20, 23, mulberry32((seed??0)*100003+index+919+side), 14, 0.8);
+      svg += `<path d="${d}" fill="none" stroke="${accent}" stroke-width="${(sw*3.2).toFixed(1)}" opacity="0.75" transform="translate(-3.5 -2.5)"/>`
+        + `<path d="${d}" fill="${headSkin}" stroke="${ink}" stroke-width="${sw}"/>`
+        + `<path d="M${(ex + side * 2).toFixed(1)},${(ey - 8).toFixed(1)} Q${(ex + side * 9).toFixed(1)},${ey.toFixed(1)} ${(ex + side * 2).toFixed(1)},${(ey + 9).toFixed(1)}" stroke="${darkHead && !isDark ? '#e6e0d2' : ink}" stroke-width="${(sw*0.7).toFixed(1)}" fill="none" opacity="0.7"/>`; }
   } else if (antennaUp) {
     const ar = mulberry32((seed??0)*100003+index+613), antAt = svg.length;
     const stalks = [-headRx*0.34, headRx*0.34];
@@ -2360,6 +2403,13 @@ function renderFromTraits(picks, index, seed, opts) {
          + `<path d="${d}" fill="#f1ebdf" opacity="0.8"/>${sp}${headForm('fc', 0.2)}</g>`;
   }
   svg+=`<path d="${headPath}" fill="none" stroke="${ink}" stroke-width="${sw}" stroke-linejoin="round"/>`;
+  if (C && C.plan.featureOn && C.plan.feature === 'tuft' && !/^(horns|tentacles|spiky|bush)/.test(hair.id) && !antennaUp) {
+    // v4 feature approach: a little sprout of a tuft on the crown
+    const tx = cx + (C.plan.asym < 0 ? -6 : 6), ty = headTop + 5, dr = C.plan.asym < 0 ? -1 : 1, f = (v) => v.toFixed(1);
+    const leaf = (a, len, w) => { const ex = tx + Math.sin(a) * len, ey = ty - Math.cos(a) * len, nx = Math.cos(a) * w, ny = Math.sin(a) * w;
+      return `M${f(tx)},${f(ty)} Q${f((tx + ex) / 2 + nx)},${f((ty + ey) / 2 + ny)} ${f(ex)},${f(ey)} Q${f((tx + ex) / 2 - nx * 0.4)},${f((ty + ey) / 2 - ny * 0.4)} ${f(tx)},${f(ty)} Z`; };
+    svg += `<path d="${leaf(0.3 * dr, 46, 13)} ${leaf(-0.5 * dr, 30, 9)} ${leaf(0.95 * dr, 22, 6)}" fill="${darkHead ? '#1a1a1a' : ink}" stroke="${ink}" stroke-width="${(sw*0.8).toFixed(1)}" stroke-linejoin="round"/>`;
+  }
   // abstract shard heads: an inked dot at every joint, like the facets are pinned together
   for (const [jx, jy] of headCorners) svg += `<circle cx="${jx.toFixed(1)}" cy="${jy.toFixed(1)}" r="${(sw*1.15).toFixed(1)}" fill="${ink}"/>`;
   // an ink-black head on a light scene hides dark-ink features: draw them in a light "chalk" ink on
@@ -2953,7 +3003,7 @@ function characterName(index, seed) {
 }
 
 const api = { characterName, generatePiece, generateBatch, TRAITS, TIER_FALLBACK,
-  renderFromTraits, BODY_TYPES, HEAD_TYPES, ENGINE_VERSION, engineVersion, characterPlan, pickTemperament, pickBodyPlan, pickFaceLayout, fixMoodClash, previewPicks, TEMPERAMENTS,
+  renderFromTraits, BODY_TYPES, HEAD_TYPES, ARCHETYPES, V4_STYLES, ENGINE_VERSION, engineVersion, characterPlan, pickTemperament, pickBodyPlan, pickFaceLayout, fixMoodClash, previewPicks, TEMPERAMENTS,
   mulberry32, weightedPick, pickByRarity, shadeColor,
   smoothPath, roughPath, roughLine, roughEllipse, roughRect, hatchLines, formHatch,
   ONE_OF_ONE_EXCLUDED, CHAIN_THEMES, pickTag, pickBuild, fixMouth, fixHair,
