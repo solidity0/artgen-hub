@@ -815,20 +815,25 @@ function v4HairTrait(picks, seed, index) {
 // back: drawn behind the head (the head covers the roots); front: drawn on the head, clipped to it, kept above the brows;
 // over: drawn on the head, unclipped. Every cut is built the way today's hair is: tapered locks and tufts, each with fine
 // light strand lines, over a soft fill, so the hair keeps the hand-drawn texture and never reads as a flat cap or helmet.
-function v4HairMarkup(cut, cx, cy, rx, ry, edge, ink, seedR, frontLimit, rim) {
+function v4HairMarkup(cut, cx, cy, rx, ry, edge, ink, seedR, frontLimit, rim, browSpan) {
   const r = seedR, s = cut.side, f = (v) => v.toFixed(1), lightInk = hexLuma(ink) > 140; let body = lightInk ? '#17171a' : ink;
   const line = rim ? '#e6e0d2' : ink;   // on an ink-black head the hair gets a light outline, so the cut still reads
   if (rim) body = '#3a3640';   // and a lifted charcoal, so it reads as hair and not part of the black head
   const E = (a) => (edge && edge(a)) || Math.hypot(Math.cos(a) * rx, Math.sin(a) * ry);
   const P = (a, k, add) => { const e = E(a) * k + (add || 0); return [cx + Math.cos(a) * e, cy + Math.sin(a) * e]; };
   const polar = (a, d) => [cx + Math.cos(a) * d, cy + Math.sin(a) * d], pt = (p) => f(p[0]) + ',' + f(p[1]);
+  // across the brows (browSpan: the x range from the outer end of one brow to the other), no hair on the face reaches
+  // lower than frontLimit: every point of a lock, with its own width, and every fill is held above it there
+  const [gx0, gx1] = browSpan || [cx - rx * 2, cx + rx * 2];
+  const cl = (p, m) => (p[0] > gx0 - m && p[0] < gx1 + m ? [p[0], Math.min(p[1], frontLimit - m)] : p);
   const T = -Math.PI / 2, sw = rim ? 2.2 : lightInk ? 1.6 : 1.4, edgeSw = rim ? 1.3 : lightInk ? 1.1 : 0.8;
   const sCol = lightInk ? ink : rim ? '#e6e0d2' : '#ffffff', sOp = lightInk ? 0.6 : rim ? 0.5 : 0.42;
   const strands = (d) => d ? `<path d="${d}" stroke="${sCol}" stroke-width="0.85" fill="none" opacity="${sOp}" stroke-linecap="round"/>` : '';
-  const fillOnly = (pts) => `<path d="${smoothPath(pts, true)}" fill="${body}"/>`;
+  const fillOnly = (pts) => `<path d="${smoothPath(pts.map((p) => cl(p, 3)), true)}" fill="${body}"/>`;
   const shape = (pts) => `<path d="${smoothPath(pts, true)}" fill="${body}" stroke="${line}" stroke-width="${sw}" stroke-linejoin="round"/>`;
   // a tapered lock along a spine (narrow root, full middle, fine tip) with strand lines running down it
   const lock = (spine, w, nl, tipMin) => {   // tipMin: how far the end narrows (soft, never a sharp point)
+    spine = spine.map((p) => cl(p, w * 0.5 + 2));
     const Q = []; for (let k = 0; k < spine.length - 1; k++) { const p0 = spine[Math.max(0, k - 1)], p1 = spine[k], p2 = spine[k + 1], p3 = spine[Math.min(spine.length - 1, k + 2)];
       for (let q = 0; q < 4; q++) { const t = q / 4, c = (n) => 0.5 * (2 * p1[n] + (p2[n] - p0[n]) * t + (2 * p0[n] - 5 * p1[n] + 4 * p2[n] - p3[n]) * t * t + (3 * p1[n] - p0[n] - 3 * p2[n] + p3[n]) * t * t * t); Q.push([c(0), c(1)]); } }
     Q.push(spine[spine.length - 1]);
@@ -853,12 +858,12 @@ function v4HairMarkup(cut, cx, cy, rx, ry, edge, ink, seedR, frontLimit, rim) {
   const wisps = (a0, a1, n, lift) => { let d = ''; for (let i = 0; i < n; i++) { const a = a0 + (a1 - a0) * (i + 0.3 + r() * 0.4) / n, len = 9 + r() * 10, bend = (r() - 0.5) * 0.4 + s * 0.15,
     p0 = P(a, 1.0, (lift || 0) - 6), p1 = P(a + bend * 0.04, 1.0, (lift || 0) + len * 0.6), p2 = P(a + bend * 0.1, 1.0, (lift || 0) + len); d += `M${pt(p0)} Q${pt(p1)} ${pt(p2)} `; }
     return `<path d="${d.trim()}" stroke="${line}" stroke-width="${(edgeSw + 0.5).toFixed(1)}" fill="none" stroke-linecap="round" opacity="0.85"/>`; };
-  const stubble = (a0, a1) => { let d = ''; for (let i = 0; i < 38; i++) { const a = a0 + (a1 - a0) * r(), k = 0.72 + r() * 0.24, [x, y] = P(a, k); if (y > frontLimit) continue; d += `M${f(x)},${f(y)}h1.1v1.1h-1.1z`; }
+  const stubble = (a0, a1) => { let d = ''; for (let i = 0; i < 38; i++) { const a = a0 + (a1 - a0) * r(), k = 0.72 + r() * 0.24, [x, y] = P(a, k); if (y > frontLimit || cl([x, y], 4)[1] < y) continue; d += `M${f(x)},${f(y)}h1.1v1.1h-1.1z`; }
     return d ? `<path d="${d}" fill="${lightInk || rim ? '#e8e8e8' : ink}" opacity="0.45"/>` : ''; };
   const curls = (px, py, R, n) => { let d = ''; for (let i = 0; i < n; i++) { const a = r() * 6.28, q = R * Math.sqrt(r()) * 0.78, x = px + Math.cos(a) * q, y = py + Math.sin(a) * q, c = 2.2 + r() * 2, t = r() * 6.28;
     d += `M${f(x + Math.cos(t) * c)},${f(y + Math.sin(t) * c)} A${f(c)},${f(c)} 0 1 1 ${f(x + Math.cos(t + 2) * c)},${f(y + Math.sin(t + 2) * c)} `; } return strands(d.trim()); };
   // hair that starts from a hairline on the forehead (reads as growing on the head, not a shape behind it)
-  const hairY = Math.min(frontLimit - 8, cy - ry * 0.42);
+  const hairY = Math.min(frontLimit - (cut.id === 'top_knot' ? 7 : 14), cy - ry * 0.42);   // the top knot's slicked cap sits close to the stop line, so a short forehead keeps some hair   // frontLimit: the lowest any hair on the face may reach (clear of the brows)
   const sideX = (y, sd) => { const x = edge && edge.side ? edge.side(y, sd) : null; return x == null ? cx + sd * rx * 0.9 : x; };
   const xl = sideX(hairY, -1), xr = sideX(hairY, 1), hw = (xr - xl) / 2;
   const overPts = (prof, tilt) => {
@@ -873,7 +878,7 @@ function v4HairMarkup(cut, cx, cy, rx, ry, edge, ink, seedR, frontLimit, rim) {
   const fringe = (parted) => {
     const y0 = frontLimit - 24; let out = `<rect x="${f(cx - rx * 1.3)}" y="${f(cy - ry * 1.4)}" width="${f(rx * 2.6)}" height="${f(y0 - (cy - ry * 1.4))}" fill="${body}"/>`;
     const n = 9; for (let i = 0; i < n; i++) { const t = (i + 0.5) / n, x = cx - rx * 1.05 + rx * 2.1 * t, side = parted ? (t < 0.5 ? -1 : 1) : s, sway = side * (6 + 10 * (parted ? Math.abs(t - 0.5) * 2 : r()));
-      const tipY = frontLimit - 6 - r() * 9 - (parted ? 8 * (1 - Math.abs(t - 0.5) * 2) : 0);
+      const tipY = frontLimit - 9 - r() * 8 - (parted ? 8 * (1 - Math.abs(t - 0.5) * 2) : 0);
       out += lock([[x - sway * 0.8, y0 - 26], [x - sway * 0.3, y0 - 6], [x + sway * 0.4, (y0 + tipY) / 2], [x + sway, tipY]], 17 + r() * 5, 2); }
     return out;
   };
@@ -909,9 +914,9 @@ function v4HairMarkup(cut, cx, cy, rx, ry, edge, ink, seedR, frontLimit, rim) {
     // a pompadour: locks rise from the hairline, roll up and over to one side, highest over the front
     const peak = s > 0 ? 0.66 : 0.34, H = Math.min(40, hw * 0.6), qp = (t) => 6 + H * Math.exp(-Math.pow((t - peak) / 0.3, 2)) + 10 * Math.sin(Math.PI * t);
     let out = fillOnly(overPts(qp, s * 8)); const n = 14, L = [];
-    for (let i = 0; i < n; i++) { const t = (i + 0.5) / n, x0 = xl + (xr - xl) * t, a = T + (t - 0.5) * 2.1, h = qp(t) * (0.9 + r() * 0.2), root = [x0, hairY + 3 + (i % 3) * 3 + r() * 2], top = P(a, 1.0, h * 0.85), end = P(a + s * (0.22 + r() * 0.16), 1.0, h * 0.45);
+    for (let i = 0; i < n; i++) { const t = (i + 0.5) / n, x0 = xl + (xr - xl) * t, a = T + (t - 0.5) * 2.1, h = qp(t) * (0.9 + r() * 0.2), root = [x0, Math.min(frontLimit - 9, hairY + 3 + (i % 3) * 3 + r() * 2)], top = P(a, 1.0, h * 0.85), end = P(a + s * (0.22 + r() * 0.16), 1.0, h * 0.45);
       L.push([Math.abs(t - peak), lock([root, [(root[0] + top[0]) / 2 - s * 3, (root[1] + top[1]) / 2], top, end], 14 + r() * 5, 3)]); }
-    { let d = ''; for (let j = 0; j < 8; j++) { const t0 = 0.08 + 0.84 * (j + r() * 0.6) / 8, q = []; for (let i = 0; i <= 8; i++) { const v = i / 8, x0 = xl + (xr - xl) * t0, a = T + (t0 - 0.5) * 2.1 + s * 0.2 * v * v; q.push(pt(v < 0.15 ? [x0, hairY + 2] : P(a, 1.0, qp(t0) * (0.2 + 0.6 * v) - 4))); } d += 'M' + q.join(' L') + ' '; } out = out.replace('</path>', '') + strands(d.trim()); }
+    { let d = ''; for (let j = 0; j < 8; j++) { const t0 = 0.08 + 0.84 * (j + r() * 0.6) / 8, q = []; for (let i = 0; i <= 8; i++) { const v = i / 8, x0 = xl + (xr - xl) * t0, a = T + (t0 - 0.5) * 2.1 + s * 0.2 * v * v; q.push(pt(cl(v < 0.15 ? [x0, hairY + 2] : P(a, 1.0, qp(t0) * (0.2 + 0.6 * v) - 4), 3))); } d += 'M' + q.join(' L') + ' '; } out = out.replace('</path>', '') + strands(d.trim()); }
     out += L.sort((x, y) => y[0] - x[0]).map((x) => x[1]).join('') + wisps(T + (peak - 0.5) * 2.1 - 0.3, T + (peak - 0.5) * 2.1 + 0.3, 3, qp(peak) * 0.8);
     return { back: ring(T - 1.35, T + 1.35, 10, 5, 5, 12), front: '', over: out };
   }
@@ -924,18 +929,18 @@ function v4HairMarkup(cut, cx, cy, rx, ry, edge, ink, seedR, frontLimit, rim) {
     let out = fillOnly(base), L = [];
     // over the crown: locks from the parting, over the top and down the long side (the outer edge)
     for (let j = 0; j < 7; j++) { const u = 0.4 + 0.6 * j / 6, root = P(startA + s * 0.05 * j, 0.9), crown = P(T - s * 0.15 + s * u * 0.35, 1.02, 8 + 12 * (1 - u) + (r() - 0.5) * 5), over = P(T + s * (0.55 + 0.25 * u), 1.02, 5 + 9 * (1 - u) + (r() - 0.5) * 4);
-      const yT = Math.min(cy + ry * 0.6, hairY + (cy - hairY) * (u - 0.2) * 1.3), tip = [sideX(yT, s) + s * (3 + u * 6), yT + 6 + r() * 8];
+      const yT = Math.min(cy + ry * 0.6, hairY + (cy - hairY) * (u - 0.2) * 1.3), tip = [sideX(yT, s) + s * (9 + u * 6), yT + 6 + r() * 8];   // the side locks fall just outside the head, clear of the brow's end
       L.push([u + 1, lock([root, crown, over, tip], 15 + r() * 5, 3)]); }
     // across the forehead: locks fanning from the parting down over the brow to the long side, so the hair reads as a swept fringe
-    const pr = (t) => P(startA + s * 0.22 * t, 0.9 - 0.12 * t);
-    for (let j = 0; j < 10; j++) { const t = (j + 0.5) / 10, root = pr(t * 0.9), tip = [cx + s * hw * (-0.2 + 1.15 * t) + (r() - 0.5) * 4, hairY + 4 + 10 * t + r() * 6],
-      mid = [(root[0] + tip[0]) / 2, Math.min(root[1], tip[1]) - 10 + 6 * t];
+    const pr = (t) => ((q) => [q[0], Math.min(q[1], hairY - 4)])(P(startA + s * 0.22 * t, 0.9 - 0.12 * t));   // the parting stays above the hairline
+    for (let j = 0; j < 10; j++) { const t = (j + 0.5) / 10, root = pr(t * 0.9), tip = [cx + s * hw * (-0.2 + 1.15 * t) + (r() - 0.5) * 4, Math.min(frontLimit - 12, hairY + 4 + 10 * t + r() * 6)],   // the lock's own width hangs below its tip line, so the tip stops well short
+      mid = [(root[0] + tip[0]) / 2, Math.min(root[1], tip[1], frontLimit - 8) - 10 + 6 * t];
       L.push([t, lock([root, mid, tip], 15 + r() * 5, 3)]); }
     out += L.sort((x, y) => y[0] - x[0]).map((x) => x[1]).join('');
-    { let d = ''; for (let j = 0; j < 7; j++) { const fj = 0.15 + 0.8 * (j + r() * 0.5) / 7, q = []; for (let i = 0; i <= 12; i++) { const t = i / 12; q.push(pt(P(startA + (aL - startA) * t, 1.0, fj * (14 * Math.sin(Math.PI * t) + 6) - 2))); } d += 'M' + q.join(' L') + ' '; } out += strands(d.trim()); }   // strand lines over the whole cap, so no part of it is a flat fill
+    { let d = ''; for (let j = 0; j < 7; j++) { const fj = 0.15 + 0.8 * (j + r() * 0.5) / 7, q = []; for (let i = 0; i <= 12; i++) { const t = i / 12; q.push(pt(cl(P(startA + (aL - startA) * t, 1.0, fj * (14 * Math.sin(Math.PI * t) + 6) - 2), 3))); } d += 'M' + q.join(' L') + ' '; } out += strands(d.trim()); }   // strand lines over the whole cap, so no part of it is a flat fill
     // the parting: a fine line where the swept hair meets the shaved side, and a few loose strands on the crown
-    const pa = [0, 1, 2, 3, 4].map((i) => P(startA + s * 0.05 * i, 0.93 + 0.03 * i));
-    { let d = ''; for (let j = 0; j < 7; j++) { const fj = 0.15 + 0.8 * (j + r() * 0.5) / 7, q = []; for (let i = 0; i <= 12; i++) { const t = i / 12; q.push(pt(P(startA + (aL - startA) * t, 1.0, fj * (14 * Math.sin(Math.PI * t) + 6) - 2))); } d += 'M' + q.join(' L') + ' '; } out += strands(d.trim()); }   // strand lines over the whole cap, so no part of it is a flat fill
+    const pa = [0, 1, 2, 3, 4].map((i) => cl(P(startA + s * 0.05 * i, 0.93 + 0.03 * i), 3));
+    { let d = ''; for (let j = 0; j < 7; j++) { const fj = 0.15 + 0.8 * (j + r() * 0.5) / 7, q = []; for (let i = 0; i <= 12; i++) { const t = i / 12; q.push(pt(cl(P(startA + (aL - startA) * t, 1.0, fj * (14 * Math.sin(Math.PI * t) + 6) - 2), 3))); } d += 'M' + q.join(' L') + ' '; } out += strands(d.trim()); }   // strand lines over the whole cap, so no part of it is a flat fill
     out += `<path d="M${pa.map(pt).join(' L')}" fill="none" stroke="${line}" stroke-width="${edgeSw + 0.4}" stroke-linecap="round" opacity="0.9"/>` + wisps(T - s * 0.2, T + s * 0.5, 3, 8);
     return { back: long ? curtain(s, 5, 1.05) : ring(T + s * 0.3, T + s * 1.3, 6, 5, 5, 12), front: stubble(T - s * 1.55, T - s * 0.55), over: out };
   }
@@ -946,7 +951,7 @@ function v4HairMarkup(cut, cx, cy, rx, ry, edge, ink, seedR, frontLimit, rim) {
     for (let i = 0; i < 4; i++) { const q = R * (0.3 + i * 0.16), a = r() * 6.28; d += `M${f(kx + Math.cos(a) * q)},${f(ky + Math.sin(a) * q * 0.9)} A${f(q)},${f(q * 0.9)} 0 0 1 ${f(kx + Math.cos(a + 2.4) * q)},${f(ky + Math.sin(a + 2.4) * q * 0.9)} `; }
     bun += strands(d.trim());
     let out = fillOnly(overPts(() => 3)); const n = 9;
-    for (let i = 0; i < n; i++) { const t = (i + 0.5) / n, x0 = xl + (xr - xl) * t, a = T + (t - 0.5) * 2.2, mid = P(a, 1.0, 2); out += lock([[x0, hairY + 5 + (i % 2) * 3], mid, [tx + (t - 0.5) * R * 0.6, ty + 3]], 17 + r() * 4, 2); }
+    for (let i = 0; i < n; i++) { const t = (i + 0.5) / n, x0 = xl + (xr - xl) * t, a = T + (t - 0.5) * 2.2, root = [x0, hairY + 5 + (i % 2) * 3], end = [tx + (t - 0.5) * R * 0.6, ty + 3], mid = [(root[0] + end[0]) / 2 + (root[0] - cx) * 0.18, Math.min((root[1] + end[1]) / 2, P(a, 1.0, 2)[1])]; out += lock([root, mid, end], Math.min(17 + r() * 4, 8 + (xr - xl) * 0.12), 2); }   // the locks fan up to the tie, following the crown, with no wings out to the sides
     const tieW = R * 0.95;
     out += `<rect x="${f(tx - tieW / 2)}" y="${f(ty - 6)}" width="${f(tieW)}" height="8" rx="3" fill="${lightInk || rim ? '#e8e8e8' : '#ffffff'}" stroke="${line}" stroke-width="1.3" transform="rotate(${f(off * 57.3)} ${f(tx)} ${f(ty)})"/>`;
     return { back: bun, front: '', over: out };
@@ -2894,7 +2899,14 @@ function renderFromTraits(picks, index, seed, opts) {
   // dreads and every style that leaves from the edge of the head: the head itself trims the roots, none poke into the face
   const stringBush = hair.id === 'bush' && originalCut(mulberry32((seed??0)*100003+index+7)());   // the original bush starts on the forehead, so it is drawn on the face
   const hairBehind = (/^(dreads|short_messy|long_wild|spiky|tentacles|bush|horns|horns_red)$/.test(hair.id) && !stringBush) || !!v4cut;
-  const cutMk = v4cut ? v4HairMarkup(v4cut, cx, cy, headRx, headRy, headEdgeFn(headPoly, cx, cy), ink, mulberry32((seed??0)*100003+index+925), eyeY - eyeR - 14, darkHead) : null;
+  // v4: where the cut's fringe must stop. Worked out from where the brows will sit (the same rule as below, taking the
+  // socket ring's room whether or not it is drawn) and how far this expression's brows rise, then a clear gap, so the
+  // hair never touches a brow, even when an animated brow lifts
+  const hairStop = (() => { if (!v4cut) return 0; const eTop = eyeStyle.id === 'hollow_socket' ? 20 : eyeStyle.id === 'void_stare' ? 18 : eyeStyle.id === 'starburst_lg' ? 16 : 12;
+    const bY = eyeY - Math.max(Math.max(eTop, eyeR + 8) + 5, eyeR * 1.45 * 0.95 + 5, accessory.id === 'glasses' ? eyeR + 4 + 7 : 0);
+    const up = { wicked: 11, haunted: 9, menacing: 6, angry: 18, dead: 6, ecstatic: 8, goofy: 11 }[expression.id] || 4;
+    return bY - up - 8 - (animate ? 6 : 0); })();
+  const cutMk = v4cut ? v4HairMarkup(v4cut, cx, cy, headRx, headRy, headEdgeFn(headPoly, cx, cy), ink, mulberry32((seed??0)*100003+index+925), hairStop, darkHead, [eyeL - 20, eyeR2_pos + 20]) : null;
   // gilded on a light scene: the bronze line colour made muddy brown hair, so the hair is black with gold strands
   const goldHair = auraId === 'gilded' && lightBg;
   const drawHair = (id, x, y, rx, ry, c, ...rest) => { if (!goldHair || id === 'bandana' || c !== ink) return hairMarkup(id, x, y, rx, ry, c, ...rest);
@@ -2981,8 +2993,16 @@ function renderFromTraits(picks, index, seed, opts) {
   else if (!hairBehind) svg+=lagWrap(hairLive(drawHair(hair.id, cx, cy, headRx, headRy, ink, mulberry32((seed??0)*100003+index+7), headEdge, featureId==='pointy_ears')), hairGain);
   if(faceInk!==ink && stringBush && !cutMk) /* the only style that starts on the face; the rest leave from its edge */ svg+=`<g clip-path="url(#hw${sid})">`+lagWrap(hairLive(drawHair(hair.id, cx, cy, headRx, headRy, faceInk, mulberry32((seed??0)*100003+index+7), headEdge, featureId==='pointy_ears')), hairGain)+'</g>';
   svg+='</g>';
-  if (cutMk && cutMk.front) svg += `<g clip-path="url(#hw${sid})">` + lagWrap(cutMk.front, hairGain) + '</g>';
-  if (cutMk && cutMk.over) svg += lagWrap(cutMk.over, hairGain);   // v4: hair that sits on the head (quiff, top knot cap)   // v4: the cut's fringe or swoop on the head, above the brows
+  // v4: a safety margin round each brow (and the angry vein between them): hair on the face is masked out there, so
+  // whatever a cut draws, it never touches a brow
+  let browGuard = '', guardDef = '';
+  if (cutMk) { const eTop = eyeStyle.id === 'hollow_socket' ? 20 : eyeStyle.id === 'void_stare' ? 18 : eyeStyle.id === 'starburst_lg' ? 16 : 12;
+    const bLow = eyeY - Math.max(Math.max(eTop, eyeR + 8) + 5, accessory.id === 'glasses' ? eyeR + 4 + 7 : 0) + 8, bTop = hairStop + (animate ? 1 : 4), f1 = (v) => v.toFixed(1);
+    const box = (x0, x1) => `M${f1(x0)},${f1(bTop)} V${f1(bLow)} H${f1(x1)} V${f1(bTop)} Z`;   // drawn the other way round from the frame, so it cuts a hole
+    guardDef = `<clipPath id="bg${sid}"><path clip-rule="evenodd" d="M-200,-200 H600 V600 H-200 Z ${box(eyeL - 23, eyeL + 23)} ${box(eyeR2_pos - 23, eyeR2_pos + 23)}${expression.id === 'angry' ? ' ' + box((eyeL + eyeR2_pos) / 2 - 12, (eyeL + eyeR2_pos) / 2 + 16) : ''}"/></clipPath>`;
+    svg += guardDef; browGuard = ` clip-path="url(#bg${sid})"`; }
+  if (cutMk && cutMk.front) svg += `<g${browGuard}><g clip-path="url(#hw${sid})">` + lagWrap(cutMk.front, hairGain) + '</g></g>';
+  if (cutMk && cutMk.over) svg += `<g${browGuard}>` + lagWrap(cutMk.over, hairGain) + '</g>';   // v4: hair that sits on the head (quiff, top knot cap)   // v4: the cut's fringe or swoop on the head, above the brows
   const rngN=mulberry32((seed??0)*100003+index+9);
   const noseType=Math.floor(rngN()*3);
   const noseAt = svg.length;
@@ -3035,6 +3055,7 @@ function renderFromTraits(picks, index, seed, opts) {
   if (hair.id==='long_wild' && !cutMk) svg = svg.slice(0, bandAt) + drawHair(hair.id, cx, cy, headRx, headRy, ink, mulberry32((seed??0)*100003+index+7), headEdge, false,
       { top: browY - (expression.id === 'wicked' ? 11 : expression.id === 'haunted' ? 9 : expression.id === 'goofy' ? 10 : expression.id === 'ecstatic' ? 8 : 6), reach: Math.max(cx - eyeL, eyeR2_pos - cx) + 14, ink: faceInk, darkHead: faceInk !== ink }) + svg.slice(bandAt);
   { const brows = expressionMod(expression.id, eyeL, eyeR2_pos, eyeY, browY + browDrop, faceInk, mulberry32((seed??0)*100003+index+8), eyeStyle.id, hair.id==='bandana' && !v4cut ? (headShape.id==='abstract' ? 2 : 1) : 0, C ? hNoise.face : 1);
+    if (opts && opts.onGap && cutMk) opts.onGap({ brows, hair: cutMk.front + cutMk.over, guard: guardDef, guardId: 'bg' + sid, lx: eyeL, rx: eyeR2_pos, stop: hairStop });   // test hook: brow and hair marks, for the gap check
     const bl = animate && expression.id !== 'dead' ? liveBrows(brows, mulberry32((seed??0)*100003+index+4441), hair.id==='bandana' && !v4cut && /^(wicked|haunted)$/.test(expression.id) ? Math.min(mm0.brow, 1.5) : mm0.brow) : brows;
     svg += moment === 'gasp' ? '<g>' + momentAnim('translate', '0 0', '0 -7', mAt, 0.7) + bl + '</g>' : bl; }
   const glanceOn = animate && mm0.glance && expression.id !== 'dead';
